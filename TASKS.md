@@ -513,6 +513,114 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Does not add more than 1 second to creation flow for users who skip
   - New activity lands in correct life area group on overview
 
+## Phase 9 - Polish & Fixes
+
+### P9-T01 - Fix quiet activity logic (respect interval + creation date)
+
+- Status: `done`
+- Tags: `apps/mobile`, `bug`, `logic`
+- Depends on: none
+- Deliverables:
+  - Update `isGentlyInactive` (or equivalent) to use `(lastTouchedAt ?? createdAt)` as baseline
+  - Compare against `gentleIntervalDays` (default 7) to determine quiet status
+  - Audit all consumers: activity-helpers, LifeAreaSection quiet counting, WhatsNextSection, ThisWeekCard, MvaPromptCard trigger logic
+- Acceptance criteria:
+  - A brand new activity with no touchpoints is NOT shown as quiet
+  - An activity with `gentleIntervalDays: 7` is not quiet until 7 days after its last touch (or creation)
+  - An activity with `gentleIntervalDays: 30` is not quiet until 30 days have passed
+  - Activities with `gentleIntervalDays: null` ("No nudges") are never shown as quiet
+  - Quiet count in collapsed life area headers reflects the corrected logic
+
+### P9-T02 - Rename "Focuses" back to "Objectives" in UI copy
+
+- Status: `done`
+- Tags: `apps/mobile`, `ux-copy`
+- Depends on: none
+- Deliverables:
+  - Replace all user-facing instances of "Focuses" / "focuses" with "Objectives" / "objectives" in UI copy
+  - Update section headers, empty states, add form placeholder text
+  - Keep the Phase 8 card-based visual treatment (no checkboxes)
+  - Component filenames may optionally be updated (engineering discretion)
+- Acceptance criteria:
+  - No user-facing instance of "Focuses" or "focuses" remains in the app
+  - Card-based visual treatment is unchanged
+  - Add/complete/archive interactions still work correctly
+
+### P9-T03 - Life area sections default collapsed + header layout enrichment
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `overview`
+- Depends on: none
+- Deliverables:
+  - Change default expand/collapse state to collapsed for all life area sections
+  - Update collapsed header to two-line layout:
+    - Line 1: Area name + last touched recency (left), count + chevron (right)
+    - Line 2: "N activities · M quiet" (only show quiet count when > 0)
+  - Expand/collapse toggle still works, session-persisted
+- Acceptance criteria:
+  - All life area sections are collapsed on initial load
+  - Collapsed header shows area name, recency, activity count, and quiet count
+  - Quiet count hidden when 0 (shows just "3 activities")
+  - 5+ collapsed sections are scannable without scrolling
+  - Expanding a section still shows the full activity list
+  - Expand/collapse state persists for the session
+
+### P9-T04 - Move admin menu to header (bottom sheet)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-detail`
+- Depends on: none
+- Deliverables:
+  - Add "⋯" button to Activity Detail screen header (top-right)
+  - Tapping opens a bottom sheet with current admin content: settings (name, category, interval), state transitions, delete
+  - Remove the inline admin section from the bottom of the detail screen
+  - Bottom sheet uses same calm copy and transition logic from Phase 7/8
+- Acceptance criteria:
+  - "⋯" is visible in header without scrolling
+  - All admin actions (edit name, edit category, edit interval, state transitions, delete) accessible from bottom sheet
+  - Only valid transitions shown for current state
+  - Delete confirmation dialog still works from within the sheet
+  - No admin section visible at the bottom of the detail screen
+
+### P9-T05 - Auto-continue on new life area in create flow
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-crud`
+- Depends on: none
+- Deliverables:
+  - When user submits a new life area name (keyboard return or confirm), auto-proceed to activity creation
+  - No additional "Start tracking" tap required after entering a new area name
+- Acceptance criteria:
+  - Creating a new life area name and confirming auto-triggers activity creation
+  - Selecting an existing life area chip still requires explicit "Start tracking" tap (existing behavior)
+  - Skip still works as before
+  - Activity is created with the new area name as category
+
+### P9-T06 - Touchpoint editing (vertical slice: DB → API → contract → UI)
+
+- Status: `done`
+- Tags: `apps/api`, `apps/mobile`, `packages/contracts`, `vertical-slice`
+- Depends on: P9-T01 (quiet logic must be correct before editing timestamps)
+- Deliverables:
+  - DB migration: allow updates to `note` and `timestamp` columns on touchpoints table (remove any update restriction triggers)
+  - OpenAPI contract: add `PATCH /touchpoints/:id` with `{ timestamp?: string, note?: string }` body
+  - API route: PATCH handler validating ownership, allowing only `note` and `timestamp` fields, rejecting changes to `source` or `activityId`
+  - Domain documentation: `source` and `activityId` are immutable post-creation
+  - Mobile: `useUpdateTouchpoint` mutation hook with optimistic update
+  - Mobile: Long-press interaction on TouchpointTimeline items
+  - Mobile: Edit sheet component with date/time picker + note text field
+  - Update `lastTouchedAt` on activity if edited timestamp is newer than current value
+- Acceptance criteria:
+  - User can long-press a touchpoint to open an edit sheet
+  - Timestamp can be changed via date/time picker
+  - Note can be added, edited, or cleared
+  - `source` field cannot be changed (not shown as editable)
+  - Edited touchpoint appears correctly in timeline after save
+  - No "(edited)" indicator shown — corrected version is the truth
+  - API returns 400 if attempting to change `source` or `activityId`
+  - Touchpoint DELETE still returns 400 (append-only for existence)
+  - Drift check passes with new PATCH endpoint
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

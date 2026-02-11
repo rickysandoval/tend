@@ -224,7 +224,7 @@ export default function AllActivitiesScreen() {
                     </View>
                   </View>
                   <Text style={styles.lastTouched}>
-                    {formatLastTouched(activity.lastTouchedAt)}
+                    {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
                   </Text>
                 </Pressable>
               ))}

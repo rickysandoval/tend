@@ -74,7 +74,7 @@ export function mapTouchpoint(row: TouchpointRow): Touchpoint {
     id: row.id,
     activityId: row.activity_id,
     userId: row.user_id,
-    timestamp: row.timestamp,
+    timestamp: new Date(row.timestamp).toISOString(),
     source: row.source as Touchpoint["source"],
   };
   if (row.note != null) result.note = row.note;

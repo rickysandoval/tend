@@ -23,8 +23,9 @@ interface ThisWeekCardProps {
   activities: Activity[];
 }
 
-/** Check if an activity was touched in the last 7 days. */
+/** Check if an activity was actually touched in the last 7 days. */
 function wasTouchedThisWeek(a: Activity, sevenDaysAgo: number): boolean {
+  // Only count real touchpoints — creating an activity ≠ connecting with it
   if (!a.lastTouchedAt) return false;
   return new Date(a.lastTouchedAt).getTime() >= sevenDaysAgo;
 }

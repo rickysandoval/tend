@@ -10,7 +10,7 @@
     "dev:ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "echo 'No mobile tests configured yet'"
+    "test": "vitest run"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
   }
 }

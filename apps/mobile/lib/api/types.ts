@@ -95,6 +95,11 @@ export interface CreateTouchpointRequest {
   source: TouchpointSource;
 }
 
+export interface UpdateTouchpointRequest {
+  timestamp?: string;
+  note?: string;
+}
+
 // --- Error envelope ---
 
 export interface ErrorBody {

@@ -6,15 +6,17 @@
  *  - Source badge (manual, mva, agent)
  *  - Optional note
  *
- * Touchpoints are append-only — no edit/delete actions.
+ * Long-press on an entry opens the edit sheet (via `onLongPress` callback).
  */
 
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import type { Touchpoint } from "@/lib/api/types";
 import Colors from "@/constants/Colors";
 
 interface TouchpointTimelineProps {
   touchpoints: Touchpoint[];
+  /** Called on long-press of a touchpoint entry */
+  onLongPress?: (touchpoint: Touchpoint) => void;
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -41,9 +43,20 @@ function formatTimestamp(iso: string): string {
   return date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 }
 
-function TouchpointEntry({ touchpoint }: { touchpoint: Touchpoint }) {
+function TouchpointEntry({
+  touchpoint,
+  onLongPress,
+}: {
+  touchpoint: Touchpoint;
+  onLongPress?: (touchpoint: Touchpoint) => void;
+}) {
   return (
-    <View style={styles.entry}>
+    <Pressable
+      style={styles.entry}
+      onLongPress={onLongPress ? () => onLongPress(touchpoint) : undefined}
+      delayLongPress={400}
+      accessibilityHint={onLongPress ? "Long press to edit" : undefined}
+    >
       <View style={styles.dotColumn}>
         <View style={styles.dot} />
         <View style={styles.line} />
@@ -63,11 +76,14 @@ function TouchpointEntry({ touchpoint }: { touchpoint: Touchpoint }) {
           <Text style={styles.note}>{touchpoint.note}</Text>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
-export function TouchpointTimeline({ touchpoints }: TouchpointTimelineProps) {
+export function TouchpointTimeline({
+  touchpoints,
+  onLongPress,
+}: TouchpointTimelineProps) {
   if (touchpoints.length === 0) {
     return (
       <View style={styles.emptyCard}>
@@ -82,7 +98,7 @@ export function TouchpointTimeline({ touchpoints }: TouchpointTimelineProps) {
   return (
     <View style={styles.timeline}>
       {touchpoints.map((tp) => (
-        <TouchpointEntry key={tp.id} touchpoint={tp} />
+        <TouchpointEntry key={tp.id} touchpoint={tp} onLongPress={onLongPress} />
       ))}
     </View>
   );

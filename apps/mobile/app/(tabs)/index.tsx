@@ -38,15 +38,15 @@ export default function OverviewScreen() {
   const createTouchpoint = useCreateTouchpoint();
   const calendarQuery = useCalendarEvents();
 
-  // Session-level collapse tracking — not persisted across app restarts
-  // Default: all areas expanded
-  const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(new Set());
+  // Session-level expand tracking — not persisted across app restarts
+  // Default: all areas collapsed (user taps to expand)
+  const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
 
   // Session-level dismiss tracking for MVA prompts
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   const handleToggleArea = useCallback((areaName: string) => {
-    setCollapsedAreas((prev) => {
+    setExpandedAreas((prev) => {
       const next = new Set(prev);
       if (next.has(areaName)) {
         next.delete(areaName);
@@ -143,7 +143,7 @@ export default function OverviewScreen() {
               <LifeAreaSection
                 key={area.name}
                 area={area}
-                expanded={!collapsedAreas.has(area.name)}
+                expanded={expandedAreas.has(area.name)}
                 onToggle={() => handleToggleArea(area.name)}
                 onQuickTouch={handleMvaTouch}
                 onDismiss={handleDismiss}

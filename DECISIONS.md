@@ -110,20 +110,25 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Route handlers MUST always filter by `user_id` — RLS is not a safety net.
   - Service role key must never be exposed to client-side code.
 
-## ADR-0009: Touchpoint Append-Only Enforcement at Application Layer
+## ADR-0009: Touchpoint Append-Only Enforcement — Edits Now Allowed
 
-- Status: Accepted
-- Date: 2026-02-10
+- Status: Amended (was: Accepted)
+- Date: 2026-02-11 (original: 2026-02-10)
 - Decision:
-  - Touchpoint DELETE requests are rejected at the application layer with a 400 error.
-  - The OpenAPI spec retains the DELETE endpoint definition for completeness, but the implementation enforces append-only semantics.
-  - The DB trigger (`prevent_touchpoint_mutation`) serves as a secondary guard.
+  - Touchpoint DELETE requests remain rejected at the application layer (400).
+  - Touchpoint UPDATE (PATCH) is now allowed for `note` and `timestamp` fields only.
+  - `source` and `activityId` are immutable post-creation and rejected at the app layer.
+  - The DB trigger (`prevent_touchpoint_mutation`) was updated: it now only blocks DELETEs, allowing UPDATEs through.
+  - A new migration (`20260211070000_allow_touchpoint_edits.sql`) drops the old update trigger and re-creates it with DELETE-only enforcement.
 - Rationale:
-  - Aligns with the architecture's append-only touchpoint history design.
-  - Rejecting at the app layer provides a clear error message to API consumers.
+  - Users need to correct typos in notes or fix incorrect timestamps without losing the touchpoint record.
+  - Preserving `source` and `activityId` immutability maintains audit-trail integrity.
+  - Allowing edits (but not deletes) balances correctability with append-only history guarantees.
 - Consequences:
-  - The DELETE endpoint technically exists but always returns 400.
-  - A future spec revision may remove the endpoint entirely for clarity.
+  - The PATCH endpoint exists at `/touchpoints/{touchpointId}` accepting `{ timestamp?, note? }`.
+  - `last_touched_at` on the parent activity is updated if the edited timestamp is newer.
+  - The DELETE endpoint still always returns 400.
+  - Optimistic updates with rollback are implemented in the mobile client.
 
 ## ADR-0010: pnpm Hoisted Linker for React Native Compatibility
 

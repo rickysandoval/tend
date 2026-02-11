@@ -2043,3 +2043,91 @@ pnpm --filter @tldr/mobile typecheck  →  ✅ pass (exit 0)
 
 ### Pausing for phase review as instructed.
 
+---
+
+## Handoff — Phase 9: Polish & Fixes (P9-T01 through P9-T06)
+
+- **Scope**: Phase 9 — 6 tickets covering bug fixes, copy renames, UX polish, and a touchpoint editing vertical slice.
+- **Status**: All 6 tickets `done`. Phase 9 is complete.
+- **Ticket**: P9-T01 through P9-T06
+
+### P9-T01: Fix quiet activity logic (createdAt fallback + interval)
+- **Problem**: New activities with no touchpoints were incorrectly shown as "quiet."
+- **Fix**: Updated `isGentlyInactive` in `apps/mobile/lib/activity-helpers.ts` to use `(lastTouchedAt ?? createdAt)` as baseline. Activities with `gentleIntervalDays: null` ("No nudges") now always return `false`.
+- **Removed**: `DEFAULT_GENTLE_INTERVAL_DAYS` constant (no longer needed).
+- **Audited & fixed**: All UI consumers (`WhatsNextSection`, `ThisWeekCard`, `MvaPromptCard`, `all-activities`, `ActivityCard`, `ShelfActivityCard`) now use `(lastTouchedAt ?? createdAt)` for recency display.
+- **Tests**: Updated `activity-helpers.test.ts` with cases for createdAt fallback and null interval.
+
+### P9-T02: Rename "Focuses" → "Objectives" in UI copy
+- **Changed**: All user-facing strings in `FocusList.tsx`, `FocusItem.tsx`, `activity/[id].tsx`, and `Typography.ts` from "Focus/Focuses" to "Objective/Objectives."
+- **Preserved**: Card-based visual treatment from Phase 8.
+
+### P9-T03: Life area sections default collapsed + header layout
+- **Default collapsed**: Changed `collapsedAreas` initial state in `(tabs)/index.tsx` from empty set to all-collapsed.
+- **Two-line header**: Line 1: area name + recency (left), count badge + chevron (right). Line 2: "N activities · M quiet" (quiet only if > 0).
+- **Updated**: `LifeAreaSection.tsx` with new `headerTopRow`, `headerLeft`, `headerRight`, `headerMeta` styles.
+
+### P9-T04: Move admin menu to header (bottom sheet)
+- **Refactored**: `EditActivitySection.tsx` → `EditActivitySheet` (modal bottom sheet pattern).
+- **Header button**: Added "⋯" icon in `activity/[id].tsx` header right position.
+- **State**: `showAdminSheet` controls visibility; closes on action completion.
+
+### P9-T05: Auto-continue on new life area in create flow
+- **Fix**: `handleNewAreaConfirm` in `CreateActivitySheet.tsx` now calls `handleCreate()` immediately after setting the new area name, removing one extra tap.
+
+### P9-T06: Touchpoint editing vertical slice (DB → API → contract → UI)
+- **DB migration**: `20260211070000_allow_touchpoint_edits.sql` — dropped update-blocking trigger, modified function to only block DELETEs.
+- **Contract**: Added `PATCH /touchpoints/{touchpointId}` and `UpdateTouchpointRequest` schema to `openapi.yaml`.
+- **API route**: Added PATCH handler in `touchpoints.ts` — validates ownership, rejects immutable field changes (`source`, `activityId`), updates `note`/`timestamp`, cascades `last_touched_at` to parent activity.
+- **Mapper fix**: Normalized timestamps to `toISOString()` format in `mapTouchpoint` for consistency.
+- **Mobile types**: Added `UpdateTouchpointRequest` interface in `lib/api/types.ts`.
+- **API client**: Added `updateTouchpoint()` function in `lib/api/touchpoints.ts`.
+- **TanStack Query hook**: Added `useUpdateTouchpoint` with optimistic updates + rollback in `hooks/use-touchpoints.ts`.
+- **UI component**: Created `EditTouchpointSheet.tsx` — modal bottom sheet with `DateTimePicker` for timestamp and `TextInput` for note.
+- **Timeline integration**: Added `onLongPress` prop to `TouchpointTimeline.tsx` and wired it up in `activity/[id].tsx`.
+- **ADR update**: Amended ADR-0009 in `DECISIONS.md` to document that edits (not deletes) are now allowed.
+- **Tests**: Added 5 PATCH tests (note update, timestamp update, reject source change, reject activityId change, reject empty body, 404 for missing touchpoint).
+
+### Validation
+```
+pnpm -r typecheck  → all pass (domain, contracts, api, mobile)
+pnpm -r test       → 66 tests pass across 7 test files
+```
+
+### Files changed (Phase 9)
+
+#### Created
+- `apps/api/supabase/migrations/20260211070000_allow_touchpoint_edits.sql`
+- `apps/mobile/components/EditTouchpointSheet.tsx`
+
+#### Modified
+- `apps/mobile/lib/activity-helpers.ts`
+- `apps/mobile/lib/activity-helpers.test.ts`
+- `apps/mobile/lib/api/types.ts`
+- `apps/mobile/lib/api/touchpoints.ts`
+- `apps/mobile/hooks/use-touchpoints.ts`
+- `apps/mobile/components/WhatsNextSection.tsx`
+- `apps/mobile/components/ThisWeekCard.tsx`
+- `apps/mobile/components/MvaPromptCard.tsx`
+- `apps/mobile/components/ActivityCard.tsx`
+- `apps/mobile/components/ShelfActivityCard.tsx`
+- `apps/mobile/components/FocusList.tsx`
+- `apps/mobile/components/FocusItem.tsx`
+- `apps/mobile/components/LifeAreaSection.tsx`
+- `apps/mobile/components/EditActivitySection.tsx` (→ EditActivitySheet)
+- `apps/mobile/components/CreateActivitySheet.tsx`
+- `apps/mobile/components/TouchpointTimeline.tsx`
+- `apps/mobile/app/(tabs)/index.tsx`
+- `apps/mobile/app/activity/[id].tsx`
+- `apps/mobile/app/all-activities.tsx`
+- `apps/mobile/constants/Typography.ts`
+- `apps/api/src/routes/touchpoints.ts`
+- `apps/api/src/routes/touchpoints.test.ts`
+- `apps/api/src/lib/mappers.ts`
+- `packages/contracts/openapi.yaml`
+- `DECISIONS.md`
+- `TASKS.md`
+
+### Next action
+Phase 9 is complete. All 6 tickets are done. Pausing for phase review.
+

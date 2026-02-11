@@ -5,9 +5,6 @@
 
 import type { Activity } from "@tldr/domain";
 
-/** Default gentle interval if not set on the activity (days). */
-const DEFAULT_GENTLE_INTERVAL_DAYS = 7;
-
 export interface CategorizedActivities {
   recentlyActive: Activity[];
   gentlyInactive: Activity[];
@@ -17,9 +14,10 @@ export interface CategorizedActivities {
  * Categorize active activities into "recently active" and "gently inactive."
  *
  * An activity is "gently inactive" if it hasn't been touched within its
- * gentle interval (or the default of 7 days). Otherwise it's "recently active."
+ * gentle interval. Activities with no explicit interval ("No nudges")
+ * are never considered gently inactive.
  *
- * Activities without a `lastTouchedAt` are treated as gently inactive.
+ * Baseline date: `(lastTouchedAt ?? createdAt)`.
  */
 export function categorizeActiveActivities(
   activities: Activity[],
@@ -42,21 +40,27 @@ export function categorizeActiveActivities(
 /**
  * Check if an activity is "gently inactive" — hasn't been touched
  * within its gentle interval.
+ *
+ * Rules:
+ *   - `gentleIntervalDays` null/undefined  → "No nudges" → never quiet
+ *   - Otherwise compare `(lastTouchedAt ?? createdAt)` against the interval
  */
 export function isGentlyInactive(
   activity: Activity,
   now: Date = new Date()
 ): boolean {
-  if (!activity.lastTouchedAt) {
-    return true;
+  // "No nudges" — user opted out of quiet reminders
+  const intervalDays = activity.gentleIntervalDays;
+  if (intervalDays == null) {
+    return false;
   }
 
-  const intervalDays =
-    activity.gentleIntervalDays ?? DEFAULT_GENTLE_INTERVAL_DAYS;
-  const lastTouched = new Date(activity.lastTouchedAt);
+  // Use lastTouchedAt if available, otherwise fall back to createdAt
+  const baseline = activity.lastTouchedAt ?? activity.createdAt;
+  const baselineDate = new Date(baseline);
   const thresholdMs = intervalDays * 24 * 60 * 60 * 1000;
 
-  return now.getTime() - lastTouched.getTime() > thresholdMs;
+  return now.getTime() - baselineDate.getTime() > thresholdMs;
 }
 
 /**
@@ -72,8 +76,14 @@ export function formatLastTouched(
 
   const now = new Date();
   const last = new Date(lastTouchedAt);
-  const diffMs = now.getTime() - last.getTime();
-  const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+
+  // Compare by calendar date, not elapsed milliseconds.
+  // This avoids "11pm yesterday" showing as "Today" because it's < 24h ago.
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const lastDateStart = new Date(last.getFullYear(), last.getMonth(), last.getDate());
+  const diffDays = Math.round(
+    (todayStart.getTime() - lastDateStart.getTime()) / (24 * 60 * 60 * 1000)
+  );
 
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";

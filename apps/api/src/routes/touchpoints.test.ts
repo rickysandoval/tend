@@ -153,6 +153,114 @@ describe("touchpoints endpoints", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  // ── PATCH (edit note & timestamp) ───────
+  it("updates touchpoint note via PATCH", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId, timestamp: new Date().toISOString(), source: "manual", note: "original" },
+    });
+    const touchpointId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/touchpoints/${touchpointId}`,
+      headers: authHeader,
+      payload: { note: "edited note" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.note).toBe("edited note");
+    expect(res.json().data.id).toBe(touchpointId);
+  });
+
+  it("updates touchpoint timestamp via PATCH", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId, timestamp: "2026-01-01T00:00:00Z", source: "manual" },
+    });
+    const touchpointId = createRes.json().data.id;
+
+    const newTs = "2026-02-10T15:30:00Z";
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/touchpoints/${touchpointId}`,
+      headers: authHeader,
+      payload: { timestamp: newTs },
+    });
+    expect(res.statusCode).toBe(200);
+    // Timestamps are normalized to full ISO 8601 with milliseconds
+    expect(res.json().data.timestamp).toBe(new Date(newTs).toISOString());
+  });
+
+  it("rejects PATCH with source field (immutable)", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+    });
+    const touchpointId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/touchpoints/${touchpointId}`,
+      headers: authHeader,
+      payload: { source: "mva" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toMatch(/source.*immutable/i);
+  });
+
+  it("rejects PATCH with activityId field (immutable)", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+    });
+    const touchpointId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/touchpoints/${touchpointId}`,
+      headers: authHeader,
+      payload: { activityId: "00000000-0000-0000-0000-000000000000" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toMatch(/activityId.*immutable/i);
+  });
+
+  it("rejects PATCH with empty body", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+    });
+    const touchpointId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/touchpoints/${touchpointId}`,
+      headers: authHeader,
+      payload: {},
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("returns 404 for PATCH on non-existent touchpoint", async () => {
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/touchpoints/00000000-0000-0000-0000-000000000000",
+      headers: authHeader,
+      payload: { note: "test" },
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
   // ── DELETE (append-only guard) ───────────
   it("rejects touchpoint deletion (append-only)", async () => {
     const createRes = await app.inject({

@@ -1,11 +1,14 @@
 /**
  * Touchpoint query and mutation hooks.
- * Touchpoints are append-only — only create is exposed.
  *
  * useCreateTouchpoint uses optimistic updates:
  *  - Immediately adds a placeholder touchpoint to the cache
  *  - Rolls back on failure
  *  - Invalidates on settle to sync with server
+ *
+ * useUpdateTouchpoint uses optimistic updates:
+ *  - Immediately patches the cached touchpoint
+ *  - Rolls back on failure
  */
 
 import {
@@ -17,12 +20,15 @@ import {
 import {
   listTouchpoints,
   createTouchpoint,
+  updateTouchpoint,
 } from "@/lib/api/touchpoints";
 import { activityKeys } from "./use-activities";
 import type {
+  Touchpoint,
   TouchpointListResponse,
   TouchpointResponse,
   CreateTouchpointRequest,
+  UpdateTouchpointRequest,
 } from "@/lib/api/types";
 
 // --- Query keys ---
@@ -133,6 +139,77 @@ export function useCreateTouchpoint() {
 
     onSettled: (_data, _err, variables) => {
       // Always re-sync from server
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: activityKeys.detail(variables.activityId),
+      });
+    },
+  });
+}
+
+// --- Update touchpoint mutation ---
+
+interface UpdateTouchpointVars {
+  id: string;
+  activityId: string;
+  body: UpdateTouchpointRequest;
+}
+
+/**
+ * Update touchpoint note and/or timestamp with optimistic update.
+ */
+export function useUpdateTouchpoint() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    TouchpointResponse,
+    Error,
+    UpdateTouchpointVars,
+    TouchpointSnapshot
+  >({
+    mutationFn: ({ id, body }) => updateTouchpoint(id, body),
+
+    onMutate: async ({ id, activityId, body }) => {
+      const tpKey = touchpointKeys.listByActivity(activityId);
+      await queryClient.cancelQueries({ queryKey: tpKey });
+      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+
+      const previousTouchpoints =
+        queryClient.getQueryData<TouchpointListResponse>(tpKey);
+      const previousActivityList =
+        queryClient.getQueryData(activityKeys.lists());
+
+      // Optimistically patch the touchpoint in the list
+      queryClient.setQueryData<TouchpointListResponse>(tpKey, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.map((tp: Touchpoint) =>
+            tp.id === id ? { ...tp, ...body } : tp
+          ),
+        };
+      });
+
+      return { previousTouchpoints, previousActivityList };
+    },
+
+    onError: (_err, variables, context) => {
+      if (context?.previousTouchpoints !== undefined) {
+        queryClient.setQueryData(
+          touchpointKeys.listByActivity(variables.activityId),
+          context.previousTouchpoints
+        );
+      }
+      if (context?.previousActivityList !== undefined) {
+        queryClient.setQueryData(
+          activityKeys.lists(),
+          context.previousActivityList
+        );
+      }
+    },
+
+    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: touchpointKeys.lists() });
       queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
       queryClient.invalidateQueries({

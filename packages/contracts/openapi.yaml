@@ -449,12 +449,34 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+    patch:
+      tags: [Touchpoints]
+      summary: Update touchpoint (note and/or timestamp only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTouchpointRequest'
+      responses:
+        '200':
+          description: Touchpoint updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TouchpointResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
     delete:
       tags: [Touchpoints]
-      summary: Delete touchpoint
+      summary: Delete touchpoint (always returns 400 — append-only)
       responses:
-        '204':
-          description: Touchpoint deleted
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -746,6 +768,15 @@ components:
           type: string
         source:
           $ref: '#/components/schemas/TouchpointSource'
+
+    UpdateTouchpointRequest:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        note:
+          type: string
 
     CalendarConsentUrlResponse:
       type: object

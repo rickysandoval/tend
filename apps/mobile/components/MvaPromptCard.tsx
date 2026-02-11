@@ -69,7 +69,7 @@ export function MvaPromptCard({
           ) : null}
         </View>
         <Text style={styles.lastTouched}>
-          {formatLastTouched(activity.lastTouchedAt)}
+          {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
         </Text>
       </Pressable>
 

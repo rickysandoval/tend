@@ -294,7 +294,16 @@ All Phase 7 items have been implemented: Create Activity (FAB + sheet), Edit Act
 - **"This Week" + "What's Next?" evolution** → P8-T07 (life-area-level language)
 - **Life area in Create flow** → P8-T09 (optional area picker)
 
+### Addressed by Phase 9 ("Polish & Fixes")
+- **Quiet logic bug** → P9-T01 (new activities shown as quiet immediately; interval not respected)
+- **"Focuses" naming** → P9-T02 (rename back to "Objectives" — original visual issue was checkboxes, now fixed)
+- **Life area sections default expanded** → P9-T03 (default to collapsed + enriched header layout)
+- **Admin menu buried at page bottom** → P9-T04 (move to header, open as bottom sheet)
+- **Create flow extra tap on new area** → P9-T05 (auto-continue after entering new life area name)
+- **Touchpoint editing** → P9-T06 (long-press to edit timestamp/note; relaxes append-only for edits, not deletes)
+
 ### Remaining Gaps (see ROADMAP.md for full details)
+- **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; generic prompts built, per-activity not yet.
 - **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.
 - **Settings/Preferences screen** — No way to configure anything.
 - **Search activities** — All Activities screen adds filtering but not text search.

@@ -763,3 +763,115 @@ Add an optional life area selection step to the creation flow, after the name in
 #### Non-Requirements
 - No area management (rename, delete, merge) in the create flow
 - No area descriptions or configuration
+
+---
+
+## Phase 9 Addendum: Polish & Fixes
+
+> Added: 2026-02-11
+
+A focused batch of UX fixes, interaction improvements, and one vertical-slice feature (touchpoint editing) based on real usage feedback after Phases 7–8. No new screens, no new data concepts — just making what exists work better.
+
+### Touchpoint Editing
+
+#### Problem
+Touchpoints are currently immutable after creation. Users need to fix timestamps (logging retroactively) and add notes to quick touches. The append-only design (ADR-0009) prevents deletion but shouldn't prevent correction.
+
+#### Solution
+Allow editing `note` and `timestamp` on existing touchpoints. `source` and `activityId` remain immutable. Deletion remains blocked.
+
+- **Mobile:** Long-press a touchpoint in the timeline → edit sheet slides up with date/time picker + note field
+- **Web:** Hover reveals a subtle pencil/⋯ icon → same edit sheet
+- Edits are invisible — no "(edited)" indicator. The corrected version is the truth.
+
+#### Vertical Slice
+- DB migration: remove any update restrictions on touchpoints table
+- OpenAPI contract: add `PATCH /touchpoints/:id` with `{ timestamp?, note? }` body
+- API route: PATCH handler, validate ownership, allow only `note` and `timestamp`
+- Domain rule: document that `source` and `activityId` are immutable post-creation
+- Mobile: `useUpdateTouchpoint` mutation hook + edit sheet component + long-press interaction
+
+#### Non-Requirements
+- No delete (still blocked — append-only for existence, not content)
+- No editing `source` or `activityId`
+- No edit history or "(edited)" visual indicator
+
+---
+
+### Auto-Continue on New Life Area
+
+#### Problem
+In the create flow, when a user types a new life area name, they must manually tap "Start tracking" to proceed. The act of typing and confirming a new area name is already a decision — the extra tap is friction.
+
+#### Solution
+After the user submits a new life area name (via keyboard return or confirm), auto-proceed to creation instead of requiring an additional button tap.
+
+---
+
+### Admin Menu to Header
+
+#### Problem
+The "⋯" admin menu (settings, state transitions, delete) is at the bottom of the Activity Detail screen. With a long touchpoint history, it requires scrolling past all content to access. This is especially poor on mobile.
+
+#### Solution
+Move the "⋯" trigger to the screen header (top-right). Tapping opens a bottom sheet containing the same admin content: settings (name, category, interval), state transitions, and delete.
+
+#### UX Requirements
+- "⋯" is always reachable regardless of scroll position
+- Bottom sheet opens with the same sections currently in the inline admin panel
+- No content changes — just relocation from bottom-of-page to header-triggered sheet
+- Works well on both mobile (bottom sheet) and web (sheet or popover)
+
+---
+
+### Rename "Focuses" Back to "Objectives"
+
+#### Problem
+The Phase 8 rename from "Objectives" to "Focuses" was an overcorrection. The original complaint was about the checkbox visual treatment (which was fixed with cards), not the word. "Focuses" is too generic and doesn't communicate accomplishable goals.
+
+#### Solution
+Rename "Focuses" back to "Objectives" in all UI copy. Keep the Phase 8 card-based visual treatment (no checkboxes). Component filenames can stay as-is or be updated — engineering discretion.
+
+---
+
+### Life Area Sections Default Collapsed
+
+#### Problem
+The Overview currently shows all life area sections expanded by default. With 5+ areas, the screen is a wall of cards on load — defeating the purpose of grouping.
+
+#### Solution
+Default all life area sections to collapsed. Users can expand any area with a tap. Expand/collapse state still persists for the session.
+
+---
+
+### Collapsed Header Layout Enrichment
+
+#### Problem
+When collapsed, life area headers show the area name, count badge, and last-touched time. The quiet activity count is missing, reducing at-a-glance value.
+
+#### Solution
+Two-line collapsed header layout:
+- **Line 1:** Area name + last touched recency (e.g., "Music · Today")  — right side: count + chevron
+- **Line 2:** Activity count + quiet count (e.g., "3 activities · 1 quiet")
+
+#### UX Requirements
+- Both lines visible in collapsed state
+- "Quiet" count only shown when > 0
+- Recency uses the existing friendly format ("Today", "Yesterday", "3 days ago")
+- Compact enough that 5+ collapsed sections are scannable without scrolling
+
+---
+
+### Fix Quiet Activity Logic
+
+#### Problem
+Activities with no touchpoint history (`lastTouchedAt: null`) are immediately shown as "quiet" on the Overview, even if they were just created. A brand new activity shouldn't be considered quiet — it hasn't had a chance to be touched yet. Additionally, the gentle interval (nudge frequency) may not be factored into the quiet determination.
+
+#### Solution
+When determining if an activity is quiet, use `(lastTouchedAt ?? createdAt)` as the baseline. Compare against `gentleIntervalDays` (defaulting to 7 if not set). An activity is only "quiet" if more time has passed than its gentle interval since the last touch or creation.
+
+#### Affected Areas
+- `activity-helpers.ts` or wherever `isGentlyInactive` is computed
+- `LifeAreaSection` quiet activity counting
+- `WhatsNextSection` and `ThisWeekCard` quiet area logic
+- Any MVA prompt logic that triggers on "quiet" activities

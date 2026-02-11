@@ -1,5 +1,5 @@
 /**
- * FocusItem — renders a single focus (objective) as a soft card.
+ * FocusItem — renders a single objective as a soft card.
  *
  * Visual treatment is softer than a todo/checkbox list:
  *   - Open: warm card with subtle left accent, tap to acknowledge
@@ -53,8 +53,8 @@ export function FocusItem({ focus, onTransition, disabled }: FocusItemProps) {
       accessibilityRole="button"
       accessibilityLabel={
         isOpen
-          ? `Acknowledge focus: ${focus.label}`
-          : `Reopen focus: ${focus.label}`
+          ? `Acknowledge objective: ${focus.label}`
+          : `Reopen objective: ${focus.label}`
       }
     >
       <View style={styles.contentRow}>

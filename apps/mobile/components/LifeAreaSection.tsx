@@ -62,10 +62,28 @@ export function LifeAreaSection({
   ).length;
   const isQuietArea = inactiveCount === area.activityCount;
 
-  // Format last touched for the header
-  const areaLastTouched = area.lastTouchedAt
-    ? formatLastTouched(area.lastTouchedAt)
+  // Format last touched for the header — only show actual touch recency
+  // (creating an activity doesn't count as "touching" it)
+  const mostRecentTouch = area.activities.reduce<string | undefined>(
+    (latest, a) => {
+      if (!a.lastTouchedAt) return latest;
+      if (!latest || a.lastTouchedAt > latest) return a.lastTouchedAt;
+      return latest;
+    },
+    undefined,
+  );
+  const areaLastTouched = mostRecentTouch
+    ? formatLastTouched(mostRecentTouch)
     : undefined;
+
+  // Build line 2: "N activities" + optional "· M quiet"
+  const line2Parts: string[] = [
+    `${area.activityCount} ${area.activityCount === 1 ? "activity" : "activities"}`,
+  ];
+  if (inactiveCount > 0) {
+    line2Parts.push(`${inactiveCount} quiet`);
+  }
+  const line2 = line2Parts.join(" · ");
 
   return (
     <View style={[styles.container, isQuietArea && styles.containerQuiet]}>
@@ -85,16 +103,22 @@ export function LifeAreaSection({
         />
 
         <View style={styles.headerContent}>
+          {/* Line 1: Name + recency (left) | count + chevron (right) */}
           <View style={styles.headerTopRow}>
-            <Text
-              style={[
-                styles.areaName,
-                isQuietArea && styles.areaNameQuiet,
-              ]}
-              numberOfLines={1}
-            >
-              {area.name}
-            </Text>
+            <View style={styles.headerLeft}>
+              <Text
+                style={[
+                  styles.areaName,
+                  isQuietArea && styles.areaNameQuiet,
+                ]}
+                numberOfLines={1}
+              >
+                {area.name}
+              </Text>
+              {areaLastTouched ? (
+                <Text style={styles.recencyLabel}> · {areaLastTouched}</Text>
+              ) : null}
+            </View>
             <View style={styles.headerRight}>
               <Text style={styles.countBadge}>{area.activityCount}</Text>
               <FontAwesome
@@ -105,14 +129,8 @@ export function LifeAreaSection({
             </View>
           </View>
 
-          {/* Subtle metadata line */}
-          {areaLastTouched ? (
-            <Text style={styles.headerMeta}>
-              {isQuietArea ? `Quiet · ${areaLastTouched}` : areaLastTouched}
-            </Text>
-          ) : (
-            <Text style={styles.headerMeta}>No touchpoints yet</Text>
-          )}
+          {/* Line 2: "N activities · M quiet" */}
+          <Text style={styles.headerMeta}>{line2}</Text>
         </View>
       </Pressable>
 
@@ -184,11 +202,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
   areaName: {
     ...Typography.bodyEmphasis,
     color: Colors.light.text,
-    flex: 1,
-    marginRight: Spacing.sm,
+    flexShrink: 1,
+  },
+  recencyLabel: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    flexShrink: 0,
   },
   areaNameQuiet: {
     color: Colors.light.textSecondary,

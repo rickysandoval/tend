@@ -41,10 +41,10 @@ function getQuietAreas(
   const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
   const hasCategories = activities.some((a) => a.category?.trim());
 
-  // Get untouched activities
+  // Get untouched activities — use (lastTouchedAt ?? createdAt) as baseline
   const untouched = activities.filter((a) => {
-    if (!a.lastTouchedAt) return true;
-    return new Date(a.lastTouchedAt).getTime() < sevenDaysAgo;
+    const baseline = a.lastTouchedAt ?? a.createdAt;
+    return new Date(baseline).getTime() < sevenDaysAgo;
   });
 
   if (untouched.length === 0 || !hasCategories) {
@@ -174,8 +174,8 @@ function WhatsNextFallback({
   const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
 
   const untouched = activities.filter((a) => {
-    if (!a.lastTouchedAt) return true;
-    return new Date(a.lastTouchedAt).getTime() < sevenDaysAgo;
+    const baseline = a.lastTouchedAt ?? a.createdAt;
+    return new Date(baseline).getTime() < sevenDaysAgo;
   });
 
   if (untouched.length === 0) return null;

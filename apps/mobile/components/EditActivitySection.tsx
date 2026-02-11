@@ -1,13 +1,12 @@
 /**
- * EditActivitySection — the unified "⋯" admin menu for the Activity Detail screen.
+ * EditActivitySheet — the admin bottom sheet for the Activity Detail screen.
  *
- * Consolidates settings AND state transitions into a single expandable panel:
+ * Opened via the "⋯" header button. Contains:
  *   - Settings: name, category, gentle interval
  *   - Transitions: valid state changes with calm copy
  *   - Danger zone: delete activity
  *
- * Collapsed state: just a "⋯" button (low visual weight, intentional access).
- * Expanded state: full settings + transitions panel.
+ * Controlled by parent via `visible`/`onClose` props.
  */
 
 import { useState, useCallback, useRef } from "react";
@@ -17,6 +16,7 @@ import {
   TextInput,
   Pressable,
   Modal,
+  ScrollView,
   StyleSheet,
 } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -130,17 +130,18 @@ const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
 
 // --- Props ---
 
-interface EditActivitySectionProps {
+interface EditActivitySheetProps {
   activity: Activity;
+  visible: boolean;
+  onClose: () => void;
 }
 
-export function EditActivitySection({ activity }: EditActivitySectionProps) {
+export function EditActivitySheet({ activity, visible, onClose }: EditActivitySheetProps) {
   const router = useRouter();
   const updateActivity = useUpdateActivity();
   const deleteActivityMutation = useDeleteActivity();
   const transitionMutation = useTransitionActivity();
 
-  const [expanded, setExpanded] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [editingCategory, setEditingCategory] = useState(false);
   const [nameValue, setNameValue] = useState(activity.name);
@@ -153,14 +154,12 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
 
   const transitions = TRANSITION_MAP[activity.state] ?? [];
 
-  const handleToggle = useCallback(() => {
-    setExpanded((prev) => !prev);
-    if (expanded) {
-      setEditingName(false);
-      setEditingCategory(false);
-      setShowIntervalPicker(false);
-    }
-  }, [expanded]);
+  const handleClose = useCallback(() => {
+    setEditingName(false);
+    setEditingCategory(false);
+    setShowIntervalPicker(false);
+    onClose();
+  }, [onClose]);
 
   const handleSaveName = useCallback(() => {
     const trimmed = nameValue.trim();
@@ -232,33 +231,27 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
     });
   }, [activity.id, deleteActivityMutation, router]);
 
-  // Collapsed: just the "⋯" button
-  if (!expanded) {
-    return (
-      <Pressable
-        style={styles.toggleButton}
-        onPress={handleToggle}
-        accessibilityLabel="Activity settings and actions"
-        accessibilityRole="button"
-      >
-        <FontAwesome
-          name="ellipsis-h"
-          size={18}
-          color={Colors.light.textSecondary}
-        />
-      </Pressable>
-    );
-  }
-
-  // Expanded: full admin panel
   return (
-    <View style={styles.container}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={handleClose}
+    >
+      <View style={styles.sheetOverlay}>
+        <Pressable style={styles.sheetBackdrop} onPress={handleClose} />
+        <View style={styles.sheetContainer}>
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheetContent}
+            bounces={false}
+          >
       <View style={styles.headerRow}>
         <Text style={styles.sectionTitle}>Settings & Actions</Text>
-        <Pressable onPress={handleToggle} style={styles.closeButton}>
+        <Pressable onPress={handleClose} style={styles.closeButton}>
           <FontAwesome
-            name="chevron-up"
-            size={14}
+            name="times"
+            size={18}
             color={Colors.light.textSecondary}
           />
         </Pressable>
@@ -448,7 +441,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
           <View style={styles.confirmSheet}>
             <Text style={styles.confirmTitle}>Remove this activity?</Text>
             <Text style={styles.confirmBody}>
-              Your touchpoint history and focuses will be gone. This can't be undone.
+              Your touchpoint history and objectives will be gone. This can't be undone.
             </Text>
 
             {deleteActivityMutation.error ? (
@@ -480,22 +473,41 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
           </View>
         </View>
       </Modal>
-    </View>
+
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  toggleButton: {
-    alignSelf: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+  // ─── Bottom Sheet ──────────────────────────────
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
   },
-  container: {
+  sheetBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+  },
+  sheetContainer: {
     backgroundColor: Colors.light.surface,
-    borderRadius: Spacing.cardRadius,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderTopLeftRadius: Spacing.lg,
+    borderTopRightRadius: Spacing.lg,
+    maxHeight: "85%",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  sheetScroll: {
+    flex: 1,
+  },
+  sheetContent: {
     padding: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
   headerRow: {
     flexDirection: "row",

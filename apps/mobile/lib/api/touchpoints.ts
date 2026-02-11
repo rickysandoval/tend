@@ -1,6 +1,7 @@
 /**
  * Touchpoint API functions — typed wrappers around apiFetch.
- * Touchpoints are append-only (no update/delete on client side).
+ * Touchpoints are append-only for existence (no delete).
+ * Note and timestamp can be edited via PATCH.
  */
 
 import { apiFetch } from "../api-client";
@@ -8,6 +9,7 @@ import type {
   TouchpointListResponse,
   TouchpointResponse,
   CreateTouchpointRequest,
+  UpdateTouchpointRequest,
 } from "./types";
 
 /** GET /touchpoints?activityId=... — list touchpoints for an activity */
@@ -30,6 +32,17 @@ export function createTouchpoint(
 ): Promise<TouchpointResponse> {
   return apiFetch<TouchpointResponse>("/touchpoints", {
     method: "POST",
+    body,
+  });
+}
+
+/** PATCH /touchpoints/:id — update note and/or timestamp */
+export function updateTouchpoint(
+  id: string,
+  body: UpdateTouchpointRequest
+): Promise<TouchpointResponse> {
+  return apiFetch<TouchpointResponse>(`/touchpoints/${id}`, {
+    method: "PATCH",
     body,
   });
 }

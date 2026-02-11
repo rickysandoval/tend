@@ -132,37 +132,57 @@ export function CreateActivitySheet({
     setNewAreaName("");
   }, []);
 
+  /**
+   * Create the activity. Accepts an optional category override so callers
+   * can bypass the async state update (e.g. auto-continue from new area input).
+   */
+  const doCreate = useCallback(
+    (categoryOverride?: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+
+      const finalCategory = categoryOverride ?? category ?? undefined;
+
+      createActivity.mutate(
+        {
+          name: trimmed,
+          state: selectedState,
+          category: finalCategory || undefined,
+        },
+        {
+          onSuccess: (response) => {
+            const newId = response.data.id;
+            handleClose();
+            router.push(`/activity/${newId}`);
+          },
+          onError: (err) => {
+            setError(err.message || "Something went wrong — try again");
+          },
+        }
+      );
+    },
+    [name, selectedState, category, createActivity, handleClose, router]
+  );
+
+  /**
+   * When a new area name is confirmed (keyboard return or checkmark),
+   * auto-proceed to activity creation with that area.
+   */
   const handleNewAreaConfirm = useCallback(() => {
     const trimmed = newAreaName.trim();
     if (trimmed) {
       setCategory(trimmed);
       setShowNewAreaInput(false);
       setNewAreaName("");
+      // Auto-create — no extra "Start tracking" tap needed
+      doCreate(trimmed);
     }
-  }, [newAreaName]);
+  }, [newAreaName, doCreate]);
 
+  /** Explicit create tap (for existing area selection or skip). */
   const handleCreate = useCallback(() => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-
-    createActivity.mutate(
-      {
-        name: trimmed,
-        state: selectedState,
-        category: category || undefined,
-      },
-      {
-        onSuccess: (response) => {
-          const newId = response.data.id;
-          handleClose();
-          router.push(`/activity/${newId}`);
-        },
-        onError: (err) => {
-          setError(err.message || "Something went wrong — try again");
-        },
-      }
-    );
-  }, [name, selectedState, category, createActivity, handleClose, router]);
+    doCreate();
+  }, [doCreate]);
 
   const translateY = slideAnim.interpolate({
     inputRange: [0, 1],

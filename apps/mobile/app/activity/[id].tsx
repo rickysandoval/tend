@@ -1,5 +1,7 @@
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { useState, useCallback } from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams, Stack } from "expo-router";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -7,23 +9,26 @@ import { Spacing } from "@/constants/Spacing";
 import { getLifeAreaColor } from "@/lib/life-areas";
 import { useActivityDetail } from "@/hooks/use-activity-detail";
 import { useCreateObjective, useUpdateObjective } from "@/hooks/use-objectives";
-import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
+import { useCreateTouchpoint, useUpdateTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
-import { EditActivitySection } from "@/components/EditActivitySection";
+import { EditActivitySheet } from "@/components/EditActivitySection";
+import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import { AddTouchpointForm } from "@/components/AddTouchpointForm";
-import type { ObjectiveStatus } from "@/lib/api/types";
+import type { ObjectiveStatus, Touchpoint } from "@/lib/api/types";
 
 /**
- * Activity Detail screen — redesigned with 4-layer visual hierarchy.
+ * Activity Detail screen — 3-layer visual hierarchy + header admin menu.
  *
  * Layers:
  *   1. HERO — Activity name, life area color, state badge, last touched
  *   2. PRIMARY — Quick Touch + Note (most prominent interactive element)
  *   3. DEPTH — Objectives & Touchpoint timeline (softer, explorable)
- *   4. ADMIN — Settings & state transitions (intentional access, low visual weight)
+ *
+ * Admin actions (settings, transitions, delete) are accessible via the "⋯"
+ * button in the header, which opens a bottom sheet.
  */
 export default function ActivityDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,6 +38,34 @@ export default function ActivityDetailScreen() {
   const createObjective = useCreateObjective();
   const updateObjective = useUpdateObjective();
   const createTouchpoint = useCreateTouchpoint();
+  const updateTouchpointMutation = useUpdateTouchpoint();
+
+  // Admin bottom sheet state
+  const [showAdminSheet, setShowAdminSheet] = useState(false);
+  const openAdminSheet = useCallback(() => setShowAdminSheet(true), []);
+  const closeAdminSheet = useCallback(() => setShowAdminSheet(false), []);
+
+  // Edit touchpoint sheet state
+  const [editingTouchpoint, setEditingTouchpoint] = useState<Touchpoint | null>(null);
+
+  const handleTouchpointLongPress = useCallback((tp: Touchpoint) => {
+    setEditingTouchpoint(tp);
+  }, []);
+
+  const handleTouchpointSave = useCallback(
+    (body: { timestamp?: string; note?: string }) => {
+      if (!editingTouchpoint) return;
+      updateTouchpointMutation.mutate(
+        { id: editingTouchpoint.id, activityId, body },
+        {
+          onSuccess: () => {
+            setEditingTouchpoint(null);
+          },
+        }
+      );
+    },
+    [editingTouchpoint, activityId, updateTouchpointMutation]
+  );
 
   const isMutating = createObjective.isPending || updateObjective.isPending;
   const isTouchpointMutating = createTouchpoint.isPending;
@@ -88,11 +121,12 @@ export default function ActivityDetailScreen() {
 
   // Collect mutation errors for inline feedback
   const mutationError =
-    createObjective.error ?? updateObjective.error ?? createTouchpoint.error ?? null;
+    createObjective.error ?? updateObjective.error ?? createTouchpoint.error ?? updateTouchpointMutation.error ?? null;
   const retryLastMutation = () => {
     if (createObjective.error) createObjective.reset();
     if (updateObjective.error) updateObjective.reset();
     if (createTouchpoint.error) createTouchpoint.reset();
+    if (updateTouchpointMutation.error) updateTouchpointMutation.reset();
   };
 
   const lastTouchedText =
@@ -104,7 +138,43 @@ export default function ActivityDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: activity.name }} />
+      <Stack.Screen
+        options={{
+          title: activity.name,
+          headerRight: () => (
+            <Pressable
+              onPress={openAdminSheet}
+              style={styles.headerMenuButton}
+              accessibilityLabel="Activity settings and actions"
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <FontAwesome
+                name="ellipsis-h"
+                size={18}
+                color={Colors.light.textSecondary}
+              />
+            </Pressable>
+          ),
+        }}
+      />
+
+      {/* Admin bottom sheet */}
+      <EditActivitySheet
+        activity={activity}
+        visible={showAdminSheet}
+        onClose={closeAdminSheet}
+      />
+
+      {/* Edit touchpoint bottom sheet */}
+      <EditTouchpointSheet
+        touchpoint={editingTouchpoint}
+        visible={editingTouchpoint !== null}
+        onClose={() => setEditingTouchpoint(null)}
+        onSave={handleTouchpointSave}
+        isSaving={updateTouchpointMutation.isPending}
+      />
+
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -174,9 +244,9 @@ export default function ActivityDetailScreen() {
             Objectives & Touchpoint timeline — explorable
             ════════════════════════════════════════════ */}
         <View style={styles.depthZone}>
-          {/* Focuses section (renamed from Objectives — softer, direction-oriented) */}
+          {/* Objectives section */}
           <View style={styles.depthSection}>
-            <Text style={styles.depthSectionTitle}>Current Focuses</Text>
+            <Text style={styles.depthSectionTitle}>Current Objectives</Text>
             <FocusList
               objectives={objectives}
               onTransition={handleObjectiveTransition}
@@ -190,18 +260,13 @@ export default function ActivityDetailScreen() {
             <Text style={styles.depthSectionTitle}>
               Touchpoint History{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
             </Text>
-            <TouchpointTimeline touchpoints={touchpoints} />
+            <TouchpointTimeline
+              touchpoints={touchpoints}
+              onLongPress={handleTouchpointLongPress}
+            />
           </View>
         </View>
 
-        {/* ════════════════════════════════════════════
-            LAYER 4: ADMIN ZONE
-            Settings & state transitions — intentional access
-            ════════════════════════════════════════════ */}
-        <View style={styles.adminZone}>
-          <View style={styles.adminDivider} />
-          <EditActivitySection activity={activity} />
-        </View>
       </ScrollView>
     </>
   );
@@ -291,15 +356,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sectionHeaderGap,
   },
 
-  // ─── Admin Zone ────────────────────────────────────
-  adminZone: {
-    paddingHorizontal: Spacing.screenPadding,
-    paddingTop: Spacing.adminVerticalPadding,
-    paddingBottom: Spacing.xxl,
-  },
-  adminDivider: {
-    height: 1,
-    backgroundColor: Colors.light.borderLight,
-    marginBottom: Spacing.adminVerticalPadding,
+  // ─── Header ────────────────────────────────────────
+  headerMenuButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
   },
 });

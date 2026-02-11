@@ -1,13 +1,13 @@
 /**
- * FocusList — renders focuses (objectives) grouped by status with an add form.
+ * FocusList — renders objectives grouped by status with an add form.
  *
  * Softer visual treatment than a todo list:
- *   - Open focuses shown as accent cards (tap to acknowledge)
- *   - Completed focuses in a collapsible section
- *   - "Add a focus" inline form
+ *   - Open objectives shown as accent cards (tap to acknowledge)
+ *   - Completed objectives in a collapsible section
+ *   - "Add an objective" inline form
  *
- * Section header: "Current Focuses" (no count — avoids "3 remaining" energy).
- * Empty state: "No focuses yet — add one when you have a direction in mind"
+ * Section header: "Current Objectives" (no count — avoids "3 remaining" energy).
+ * Empty state: "No objectives yet — add one when you have a direction in mind"
  *
  * Note: the data model still uses "objective" — this is a UI/copy rename only.
  */
@@ -44,12 +44,12 @@ export function FocusList({
     setNewLabel("");
   };
 
-  const hasAnyFocuses =
+  const hasAnyObjectives =
     objectives.open.length + objectives.completed.length + objectives.archived.length > 0;
 
   return (
     <View>
-      {/* Open focuses */}
+      {/* Open objectives */}
       {objectives.open.length > 0 ? (
         objectives.open.map((obj) => (
           <FocusItem
@@ -59,19 +59,19 @@ export function FocusList({
             disabled={isMutating}
           />
         ))
-      ) : !hasAnyFocuses ? (
+      ) : !hasAnyObjectives ? (
         <Text style={styles.emptyHint}>
-          No focuses yet — add one when you have a direction in mind
+          No objectives yet — add one when you have a direction in mind
         </Text>
       ) : (
-        <Text style={styles.emptyHint}>All focuses acknowledged</Text>
+        <Text style={styles.emptyHint}>All objectives acknowledged</Text>
       )}
 
       {/* Add form */}
       <View style={styles.addRow}>
         <TextInput
           style={styles.addInput}
-          placeholder="Add a focus…"
+          placeholder="Add an objective…"
           placeholderTextColor={Colors.light.textMuted}
           value={newLabel}
           onChangeText={setNewLabel}

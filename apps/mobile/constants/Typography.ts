@@ -34,7 +34,7 @@ export const Typography = {
     letterSpacing: -0.3,
   } as TextStyle,
 
-  /** Section headers within a screen — "Recently Active", "Current Focuses" */
+  /** Section headers within a screen — "Recently Active", "Current Objectives" */
   sectionHeader: {
     fontSize: 18,
     fontWeight: "600",
