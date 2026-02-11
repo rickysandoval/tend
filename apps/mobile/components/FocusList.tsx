@@ -48,7 +48,7 @@ export function FocusList({
     objectives.open.length + objectives.completed.length + objectives.archived.length > 0;
 
   return (
-    <View>
+    <View dataSet={{ component: "FocusList" }}>
       {/* Open objectives */}
       {objectives.open.length > 0 ? (
         objectives.open.map((obj) => (

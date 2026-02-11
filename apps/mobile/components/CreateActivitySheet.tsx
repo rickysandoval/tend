@@ -199,6 +199,7 @@ export function CreateActivitySheet({
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
+        dataSet={{ component: "CreateActivitySheet" }}
       >
         <Pressable style={styles.backdrop} onPress={handleClose} />
         <Animated.View

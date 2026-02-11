@@ -238,7 +238,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
       animationType="slide"
       onRequestClose={handleClose}
     >
-      <View style={styles.sheetOverlay}>
+      <View style={styles.sheetOverlay} dataSet={{ component: "EditActivitySheet" }}>
         <Pressable style={styles.sheetBackdrop} onPress={handleClose} />
         <View style={styles.sheetContainer}>
           <ScrollView

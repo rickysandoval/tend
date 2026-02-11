@@ -28,6 +28,7 @@ export function CreateActivityFAB() {
         onPress={handleOpen}
         accessibilityLabel="Create new activity"
         accessibilityRole="button"
+        dataSet={{ component: "CreateActivityFAB" }}
       >
         <FontAwesome name="plus" size={22} color="#ffffff" />
       </Pressable>

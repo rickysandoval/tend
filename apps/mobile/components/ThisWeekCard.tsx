@@ -124,7 +124,7 @@ export function ThisWeekCard({ activities }: ThisWeekCardProps) {
   const isQuietWeek = activeAreas.length === 0;
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} dataSet={{ component: "ThisWeekCard" }}>
       <Text style={styles.label}>This Week</Text>
 
       {isQuietWeek ? (
@@ -168,7 +168,7 @@ function ThisWeekFallback({ activities }: { activities: Activity[] }) {
   const isQuietWeek = touchedNames.length === 0;
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} dataSet={{ component: "ThisWeekCard" }}>
       <Text style={styles.label}>This Week</Text>
       {isQuietWeek ? (
         <Text style={styles.quietMessage}>

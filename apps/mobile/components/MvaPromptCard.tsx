@@ -50,7 +50,7 @@ export function MvaPromptCard({
   };
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} dataSet={{ component: "MvaPromptCard", activity: activity.name }}>
       {/* Activity info — tappable to navigate to detail */}
       <Pressable
         style={styles.infoRow}

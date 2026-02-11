@@ -48,6 +48,7 @@ export function ActivityCard({
       onPress={() => router.push(`/activity/${activity.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`View ${activity.name}`}
+      dataSet={{ component: "ActivityCard", activity: activity.name }}
     >
       <View style={styles.row}>
         <Text style={[styles.name, dimmed && styles.nameDimmed]} numberOfLines={1}>

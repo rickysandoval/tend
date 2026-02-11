@@ -86,7 +86,7 @@ export function LifeAreaSection({
   const line2 = line2Parts.join(" · ");
 
   return (
-    <View style={[styles.container, isQuietArea && styles.containerQuiet]}>
+    <View style={[styles.container, isQuietArea && styles.containerQuiet]} dataSet={{ component: "LifeAreaSection", area: area.name }}>
       {/* ─── Section Header ─────────────────────────── */}
       <Pressable
         style={styles.header}

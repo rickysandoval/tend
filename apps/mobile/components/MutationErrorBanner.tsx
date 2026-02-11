@@ -20,7 +20,7 @@ export function MutationErrorBanner({
   onDismiss,
 }: MutationErrorBannerProps) {
   return (
-    <View style={styles.banner}>
+    <View style={styles.banner} dataSet={{ component: "MutationErrorBanner" }}>
       <Text style={styles.message} numberOfLines={2}>
         {message}
       </Text>

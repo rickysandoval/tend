@@ -62,6 +62,7 @@ export function ShelfActivityCard({ activity, onMutationError }: ShelfActivityCa
       onPress={() => router.push(`/activity/${activity.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`View ${activity.name}`}
+      dataSet={{ component: "ShelfActivityCard", activity: activity.name }}
     >
       <View style={styles.header}>
         <Text style={styles.name} numberOfLines={1}>

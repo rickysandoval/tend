@@ -30,7 +30,7 @@ export function AddTouchpointForm({ onAdd, disabled }: AddTouchpointFormProps) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} dataSet={{ component: "AddTouchpointForm" }}>
       <View style={styles.buttonRow}>
         <Pressable
           style={[styles.quickBtn, disabled && styles.btnDisabled]}

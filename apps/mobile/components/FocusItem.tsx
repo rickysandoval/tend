@@ -56,6 +56,7 @@ export function FocusItem({ focus, onTransition, disabled }: FocusItemProps) {
           ? `Acknowledge objective: ${focus.label}`
           : `Reopen objective: ${focus.label}`
       }
+      dataSet={{ component: "FocusItem", objective: focus.label }}
     >
       <View style={styles.contentRow}>
         {/* Status accent */}

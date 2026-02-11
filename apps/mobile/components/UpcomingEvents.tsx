@@ -135,7 +135,7 @@ export function UpcomingEvents({
   }
 
   return (
-    <View style={styles.section}>
+    <View style={styles.section} dataSet={{ component: "UpcomingEvents" }}>
       <Text style={styles.sectionTitle}>Upcoming</Text>
       {groups.map((group) => (
         <View key={group.dayKey} style={styles.dayGroup}>

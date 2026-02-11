@@ -109,7 +109,7 @@ export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
   if (quietAreas.length === 0) return null;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} dataSet={{ component: "WhatsNextSection" }}>
       <Text style={styles.heading}>
         Anything you'd like to reconnect with?
       </Text>
@@ -181,7 +181,7 @@ function WhatsNextFallback({
   if (untouched.length === 0) return null;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} dataSet={{ component: "WhatsNextSection" }}>
       <Text style={styles.heading}>
         Anything you'd like to reconnect with?
       </Text>

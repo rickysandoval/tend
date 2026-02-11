@@ -96,7 +96,7 @@ export function TouchpointTimeline({
   }
 
   return (
-    <View style={styles.timeline}>
+    <View style={styles.timeline} dataSet={{ component: "TouchpointTimeline" }}>
       {touchpoints.map((tp) => (
         <TouchpointEntry key={tp.id} touchpoint={tp} onLongPress={onLongPress} />
       ))}

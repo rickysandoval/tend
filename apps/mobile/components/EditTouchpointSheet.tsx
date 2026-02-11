@@ -100,7 +100,7 @@ export function EditTouchpointSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
+      <View style={styles.overlay} dataSet={{ component: "EditTouchpointSheet" }}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={styles.sheet}>
           {/* Header */}
