@@ -1,6 +1,6 @@
 # Product State — Personal Continuity App (tldr)
 
-> Last updated: 2026-02-11 (after Phase 6 completion)
+> Last updated: 2026-02-11 (after Phase 7 completion)
 
 This document describes what the app can do today — screens, interactions, data model, and known gaps. It's the single reference for product ideation so conversations stay grounded in reality.
 
@@ -42,8 +42,26 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
    - Dismiss state is session-only (resets on app restart)
 
 **Empty states:**
-- Zero activities: "Welcome to your continuity space" + "Add an activity from the Shelf tab to get started — there's no rush"
+- Zero activities: "Welcome to your continuity space" + "Tap + to start something new"
 - No recently active: "All quiet here" + "Touch an activity to see it show up"
+
+**"This Week" reflection card (always visible, contextual):**
+- Active week: "You reconnected with Guitar, Writing, and Spanish."
+- Quiet week: "A quiet week. That's okay too."
+- Derives from `lastTouchedAt` (last 7 days). Hidden when no activities.
+
+**"What's Next?" gentle intentions section (below This Week):**
+- Shows active activities NOT touched in the last 7 days as tappable chips
+- "Anything you'd like to reconnect with?"
+- Hidden when all active activities were touched this week
+- Tapping navigates to activity detail
+
+**Floating Action Button ("+"):**
+- Visible on both Overview and Shelf tabs (bottom-right)
+- Opens creation sheet with two-step flow:
+  1. Fork choice: "Something I'm doing" (active) / "An idea for later" (idea)
+  2. Name-only text input with confirm button
+- Optimistic insert → navigates to new activity's detail
 
 **Interactions:**
 - Tap activity card → navigate to detail
@@ -59,7 +77,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - All activities in `idea` state
 - Each card shows name, category badge, last touched timestamp
 
-**Empty state:** "No shelved activities yet" + "Ideas and paused projects will live here — ready when you are"
+**Empty state:** "No ideas yet" + "Tap + to capture one whenever inspiration strikes"
 
 **Interactions per card:**
 - Tap → navigate to activity detail
@@ -91,10 +109,19 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - "Add Touchpoint" form: "Quick Touch" button + expandable note input
 - Empty state: "No touchpoints recorded yet"
 
-**What's NOT on this screen:**
-- ❌ Cannot change activity state (no archive/complete/shelve buttons)
-- ❌ Cannot edit activity name, category, or gentle interval
-- ❌ Cannot delete the activity
+**Settings section (collapsed by default via "⋯" toggle):**
+- Edit name (inline text input, auto-saves on blur)
+- Edit category (inline text input)
+- Reconnect rhythm — gentle interval presets: "Every few days" (3d) / "Weekly" (7d) / "Twice a month" (14d) / "Monthly" (30d) / "No nudges" (null)
+- Delete activity — buried in danger zone with confirmation dialog
+
+**State Transitions ("Actions" section):**
+- Shows only valid transitions for the current state
+- Copy follows calm philosophy:
+  - Active → "Mark as complete" / "Move to shelf — it'll be here when you're ready" / "Archive — you can always bring it back"
+  - Idea → "Start working on this" / "Archive"
+  - Completed → "Pick this back up" / "Archive"
+  - Archived → "Bring this back" / "Move to ideas"
 
 ---
 
@@ -219,6 +246,12 @@ Valid transitions:
 | `ActivityCard` | Overview | Tappable card showing name, category, state, last touched |
 | `ShelfActivityCard` | Shelf | Card with Activate + Log Touch actions |
 | `MvaPromptCard` | Overview | Gentle prompt with Quick Touch, + Note, Dismiss |
+| `CreateActivityFAB` | Overview, Shelf | Floating "+" button opening creation sheet |
+| `CreateActivitySheet` | FAB modal | Two-step creation: fork choice → name input |
+| `EditActivitySection` | Detail | Collapsible settings for name, category, interval, delete |
+| `ActivityTransitions` | Detail | Contextual state transition actions with calm copy |
+| `ThisWeekCard` | Overview | Passive reflection: touched activities this week |
+| `WhatsNextSection` | Overview | Gentle suggestions for untouched activities |
 | `ObjectiveList` | Detail | Grouped list with add form |
 | `ObjectiveItem` | Detail | Single objective with transition actions |
 | `TouchpointTimeline` | Detail | Reverse-chrono list of touches |
@@ -248,27 +281,22 @@ Dark mode tokens exist in code but are not used anywhere.
 
 ## Known Gaps (Not Yet Built)
 
-### Critical for Usable Product
-- **⚠️ Create Activity UI** — Users cannot create activities from the app. Only API exists.
-- **⚠️ Edit Activity UI** — Cannot change name, category, or gentle interval from the app.
-- **⚠️ Activity state transitions from Detail** — No way to archive, complete, or shelve from the detail screen.
+### ~~Phase 7 ("Make It Real")~~ ✅ Complete
+All Phase 7 items have been implemented: Create Activity (FAB + sheet), Edit Activity (settings section), State Transitions (contextual actions), Delete Activity (confirmation dialog), "This Week" card, "What's Next?" suggestions, and empty state refresh.
 
-### Important for Complete Experience
-- **Delete Activity UI** — API supports it but no UI.
+### Remaining Gaps (see ROADMAP.md for full details)
 - **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.
 - **Settings/Preferences screen** — No way to configure anything.
 - **Search or filter activities** — No discovery mechanism beyond the two tabs.
 - **Dark mode** — Tokens defined, not wired.
-
-### Nice to Have / Future
-- **Onboarding / first-run experience** — Just an empty state today.
+- **Multi-user authentication** — Architecture supports it, no auth UI exists.
+- **Onboarding / first-run experience** — Shaped direction exists, deferred past Phase 7.
 - **Notifications** — Not implemented. Requires very careful calm-test thinking.
 - **Offline support** — Architecture supports it, not implemented.
-- **Multi-device sync** — IDs and timestamps designed for it, not implemented.
 - **Data export** — No way to get data out.
-- **Category management** — Categories exist as free-text, no predefined list or management UI.
+- **Category management** — Categories exist as free-text, no management UI.
 - **Activity reordering** — No manual sort order.
-- **Weekly/monthly reflection** — No summary or review features.
+- **Weekly reflection journal (Tier 3)** — Deeper journaling, deferred pending Tier 1+2 validation.
 - **Agent/AI integration** — API is designed for it (`source: "agent"` exists), no agent client built.
 
 ---

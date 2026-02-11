@@ -236,6 +236,123 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 - Acceptance criteria:
   - All primary screens render meaningful fallback states.
 
+## Phase 7 - Make It Real (Self-Sufficient App)
+
+### P7-T01 - Create Activity UI (FAB + creation sheet)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-crud`
+- Depends on: P2-T03, P2-T04
+- Deliverables:
+  - Floating action button component visible on Overview and Shelf tabs
+  - Bottom sheet with two-choice fork: "Something I'm doing" (active) / "An idea for later" (idea)
+  - Name-only text input with single confirm button
+  - `useCreateActivity` mutation with optimistic insert
+  - Navigation to new activity's detail screen after creation
+- Acceptance criteria:
+  - User can create an active activity from the Overview tab
+  - User can create an idea activity from the Shelf tab
+  - FAB is consistently visible on both tab screens
+  - Creation requires only a name; no other fields are mandatory
+  - New activity appears immediately on the relevant tab (optimistic)
+  - Creation failure shows inline error with retry option
+
+### P7-T02 - Edit Activity UI (detail screen)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-crud`
+- Depends on: P3-T01
+- Deliverables:
+  - Edit surface on Activity Detail (header menu or edit section)
+  - Editable fields: name, category, gentle interval
+  - Gentle interval displayed as human-readable presets ("Every few days" / "Weekly" / "Twice a month" / "Monthly" / "No nudges")
+  - Interval presets map to day values: 3 / 7 / 14 / 30 / null
+  - PATCH mutation with optimistic update and rollback
+- Acceptance criteria:
+  - User can edit name, category, and gentle interval from the detail screen
+  - Gentle interval is shown in human-readable language, never raw day counts
+  - Changes persist after navigating away and returning
+  - Edit UI is accessible but not the primary focus of the detail screen
+
+### P7-T03 - Activity state transitions from Detail screen
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-lifecycle`
+- Depends on: P3-T01
+- Deliverables:
+  - Contextual actions section on Detail screen showing valid transitions for current state
+  - Calm, philosophy-aligned transition copy (see PRD addendum for full copy table)
+  - Optimistic state transition with rollback on failure
+  - UI updates to reflect new state immediately (badge, available actions)
+- Acceptance criteria:
+  - All valid state transitions per the domain state machine are available from detail
+  - Only valid transitions for the current state are displayed
+  - Transition copy uses calm, non-punitive language
+  - After transition, detail screen reflects new state without requiring refresh
+  - Invalid transitions are never shown
+
+### P7-T04 - Delete Activity UI (with confirmation)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-crud`
+- Depends on: P7-T02
+- Deliverables:
+  - Delete option in the edit/settings area of Activity Detail (not alongside state transitions)
+  - Confirmation dialog with honest language about data loss
+  - DELETE mutation with navigation back to relevant tab on success
+- Acceptance criteria:
+  - Delete requires explicit confirmation before executing
+  - Delete is not easily accidentally triggered (buried in edit area)
+  - After deletion, user is navigated back to the Overview or Shelf tab
+  - Deleted activity no longer appears in any list
+  - Confirmation copy is honest but not scary
+
+### P7-T05 - "This Week" reflection card on Overview
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `reflection`
+- Depends on: P2-T03
+- Deliverables:
+  - "This Week" card component at top of Overview screen
+  - Derives touched activities from existing touchpoint data (client-side, last 7 days)
+  - Active week: lists activity names reconnected with
+  - Quiet week: warm, non-judgmental message ("A quiet week. That's okay too.")
+- Acceptance criteria:
+  - Card shows only activities with touchpoints created in the last 7 days
+  - Card shows activity names only — no counts, metrics, or comparisons
+  - Quiet week message passes the calm test (no guilt, no pressure)
+  - Card is always visible at top of Overview (contextual, not dismissable)
+
+### P7-T06 - "What's Next?" gentle intentions section
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `reflection`
+- Depends on: P7-T05
+- Deliverables:
+  - Section below "This Week" card showing untouched active activities as suggestions
+  - Invitational framing: "Anything you'd like to reconnect with?"
+  - Tappable activity chips/cards that navigate to detail
+  - Section hidden when all active activities were touched this week
+- Acceptance criteria:
+  - Shows only active activities NOT touched in the last 7 days
+  - Tapping a suggestion navigates to activity detail screen
+  - Section is completely hidden when all active activities have recent touchpoints
+  - Language is invitational, not prescriptive (no "you haven't done" phrasing)
+
+### P7-T07 - Empty state refresh (post-Create)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `ux-copy`
+- Depends on: P7-T01
+- Deliverables:
+  - Updated empty states on Overview and Shelf referencing the FAB
+  - Consistent language with calm philosophy and new creation flow
+- Acceptance criteria:
+  - Overview empty state guides user toward "+" button
+  - Shelf empty state guides user toward "+" button
+  - No references to old or nonexistent navigation flows
+  - Language is welcoming and pressure-free
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

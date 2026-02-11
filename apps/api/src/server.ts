@@ -16,7 +16,10 @@ import { calendarRoutes } from "./routes/calendar.js";
  * route registration without duplicating it.
  */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
-  await app.register(cors, { origin: config.cors.origin });
+  await app.register(cors, {
+    origin: config.cors.origin,
+    methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
+  });
   await app.register(healthRoutes);
   await app.register(meRoutes);
   await app.register(activityRoutes);

@@ -7,6 +7,8 @@ import { useCreateObjective, useUpdateObjective } from "@/hooks/use-objectives";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
+import { EditActivitySection } from "@/components/EditActivitySection";
+import { ActivityTransitions } from "@/components/ActivityTransitions";
 import { ObjectiveList } from "@/components/ObjectiveList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import { AddTouchpointForm } from "@/components/AddTouchpointForm";
@@ -118,6 +120,9 @@ export default function ActivityDetailScreen() {
             : "No touchpoints yet"}
         </Text>
 
+        {/* Edit settings — accessible but secondary */}
+        <EditActivitySection activity={activity} />
+
         {/* Objectives — full interactive list */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -141,6 +146,12 @@ export default function ActivityDetailScreen() {
             disabled={isTouchpointMutating}
           />
           <TouchpointTimeline touchpoints={touchpoints} />
+        </View>
+
+        {/* State transitions — contextual actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Actions</Text>
+          <ActivityTransitions activity={activity} />
         </View>
       </ScrollView>
     </>

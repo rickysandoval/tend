@@ -10,6 +10,9 @@ import { ActivityCard } from "@/components/ActivityCard";
 import { MvaPromptCard } from "@/components/MvaPromptCard";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { UpcomingEvents } from "@/components/UpcomingEvents";
+import { ThisWeekCard } from "@/components/ThisWeekCard";
+import { WhatsNextSection } from "@/components/WhatsNextSection";
+import { CreateActivityFAB } from "@/components/CreateActivityFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
@@ -71,102 +74,124 @@ export default function OverviewScreen() {
   }, []);
 
   if (isLoading) {
-    return <LoadingView message="Loading your activities…" />;
+    return (
+      <View style={styles.screenContainer}>
+        <LoadingView message="Loading your activities…" />
+        <CreateActivityFAB />
+      </View>
+    );
   }
 
   if (isError) {
     return (
-      <ErrorView
-        message={error?.message ?? "Couldn't load activities"}
-        onRetry={() => refetch()}
-      />
+      <View style={styles.screenContainer}>
+        <ErrorView
+          message={error?.message ?? "Couldn't load activities"}
+          onRetry={() => refetch()}
+        />
+        <CreateActivityFAB />
+      </View>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-    >
-      {/* MVA mutation error feedback */}
-      {createTouchpoint.error ? (
-        <MutationErrorBanner
-          message={createTouchpoint.error.message}
-          onDismiss={() => createTouchpoint.reset()}
-        />
-      ) : null}
-
-      <Text style={styles.heading}>Your Continuity</Text>
-      <Text style={styles.subtext}>Active activities at a glance</Text>
-
-      {/* Upcoming calendar events — degrades gracefully */}
-      <UpcomingEvents
-        events={calendarQuery.data?.data ?? []}
-        connected={calendarQuery.data?.connected ?? false}
-        isLoading={calendarQuery.isLoading}
-      />
-
-      {/* Welcome state for first-time users with no activities */}
-      {activities.length === 0 ? (
-        <View style={styles.section}>
-          <EmptyView
-            title="Welcome to your continuity space"
-            hint="Add an activity from the Shelf tab to get started — there's no rush"
+    <View style={styles.screenContainer}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+      >
+        {/* MVA mutation error feedback */}
+        {createTouchpoint.error ? (
+          <MutationErrorBanner
+            message={createTouchpoint.error.message}
+            onDismiss={() => createTouchpoint.reset()}
           />
-        </View>
-      ) : (
-        <>
-          {/* Recently Active section */}
+        ) : null}
+
+        <Text style={styles.heading}>Your Continuity</Text>
+        <Text style={styles.subtext}>Active activities at a glance</Text>
+
+        {/* Upcoming calendar events — degrades gracefully */}
+        <UpcomingEvents
+          events={calendarQuery.data?.data ?? []}
+          connected={calendarQuery.data?.connected ?? false}
+          isLoading={calendarQuery.isLoading}
+        />
+
+        {/* "This Week" reflection card — always visible, contextual */}
+        <ThisWeekCard activities={activities} />
+
+        {/* "What's Next?" gentle suggestions for untouched activities */}
+        <WhatsNextSection activities={activities} />
+
+        {/* Welcome state for first-time users with no activities */}
+        {activities.length === 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Recently Active</Text>
-            {recentlyActive.length > 0 ? (
-              recentlyActive.map((activity) => (
-                <ActivityCard key={activity.id} activity={activity} />
-              ))
-            ) : (
-              <EmptyView
-                title="All quiet here"
-                hint="Touch an activity to see it show up"
-              />
-            )}
-          </View>
-        </>
-      )}
-
-      {/* Ready to Reconnect section */}
-      {gentlyInactive.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ready to Reconnect</Text>
-
-          {/* MVA prompt cards for non-dismissed activities */}
-          {promptableInactive.map((activity) => (
-            <MvaPromptCard
-              key={activity.id}
-              activity={activity}
-              onQuickTouch={handleMvaTouch}
-              onDismiss={handleDismiss}
-              isMutating={createTouchpoint.isPending}
+            <EmptyView
+              title="Welcome to your continuity space"
+              hint="Tap + to start something new"
             />
-          ))}
+          </View>
+        ) : (
+          <>
+            {/* Recently Active section */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Recently Active</Text>
+              {recentlyActive.length > 0 ? (
+                recentlyActive.map((activity) => (
+                  <ActivityCard key={activity.id} activity={activity} />
+                ))
+              ) : (
+                <EmptyView
+                  title="All quiet here"
+                  hint="Touch an activity to see it show up"
+                />
+              )}
+            </View>
+          </>
+        )}
 
-          {/* Dismissed activities show as regular cards */}
-          {dismissedInactive.map((activity) => (
-            <ActivityCard key={activity.id} activity={activity} />
-          ))}
-        </View>
-      ) : null}
-    </ScrollView>
+        {/* Ready to Reconnect section */}
+        {gentlyInactive.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Ready to Reconnect</Text>
+
+            {/* MVA prompt cards for non-dismissed activities */}
+            {promptableInactive.map((activity) => (
+              <MvaPromptCard
+                key={activity.id}
+                activity={activity}
+                onQuickTouch={handleMvaTouch}
+                onDismiss={handleDismiss}
+                isMutating={createTouchpoint.isPending}
+              />
+            ))}
+
+            {/* Dismissed activities show as regular cards */}
+            {dismissedInactive.map((activity) => (
+              <ActivityCard key={activity.id} activity={activity} />
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <CreateActivityFAB />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screenContainer: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
   },
   content: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 80, // Extra bottom padding for FAB clearance
   },
   heading: {
     fontSize: 28,

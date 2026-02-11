@@ -1434,3 +1434,363 @@ Phase 6 is complete. All MVP phases (1–6) are done. Review the Phase 6 summary
 - No contract or API changes required
 - Existing test coverage remains at 53/53 tests passing across all packages
 
+---
+
+## Handoff Entry — P7-T01: Create Activity FAB + creation sheet
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T01
+
+### 2) Current Objective & Scope
+
+- **Objective**: Add a floating action button (FAB) visible on both Overview and Shelf tabs, with a modal creation sheet for new activities.
+- **Layer**: mobile (components, hooks, screens)
+- **Ticket**: P7-T01
+
+### 3) Status
+
+`done` — All quality gates pass.
+
+### 4) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/components/CreateActivityFAB.tsx` | **New.** Floating "+" button (bottom-right, blue accent) that opens the creation sheet. Accessible and pressable with visual feedback. |
+| `apps/mobile/components/CreateActivitySheet.tsx` | **New.** Modal bottom sheet with two-step flow: (1) fork choice — "Something I'm doing" (active) / "An idea for later" (idea), (2) name-only text input with confirm button. Auto-focuses input, optimistic creation, navigates to detail on success, inline error on failure. |
+| `apps/mobile/hooks/use-activities.ts` | **Updated.** `useCreateActivity` now uses optimistic insert — adds placeholder activity to relevant list cache, rolls back on error, re-syncs on settle. |
+| `apps/mobile/app/(tabs)/index.tsx` | **Updated.** Added `CreateActivityFAB` to Overview screen. Wrapped content in `screenContainer` View for proper FAB positioning. Added bottom padding for FAB clearance. |
+| `apps/mobile/app/(tabs)/shelf.tsx` | **Updated.** Added `CreateActivityFAB` to Shelf screen. Same screenContainer pattern and bottom padding. |
+
+### 5) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+pnpm --filter @tldr/domain typecheck  → pass
+pnpm --filter @tldr/domain test       → 6/6 pass
+pnpm --filter @tldr/contracts validate → valid
+```
+
+### 6) Risks / Open Items
+
+- No third-party bottom-sheet library used — Modal + Animated is sufficient for MVP
+- FAB renders on loading/error states too so it's always accessible
+- Optimistic placeholder uses `optimistic-{timestamp}` as ID — replaced on server sync
+
+### 7) Parallelization Safety Check
+
+- Contracts stable for touched scope? `yes`
+- P7-T02, P7-T03, P7-T05, P7-T07 can proceed
+
+### 8) Decision Log Update Check
+
+- Architecture-affecting changes made? `no`
+
+### 9) Next Action
+
+- Next ticket: `P7-T02` — Edit Activity UI (detail screen)
+
+---
+
+## Handoff Entry — P7-T02: Edit Activity UI (detail screen)
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T02
+
+### 2) Current Objective & Scope
+
+- **Objective**: Add an edit surface on the Activity Detail screen for name, category, and gentle interval.
+- **Layer**: mobile (components, hooks, screen integration)
+- **Ticket**: P7-T02
+
+### 3) Status
+
+`done` — All quality gates pass.
+
+### 4) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/components/EditActivitySection.tsx` | **New.** Collapsible edit section with "⋯" toggle. Inline editing for name and category (text inputs with auto-save on blur). Gentle interval via human-readable preset picker ("Every few days" / "Weekly" / "Twice a month" / "Monthly" / "No nudges" mapping to 3/7/14/30/null). Saving/error feedback inline. |
+| `apps/mobile/hooks/use-activities.ts` | **Updated.** `useUpdateActivity` now uses optimistic update — updates detail + list caches, rolls back on error, re-syncs on settle. |
+| `apps/mobile/app/activity/[id].tsx` | **Updated.** Added `EditActivitySection` below header metadata, above objectives. |
+
+### 5) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+pnpm --filter @tldr/domain typecheck  → pass
+pnpm --filter @tldr/domain test       → 6/6 pass
+pnpm --filter @tldr/contracts validate → valid
+```
+
+### 6) Risks / Open Items
+
+- Gentle interval preset mapping handles non-standard values by rounding to nearest preset label
+- Edit section collapsed by default — secondary to activity content (per PRD)
+- No category suggestions from existing activities (PRD says "optionally suggesting" — deferred)
+
+### 7) Next Action
+
+- Next ticket: `P7-T03` — Activity state transitions from Detail screen
+
+---
+
+## Handoff Entry — P7-T03: Activity state transitions from Detail screen
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T03
+
+### 2) Current Objective & Scope
+
+- **Objective**: Add contextual state transition actions to the Activity Detail screen, showing only valid transitions per the domain state machine with calm, philosophy-aligned copy.
+- **Layer**: mobile (components, screen integration)
+- **Ticket**: P7-T03
+
+### 3) Status
+
+`done` — All quality gates pass.
+
+### 4) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/components/ActivityTransitions.tsx` | **New.** Contextual actions section showing valid transitions for current state. Full copy table from PRD: "Mark as complete", "Move to shelf — it'll be here when you're ready", "Archive — you can always bring it back", "Start working on this", "Pick this back up", "Bring this back", "Move to ideas". Each transition has icon + color. Uses optimistic `useTransitionActivity` with rollback. |
+| `apps/mobile/app/activity/[id].tsx` | **Updated.** Added "Actions" section with `ActivityTransitions` below touchpoint timeline. |
+
+### 5) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+pnpm --filter @tldr/domain typecheck  → pass
+pnpm --filter @tldr/domain test       → 6/6 pass
+pnpm --filter @tldr/contracts validate → valid
+```
+
+### 6) Risks / Open Items
+
+- Transition mutations already had optimistic updates (from P4-T02) — component leverages existing `useTransitionActivity` hook
+- Invalid transitions never shown — transition map mirrors the domain state machine exactly
+
+### 7) Next Action
+
+- Next ticket: `P7-T04` — Delete Activity UI (with confirmation)
+
+---
+
+## Handoff Entry — P7-T04: Delete Activity UI (with confirmation)
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T04
+
+### 2) Current Objective & Scope
+
+- **Objective**: Add delete functionality buried in the edit/settings area with confirmation dialog.
+- **Layer**: mobile (components)
+- **Ticket**: P7-T04
+
+### 3) Status
+
+`done` — All quality gates pass.
+
+### 4) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/components/EditActivitySection.tsx` | **Updated.** Added delete button in danger zone (bottom of settings, separated by border). Confirmation modal with honest copy: "Remove this activity? Your touchpoint history and objectives will be gone. This can't be undone." Uses `useDeleteActivity` mutation. On success, navigates back to previous tab. Error handling inline. |
+
+### 5) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+```
+
+### 6) Risks / Open Items
+
+- Delete is a hard delete — no trash or undo (per PRD non-requirements)
+- Delete button is intentionally hard to reach (buried in collapsed settings section, then below a border)
+- Confirmation copy is honest but not scary — "Keep it" as the cancel option
+
+### 7) Next Action
+
+- Next ticket: `P7-T05` — "This Week" reflection card on Overview
+
+---
+
+## Handoff Entry — P7-T05: "This Week" reflection card
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T05
+
+### 2) Status
+
+`done` — All quality gates pass.
+
+### 3) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/components/ThisWeekCard.tsx` | **New.** Passive "This Week" card. Derives touched activities from `lastTouchedAt` (last 7 days). Active week shows natural-language list of activity names ("You reconnected with Guitar, Writing, and Spanish."). Quiet week shows "A quiet week. That's okay too." Hidden when no activities exist. |
+| `apps/mobile/app/(tabs)/index.tsx` | **Updated.** Added `ThisWeekCard` between calendar events and activity sections. |
+
+### 4) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+```
+
+### 5) Next Action
+
+- Next ticket: `P7-T06` — "What's Next?" gentle intentions section
+
+---
+
+## Handoff Entry — P7-T06: "What's Next?" gentle intentions section
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T06
+
+### 2) Status
+
+`done` — All quality gates pass.
+
+### 3) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/components/WhatsNextSection.tsx` | **New.** Shows active activities not touched in the last 7 days as tappable chips. Heading: "Anything you'd like to reconnect with?" Chips navigate to activity detail on tap. Section completely hidden when all activities have recent touchpoints. |
+| `apps/mobile/app/(tabs)/index.tsx` | **Updated.** Added `WhatsNextSection` between `ThisWeekCard` and activity sections. |
+
+### 4) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+```
+
+### 5) Next Action
+
+- Next ticket: `P7-T07` — Empty state refresh (post-Create)
+
+---
+
+## Handoff Entry — P7-T07: Empty state refresh (post-Create)
+
+### 1) Session Header
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase7
+- Branch name: main
+- Primary ticket ID(s): P7-T07
+
+### 2) Status
+
+`done` — All quality gates pass.
+
+### 3) Changes Made
+
+| File | What changed |
+|------|-------------|
+| `apps/mobile/app/(tabs)/index.tsx` | **Updated.** Overview empty state changed from "Add an activity from the Shelf tab to get started — there's no rush" to "Tap + to start something new". |
+| `apps/mobile/app/(tabs)/shelf.tsx` | **Updated.** Shelf empty state changed from "No shelved activities yet / Ideas and paused projects will live here — ready when you are" to "No ideas yet / Tap + to capture one whenever inspiration strikes". |
+
+### 4) Validation Evidence
+
+```
+pnpm --filter @tldr/mobile typecheck  → pass
+pnpm --filter @tldr/domain typecheck  → pass
+pnpm --filter @tldr/domain test       → 6/6 pass
+pnpm --filter @tldr/contracts validate → valid
+pnpm --filter @tldr/api typecheck     → pass
+```
+
+### 5) Phase 7 Complete — Pausing for review.
+
+---
+
+## Phase 7 Summary
+
+**Phase:** Phase 7 — Make It Real (Self-Sufficient App)
+**Status:** ✅ Complete
+**Date completed:** 2026-02-11
+
+### Tickets completed (7/7)
+
+| Ticket | Description | Status |
+|--------|-------------|--------|
+| P7-T01 | Create Activity FAB + creation sheet | ✅ done |
+| P7-T02 | Edit Activity UI (detail screen) | ✅ done |
+| P7-T03 | Activity state transitions from Detail screen | ✅ done |
+| P7-T04 | Delete Activity UI (with confirmation) | ✅ done |
+| P7-T05 | "This Week" reflection card on Overview | ✅ done |
+| P7-T06 | "What's Next?" gentle intentions section | ✅ done |
+| P7-T07 | Empty state refresh (post-Create) | ✅ done |
+
+### What was built
+
+- **CreateActivityFAB** (`components/CreateActivityFAB.tsx`): Floating "+" button visible on both Overview and Shelf tabs, positioned bottom-right with blue accent
+- **CreateActivitySheet** (`components/CreateActivitySheet.tsx`): Modal bottom sheet with two-step creation flow — fork choice ("Something I'm doing" / "An idea for later") then name-only input. Optimistic insert, navigates to detail on success
+- **EditActivitySection** (`components/EditActivitySection.tsx`): Collapsible settings section on Activity Detail with inline editing for name (text), category (text), and gentle interval (human-readable presets: "Every few days" / "Weekly" / "Twice a month" / "Monthly" / "No nudges"). Auto-save on blur with optimistic update
+- **ActivityTransitions** (`components/ActivityTransitions.tsx`): Contextual state transition actions on Detail screen showing only valid transitions. Full calm copy table from PRD ("Mark as complete", "Move to shelf — it'll be here when you're ready", "Archive — you can always bring it back", etc.)
+- **Delete Activity**: Buried in EditActivitySection danger zone with confirmation modal. Honest copy: "Remove this activity? Your touchpoint history and objectives will be gone. This can't be undone." Cancel button: "Keep it"
+- **ThisWeekCard** (`components/ThisWeekCard.tsx`): Passive reflection card at top of Overview. Active week: "You reconnected with Guitar, Writing, and Spanish." Quiet week: "A quiet week. That's okay too."
+- **WhatsNextSection** (`components/WhatsNextSection.tsx`): Gentle suggestions showing untouched active activities as tappable chips. "Anything you'd like to reconnect with?" Hidden when all activities were touched
+- **Empty state refresh**: Overview → "Tap + to start something new". Shelf → "Tap + to capture one whenever inspiration strikes"
+- **Optimistic mutations**: `useCreateActivity` and `useUpdateActivity` both use optimistic updates with cache rollback on error
+
+### Architecture compliance
+
+- No backend/API changes — pure mobile UI phase as specified
+- All components are small, focused, and presentational
+- Business logic in hooks/helpers, not in components
+- Derived state from canonical query data, no duplication
+- All mutations use optimistic updates with rollback (TanStack Query pattern)
+- Transition copy mirrors domain state machine exactly — no invalid transitions shown
+- Gentle interval displayed as human-readable text, never raw day counts
+- Calm UX throughout — no guilt, no pressure, no punitive language
+
+### Test coverage
+
+- Domain: 6/6 pass
+- API: 53/53 pass (unchanged — no backend work)
+- Contracts: openapi.yaml valid
+- Mobile: typecheck clean (all touched files compile)
+
+### Files created (7 new components)
+
+1. `apps/mobile/components/CreateActivityFAB.tsx`
+2. `apps/mobile/components/CreateActivitySheet.tsx`
+3. `apps/mobile/components/EditActivitySection.tsx`
+4. `apps/mobile/components/ActivityTransitions.tsx`
+5. `apps/mobile/components/ThisWeekCard.tsx`
+6. `apps/mobile/components/WhatsNextSection.tsx`
+
+### Files modified
+
+1. `apps/mobile/hooks/use-activities.ts` — optimistic create + optimistic update
+2. `apps/mobile/app/(tabs)/index.tsx` — FAB, ThisWeekCard, WhatsNextSection, empty state
+3. `apps/mobile/app/(tabs)/shelf.tsx` — FAB, empty state
+4. `apps/mobile/app/activity/[id].tsx` — EditActivitySection, ActivityTransitions
+

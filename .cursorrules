@@ -60,6 +60,17 @@ All checks must pass before marking a ticket `done`.
    - Include: scope, status, files changed, validation evidence, next action.
 4. **Identify the next ticket** and note it clearly in the handoff.
 
+## Bug Fix Test Evaluation
+
+When fixing any bug, **always evaluate whether a test should be added** before closing the fix. Ask:
+
+1. **Could this have been caught automatically?** If the bug is in a layer that has tests (API routes, domain logic, contracts), a test is almost certainly warranted.
+2. **Is there a gap between what tests exercise and what the runtime actually does?** For example, `app.inject()` bypasses HTTP/CORS/network — if the bug lives in that gap, add a test that covers the real behavior.
+3. **Is this a category of bug, not just a one-off?** If the same class of mistake could recur (e.g., a dependency upgrade changing defaults), add a regression test that pins the expected behavior.
+4. **Is the fix in configuration, not code?** Config bugs (CORS, env defaults, plugin options) are especially prone to silent regressions. A test that asserts the config's observable effect is high-value and low-cost.
+
+If the answer to any of these is yes, **write the test as part of the fix, not as a follow-up.** Include the test in the same commit and note it in the handoff entry.
+
 ## Tech Stack Reference
 
 - **Monorepo**: pnpm workspaces

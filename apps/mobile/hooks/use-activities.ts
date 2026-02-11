@@ -109,29 +109,194 @@ export function useShelfActivities(
 
 // --- Mutation hooks ---
 
-/** Create a new activity. Invalidates all activity lists on success. */
+/**
+ * Create a new activity with optimistic insert.
+ *
+ * Optimistically:
+ *  - Adds the activity to the relevant state-filtered list
+ *  - Uses a placeholder ID (replaced on server sync)
+ *
+ * On error:
+ *  - Rolls back to previous cache state
+ *
+ * On settle:
+ *  - Re-fetches all lists to sync with server
+ */
+interface CreateSnapshot {
+  previousLists: Map<string, ActivityListResponse | undefined>;
+}
+
 export function useCreateActivity() {
   const queryClient = useQueryClient();
 
-  return useMutation<ActivityResponse, Error, CreateActivityRequest>({
+  return useMutation<ActivityResponse, Error, CreateActivityRequest, CreateSnapshot>({
     mutationFn: createActivity,
-    onSuccess: () => {
+
+    onMutate: async (variables) => {
+      // Cancel in-flight list queries
+      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+
+      // Snapshot current lists for rollback
+      const previousLists = new Map<string, ActivityListResponse | undefined>();
+      const states: (ActivityState | undefined)[] = ["active", "idea", "completed", "archived", undefined];
+      for (const state of states) {
+        const key = activityKeys.list(state ? { state } : undefined);
+        previousLists.set(
+          JSON.stringify(key),
+          queryClient.getQueryData<ActivityListResponse>(key)
+        );
+      }
+
+      // Optimistic placeholder activity
+      const now = new Date().toISOString();
+      const optimisticActivity: Activity = {
+        id: `optimistic-${Date.now()}`,
+        userId: "",
+        name: variables.name,
+        category: variables.category,
+        state: variables.state,
+        lastTouchedAt: undefined,
+        gentleIntervalDays: variables.gentleIntervalDays ?? 7,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      // Add to the matching state-filtered list and the "all" list
+      for (const state of states) {
+        if (state !== undefined && state !== variables.state) continue;
+        const key = activityKeys.list(state ? { state } : undefined);
+        queryClient.setQueryData<ActivityListResponse>(key, (old) => {
+          if (!old) {
+            return {
+              data: [optimisticActivity],
+              meta: { limit: 50, offset: 0, total: 1 },
+            };
+          }
+          return {
+            data: [optimisticActivity, ...old.data],
+            meta: { ...old.meta, total: old.meta.total + 1 },
+          };
+        });
+      }
+
+      return { previousLists };
+    },
+
+    onError: (_err, _variables, context) => {
+      // Rollback all lists
+      if (context?.previousLists) {
+        for (const [keyStr, data] of context.previousLists) {
+          const key = JSON.parse(keyStr) as readonly unknown[];
+          if (data !== undefined) {
+            queryClient.setQueryData(key, data);
+          }
+        }
+      }
+    },
+
+    onSettled: () => {
+      // Always re-sync from server
       queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
     },
   });
 }
 
-/** Update an activity. Invalidates lists and the specific detail cache. */
+/**
+ * Update an activity with optimistic update and rollback.
+ *
+ * Optimistically:
+ *  - Updates the activity in the detail cache
+ *  - Updates the activity in relevant list caches
+ *
+ * On error:
+ *  - Rolls back to previous cache state
+ *
+ * On settle:
+ *  - Re-fetches to sync with server
+ */
+interface UpdateSnapshot {
+  previousDetail: ActivityResponse | undefined;
+  previousLists: Map<string, ActivityListResponse | undefined>;
+}
+
 export function useUpdateActivity() {
   const queryClient = useQueryClient();
 
   return useMutation<
     ActivityResponse,
     Error,
-    { id: string; body: UpdateActivityRequest }
+    { id: string; body: UpdateActivityRequest },
+    UpdateSnapshot
   >({
     mutationFn: ({ id, body }) => updateActivity(id, body),
-    onSuccess: (_data, variables) => {
+
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({
+        queryKey: activityKeys.detail(variables.id),
+      });
+      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+
+      // Snapshot detail
+      const previousDetail = queryClient.getQueryData<ActivityResponse>(
+        activityKeys.detail(variables.id)
+      );
+
+      // Snapshot lists
+      const previousLists = new Map<string, ActivityListResponse | undefined>();
+      const states: (ActivityState | undefined)[] = ["active", "idea", "completed", "archived", undefined];
+      for (const state of states) {
+        const key = activityKeys.list(state ? { state } : undefined);
+        previousLists.set(
+          JSON.stringify(key),
+          queryClient.getQueryData<ActivityListResponse>(key)
+        );
+      }
+
+      // Optimistically update detail
+      if (previousDetail) {
+        queryClient.setQueryData<ActivityResponse>(
+          activityKeys.detail(variables.id),
+          {
+            data: { ...previousDetail.data, ...variables.body },
+          }
+        );
+      }
+
+      // Optimistically update in lists
+      for (const state of states) {
+        const key = activityKeys.list(state ? { state } : undefined);
+        queryClient.setQueryData<ActivityListResponse>(key, (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            data: old.data.map((a) =>
+              a.id === variables.id ? { ...a, ...variables.body } : a
+            ),
+          };
+        });
+      }
+
+      return { previousDetail, previousLists };
+    },
+
+    onError: (_err, variables, context) => {
+      if (context?.previousDetail !== undefined) {
+        queryClient.setQueryData(
+          activityKeys.detail(variables.id),
+          context.previousDetail
+        );
+      }
+      if (context?.previousLists) {
+        for (const [keyStr, data] of context.previousLists) {
+          const key = JSON.parse(keyStr) as readonly unknown[];
+          if (data !== undefined) {
+            queryClient.setQueryData(key, data);
+          }
+        }
+      }
+    },
+
+    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: activityKeys.detail(variables.id),

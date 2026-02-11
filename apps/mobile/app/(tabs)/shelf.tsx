@@ -5,6 +5,7 @@ import Colors from "@/constants/Colors";
 import { useShelfActivities } from "@/hooks/use-activities";
 import { ShelfActivityCard } from "@/components/ShelfActivityCard";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
+import { CreateActivityFAB } from "@/components/CreateActivityFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
@@ -29,64 +30,80 @@ export default function ShelfScreen() {
   const activities = data?.data ?? [];
 
   if (isLoading) {
-    return <LoadingView message="Loading shelf…" />;
+    return (
+      <View style={styles.screenContainer}>
+        <LoadingView message="Loading shelf…" />
+        <CreateActivityFAB />
+      </View>
+    );
   }
 
   if (isError) {
     return (
-      <ErrorView
-        message={error?.message ?? "Couldn't load shelf"}
-        onRetry={() => refetch()}
-      />
+      <View style={styles.screenContainer}>
+        <ErrorView
+          message={error?.message ?? "Couldn't load shelf"}
+          onRetry={() => refetch()}
+        />
+        <CreateActivityFAB />
+      </View>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-    >
-      {/* Mutation error feedback */}
-      {mutationError ? (
-        <MutationErrorBanner
-          message={mutationError}
-          onDismiss={() => setMutationError(null)}
-        />
-      ) : null}
-
-      <Text style={styles.heading}>Shelf / Ideas</Text>
-      <Text style={styles.subtext}>
-        Activities waiting for the right moment
-      </Text>
-
-      <View style={styles.section}>
-        {activities.length > 0 ? (
-          activities.map((activity) => (
-            <ShelfActivityCard
-              key={activity.id}
-              activity={activity}
-              onMutationError={handleMutationError}
-            />
-          ))
-        ) : (
-          <EmptyView
-            title="No shelved activities yet"
-            hint="Ideas and paused projects will live here — ready when you are"
+    <View style={styles.screenContainer}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+      >
+        {/* Mutation error feedback */}
+        {mutationError ? (
+          <MutationErrorBanner
+            message={mutationError}
+            onDismiss={() => setMutationError(null)}
           />
-        )}
-      </View>
-    </ScrollView>
+        ) : null}
+
+        <Text style={styles.heading}>Shelf / Ideas</Text>
+        <Text style={styles.subtext}>
+          Activities waiting for the right moment
+        </Text>
+
+        <View style={styles.section}>
+          {activities.length > 0 ? (
+            activities.map((activity) => (
+              <ShelfActivityCard
+                key={activity.id}
+                activity={activity}
+                onMutationError={handleMutationError}
+              />
+            ))
+          ) : (
+          <EmptyView
+            title="No ideas yet"
+            hint="Tap + to capture one whenever inspiration strikes"
+          />
+          )}
+        </View>
+      </ScrollView>
+
+      <CreateActivityFAB />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screenContainer: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
   },
   content: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 80, // Extra bottom padding for FAB clearance
   },
   heading: {
     fontSize: 28,

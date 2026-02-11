@@ -307,3 +307,194 @@ On Monday, I tap open the Personal Continuity app—not to be reminded of all I 
 ---
 
 **This blueprint preserves the anti-guilt philosophy and adds a robust, flexible structure for evolving personal continuity—combining MVAs, objectives, touchpoint logs, lifecycle states, and an API-ready for human or AI interaction.**
+
+---
+
+## Phase 7 Addendum: Make It Real
+
+> Added: 2026-02-11
+
+Phase 7 closes the critical CRUD gap and introduces the first reflection features. After this phase, the app is self-sufficient — a user can create, manage, and reflect on their continuity without touching the API directly.
+
+### Create Activity
+
+#### Problem
+Users cannot create activities from the app. The API supports it, but there is no UI. This is the single biggest barrier to the app being usable as a daily product.
+
+#### Solution
+A floating action button (FAB) visible on both the Overview and Shelf tabs. Tapping it presents a gentle two-choice fork:
+- "Something I'm doing" → creates as `active`
+- "An idea for later" → creates as `idea`
+
+The creation form is a single text field ("What is it?") with one confirm button. Category, gentle interval, and other details are deferred to the Edit flow — never required at creation time.
+
+#### User Stories
+- As a user, I want to start tracking a new activity in under 3 seconds so that capturing an idea has zero friction.
+- As a user, I want to choose whether something is active or just an idea so that my overview stays focused.
+
+#### UX Requirements
+- FAB is visible on both tab screens, positioned bottom-right
+- Two-choice fork uses calm, invitational language (not "Select a type")
+- Name field is auto-focused with keyboard immediately visible
+- Creation is optimistic — the activity appears on the relevant tab instantly
+- After creation, navigate to the new activity's detail screen (invitation to add more, never required)
+- If creation fails, show inline error with retry
+
+#### Non-Requirements
+- No category picker at creation time
+- No gentle interval configuration at creation time
+- No multi-step wizard or onboarding flow (Phase 7 scope)
+
+---
+
+### Edit Activity
+
+#### Problem
+Users cannot change an activity's name, category, or gentle interval after creation.
+
+#### Solution
+An edit surface on the Activity Detail screen, accessible via a "⋯" menu or edit icon in the header. Supports editing:
+- Name (inline or modal edit)
+- Category (free text, optionally suggesting existing categories)
+- Gentle interval (human-readable presets: "Every few days" / "Weekly" / "Monthly" / "No nudges")
+
+#### User Stories
+- As a user, I want to rename an activity so that it reflects how I think about it now.
+- As a user, I want to set how often I'd like to reconnect so that the app's nudges match my rhythm.
+
+#### UX Requirements
+- Gentle interval is displayed in human language, never raw day counts
+- Interval presets map to: ~3 days / ~7 days / ~14 days / ~30 days / null
+- Changes save optimistically with rollback on failure
+- Edit surface is accessible but not the hero of the detail screen
+
+#### Non-Requirements
+- No bulk editing across multiple activities
+- No activity type/template system
+
+---
+
+### Activity State Transitions from Detail
+
+#### Problem
+Users can see an activity's state on the detail screen but cannot change it. State transitions are only partially available (Shelf → Active on shelf cards).
+
+#### Solution
+A contextual actions section on the detail screen showing only valid transitions for the current state. Each transition uses calm, philosophy-aligned copy:
+
+| Current State | Available Transitions | Copy |
+|---------------|----------------------|------|
+| Active | → Completed | "Mark as complete" |
+| Active | → Idea/Shelf | "Move to shelf — it'll be here when you're ready" |
+| Active | → Archived | "Archive — you can always bring it back" |
+| Idea | → Active | "Start working on this" |
+| Idea | → Archived | "Archive" |
+| Completed | → Active | "Pick this back up" |
+| Completed | → Archived | "Archive" |
+| Archived | → Active | "Bring this back" |
+| Archived | → Idea | "Move to ideas" |
+
+#### User Stories
+- As a user, I want to mark an activity complete from its detail screen so I can acknowledge finishing something.
+- As a user, I want to shelve an active activity without guilt so I can take a break from it.
+
+#### UX Requirements
+- Only valid transitions for the current state are shown
+- Transitions are optimistic with rollback on failure
+- Completion moment is calm — simple acknowledgment, no fanfare or confetti
+- Transition section is visible but secondary to the activity content
+
+#### Non-Requirements
+- No batch state transitions across multiple activities
+- No transition history or undo (state can always be changed again)
+
+---
+
+### Delete Activity
+
+#### Problem
+Users cannot remove activities they no longer want. The API supports deletion but there is no UI.
+
+#### Solution
+A delete option in the edit/settings area of the detail screen (not alongside state transitions). Requires explicit confirmation with honest, non-scary language: "Remove this activity? Your touchpoint history will be gone."
+
+#### User Stories
+- As a user, I want to permanently remove an activity I no longer care about so my space stays relevant.
+
+#### UX Requirements
+- Delete is the hardest action to reach — buried in edit/settings, not alongside transitions
+- Confirmation dialog uses honest language about what will be lost
+- After deletion, user navigates back to the appropriate tab
+- Delete is a hard delete (no trash/soft-delete concept)
+
+#### Non-Requirements
+- No undo after confirmation
+- No soft-delete or trash bin
+
+---
+
+### "This Week" Reflection Card
+
+#### Problem
+Users have no sense of their weekly rhythm. The app shows activity-level status but not a holistic view of "what did I connect with this week?"
+
+#### Solution
+A passive "This Week" card at the top of the Overview screen showing which activities were touched in the last 7 days. No metrics, no counts — just names and presence.
+
+- Active week: "This week you reconnected with Guitar, Writing, and Spanish."
+- Quiet week: "A quiet week. That's okay too."
+
+#### User Stories
+- As a user, I want to see at a glance what I connected with this week so I feel a sense of gentle continuity.
+
+#### UX Requirements
+- Card derives from existing touchpoint data (no new API needed)
+- Shows activity names only, no touch counts or time metrics
+- Quiet week message is warm and non-judgmental
+- Card is always visible at the top of Overview (not dismissable — it's context, not a prompt)
+
+#### Non-Requirements
+- No weekly metrics, charts, or comparisons to previous weeks
+- No notification about the weekly summary
+
+---
+
+### "What's Next?" Gentle Intentions
+
+#### Problem
+After seeing what they connected with this week, users have no gentle nudge toward what might want attention next.
+
+#### Solution
+A section below the "This Week" card that shows active activities *not* touched this week as soft suggestions. Framed as an invitation, not a to-do list.
+
+- "Anything you'd like to reconnect with?" followed by tappable activity chips/cards
+- Tapping navigates to the activity detail — it doesn't create a commitment
+- If all activities were touched this week, this section is hidden (celebration by absence)
+
+#### User Stories
+- As a user, I want gentle suggestions about what I might reconnect with so I can decide without pressure.
+
+#### UX Requirements
+- Only shows active activities not touched in the last 7 days
+- Tapping a suggestion navigates to detail (no Quick Touch from here — that's the MVA card's job)
+- Section hidden when all active activities have been touched
+- Language is invitational: "reconnect with" not "you haven't done"
+
+#### Non-Requirements
+- No setting intentions or commitments
+- No carry-over or tracking of whether suggestions were acted on
+
+---
+
+### Empty State Refresh
+
+#### Problem
+Current empty states reference navigation that doesn't exist yet ("Add an activity from the Shelf tab"). With the new FAB, empty states should guide users toward it.
+
+#### Solution
+Update all empty states to reference the "+" button and use language consistent with the new creation flow.
+
+#### UX Requirements
+- Overview empty: "Welcome to your continuity space — tap + to start something new"
+- Shelf empty: "No ideas yet — tap + to capture one whenever inspiration strikes"
+- Consistent with calm philosophy — no pressure, no rush
