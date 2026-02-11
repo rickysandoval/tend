@@ -11,21 +11,43 @@ export function useDevAuth() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (__DEV__) {
-      fetch(`${API_URL}/dev/auth`, { method: "POST" })
-        .then((res) => res.json())
-        .then((data) => {
+    let cancelled = false;
+
+    async function bootstrapDevAuth() {
+      try {
+        const response = await fetch(`${API_URL}/dev/auth`, { method: "POST" });
+        const data = await response.json();
+
+        if (!response.ok || !data?.token) {
+          const message =
+            data?.error?.message ??
+            `HTTP ${response.status}: failed to get dev auth token`;
+          throw new Error(message);
+        }
+
+        if (!cancelled) {
           setAuthToken(data.token);
           setReady(true);
           console.log("[dev-auth] Authenticated as", data.email);
-        })
-        .catch((err) => {
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setAuthToken(null);
           console.error("[dev-auth] Failed to auto-authenticate:", err);
           setReady(true); // still mark ready so UI renders (with errors)
-        });
+        }
+      }
+    }
+
+    if (__DEV__) {
+      bootstrapDevAuth();
     } else {
       setReady(true);
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return { ready };

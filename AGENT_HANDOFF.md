@@ -11,6 +11,7 @@ A handoff is complete only if it includes:
 - concrete next action that can be started immediately
 - validation evidence (tests/checks run)
 - known risks/blockers and how to unblock
+- migration strategy notes when DB schema/seed/constraints are touched (forward migration vs reset rationale)
 
 ## Session Header (Required)
 
@@ -50,6 +51,7 @@ A handoff is complete only if it includes:
 - Contract or schema changes:
   - OpenAPI updated? `yes/no`
   - DB migration added? `yes/no`
+  - Migration strategy note (if DB touched): [forward-only path used, reset requirement, and why]
   - Domain invariant changed? `yes/no`
 
 ## 4) Validation Evidence
@@ -2131,3 +2133,355 @@ pnpm -r test       → 66 tests pass across 7 test files
 ### Next action
 Phase 9 is complete. All 6 tickets are done. Pausing for phase review.
 
+---
+
+## Handoff Entry — 2026-02-11 (P10-T01)
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase10
+- Branch name: initial-app-buildout
+- Primary ticket ID(s): `P10-T01`
+- Related docs reviewed: `ARCHITECTURE.md`, `DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASKS.md`, `RUNBOOK.md`, `AGENT_HANDOFF.md`
+
+### 1) Objective and Scope
+
+- Goal for this session: Implement the non-destructive local migration workflow so routine schema changes apply forward-only without wiping local data.
+- In-scope: Add `db:migrate` script, align workflow docs for routine vs destructive paths, complete ticket tracking and handoff.
+- Out-of-scope: Seed dataset implementation (`P10-T02`), migration-authoring guardrails (`P10-T03`), API/domain/contract behavior changes.
+- Definition of done for this session: `db:migrate` exists and is documented as default; `db:reset` remains documented fallback; quality gates pass; `P10-T01` marked done.
+
+### 2) Current Status Snapshot
+
+- Ticket status updates:
+  - `P10-T01`: `done`
+  - `P10-T02`: `todo`
+  - `P10-T03`: `todo`
+- Progress summary:
+  - completed: forward-only local migration command + workflow docs alignment + validation gates
+  - in progress: none
+  - not started: P10-T02 seed-data implementation, P10-T03 workflow guardrails
+
+### 3) Changes Made
+
+- Files changed:
+  - `apps/api/package.json`
+  - `RUNBOOK.md`
+  - `.cursorrules`
+  - `TASKS.md`
+  - `AGENT_HANDOFF.md`
+- Why each change was made:
+  - `apps/api/package.json`: added `db:migrate` (`supabase migration up`) as the non-destructive default migration command.
+  - `RUNBOOK.md`: clarified routine path (`db:migrate`) vs destructive recovery path (`db:reset`) to remove workflow ambiguity.
+  - `.cursorrules`: updated local command reference to include `db:migrate` as day-to-day default.
+  - `TASKS.md`: marked `P10-T01` as `done`.
+  - `AGENT_HANDOFF.md`: recorded this ticket’s scope, validations, and next action.
+- Contract or schema changes:
+  - OpenAPI updated? `no`
+  - DB migration added? `no`
+  - Domain invariant changed? `no`
+
+### 4) Validation Evidence
+
+- Commands run:
+  - `pnpm --filter @tldr/domain typecheck`
+  - `pnpm --filter @tldr/domain test`
+  - `pnpm --filter @tldr/contracts validate`
+  - `pnpm --filter @tldr/api typecheck`
+  - `pnpm --filter @tldr/api test`
+- Results:
+  - lint: not applicable (no dedicated lint script changed; typecheck/test gates used per repo rule)
+  - typecheck: pass (`@tldr/domain`, `@tldr/api`)
+  - tests: pass (`@tldr/domain` 6/6, `@tldr/api` 66/66)
+  - contracts: pass (`openapi.yaml is valid`)
+- Manual verification performed:
+  - flow/screen/endpoint: local migration workflow documentation + script alignment
+  - observed result: `db:migrate` now exists and is consistently documented as the routine path; `db:reset` remains explicit fallback
+
+### 5) Risks, Blockers, and Assumptions
+
+- Risks introduced:
+  - `supabase migration up` depends on local Supabase tooling/runtime availability; failures remain environment-driven rather than code-driven.
+- Open questions:
+  - none for `P10-T01`
+- Blockers (if any):
+  - none
+- Assumptions made:
+  - Existing migration files remain forward-compatible for day-to-day local iteration.
+
+### 6) Next Action (Must Be Immediately Actionable)
+
+- Recommended next ticket: `P10-T02`
+- First concrete step: run a short requirements pass with the human developer to confirm seed profile targets (activity/life-area counts, state distribution, touch cadence, quiet windows) before writing seed data.
+- Expected outcome after next step: agreed, explicit seed assumptions to drive realistic `seed.sql` updates.
+- If next step fails:
+  - fallback path: pause implementation, document unresolved assumptions in handoff/TASKS, and request explicit human confirmation.
+
+### 7) Parallelization Safety Check
+
+- Contracts stable for touched scope? `yes`
+- Any overlapping files/packages with other active work? `no`
+- If no, why sequential-only:
+  - Phase 10 tasks are dependency-ordered (`P10-T02` depends on `P10-T01`) and `P10-T02` explicitly requires human collaboration first.
+
+### 8) Decision Log Update Check
+
+- Architecture-affecting change made? `no`
+- If yes:
+  - Added/updated entry in `DECISIONS.md`? `n/a`
+  - Decision ID(s): `n/a`
+
+### 9) Copy-Paste Resume Prompt
+
+```text
+Resume work on ticket P10-T02 using `ARCHITECTURE.md`, `DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASKS.md`, and the latest `AGENT_HANDOFF.md` entry. Start by running a short requirements pass with the human developer to confirm seed profile assumptions (activity/life-area counts, state distribution, touch cadence, quiet windows). Do not finalize seed data assumptions without explicit human confirmation.
+```
+
+---
+
+## Handoff Entry — 2026-02-11 (P10-T02)
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase10
+- Branch name: initial-app-buildout
+- Primary ticket ID(s): `P10-T02`
+- Related docs reviewed: `ARCHITECTURE.md`, `DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASKS.md`, `RUNBOOK.md`, `AGENT_HANDOFF.md`
+
+### 1) Objective and Scope
+
+- Goal for this session: Build a rich, realistic temporal seed dataset for local UX evaluation, finalized only after explicit human input on real usage profile.
+- In-scope: requirements pass with human developer, seed dataset implementation in `apps/api/supabase/seed.sql`, validation via reset and quality gates, ticket/handoff updates.
+- Out-of-scope: migration workflow docs guardrails (`P10-T03`), API contract changes, mobile feature implementation.
+- Definition of done for this session: seed assumptions confirmed by human, seeded dataset covers required states/time windows, `db:reset` executes cleanly, `P10-T02` marked done.
+
+### 2) Current Status Snapshot
+
+- Ticket status updates:
+  - `P10-T02`: `done`
+  - `P10-T03`: `todo`
+- Progress summary:
+  - completed: human-reviewed seed profile captured and implemented; reset and quality gates passing
+  - in progress: none
+  - not started: workflow guardrail docs update (`P10-T03`)
+
+### 3) Changes Made
+
+- Files changed:
+  - `apps/api/supabase/seed.sql`
+  - `TASKS.md`
+  - `AGENT_HANDOFF.md`
+- Why each change was made:
+  - `apps/api/supabase/seed.sql`: replaced placeholder seed with realistic, per-activity dataset based on explicit human-provided life areas, activity states, objective labels/states, nudge intervals, and touchpoint timings/notes.
+    - Added deterministic seeded user (`dev@tldr.local`) for local data ownership.
+    - Added 18 activities across 7 life areas, including completed (`Cookbook Stand`) and archived (`Woodworking Side Table Concept`) examples.
+    - Added objectives covering `open`, `completed`, and `archived` states (including archived `write second verse` for `Grounded (Original Song)` with 6-month history).
+    - Added touchpoints spanning today, recent, mid, month-old, and very old recency windows; includes human-specified notes and no-note cases.
+    - Added post-insert `last_touched_at` derivation from touchpoint history.
+  - `TASKS.md`: moved `P10-T02` from `in_progress` to `done`.
+  - `AGENT_HANDOFF.md`: recorded this completion and next action.
+- Contract or schema changes:
+  - OpenAPI updated? `no`
+  - DB migration added? `no`
+  - Domain invariant changed? `no`
+
+### 4) Validation Evidence
+
+- Commands run:
+  - `pnpm --filter @tldr/api db:reset`
+  - `pnpm --filter @tldr/domain typecheck`
+  - `pnpm --filter @tldr/domain test`
+  - `pnpm --filter @tldr/contracts validate`
+  - `pnpm --filter @tldr/api typecheck`
+  - `pnpm --filter @tldr/api test`
+  - `docker exec supabase_db_api psql -U postgres -d postgres -c "select state, count(*) ...; select status, count(*) ...;"`
+- Results:
+  - reset/seed: pass (fresh reset applies migrations and executes `seed.sql` cleanly)
+  - typecheck: pass (`@tldr/domain`, `@tldr/api`)
+  - tests: pass (`@tldr/domain` 6/6, `@tldr/api` 66/66)
+  - contracts: pass (`openapi.yaml is valid`)
+  - seeded distribution check:
+    - activities: `idea=3`, `active=13`, `completed=1`, `archived=1`
+    - objectives: `open=11`, `completed=4`, `archived=1`
+- Manual verification performed:
+  - flow/screen/endpoint: seed profile review with human developer before implementation
+  - observed result: seed now reflects real usage shape (life areas/activities/notes/timings) and includes explicit completed/archived scenarios for UX coverage
+
+### 5) Risks, Blockers, and Assumptions
+
+- Risks introduced:
+  - Seed realism is anchored to current personal usage and may drift over time; future schema/UX changes should keep scenario coverage comments in sync.
+  - Deterministic seeded user email (`dev@tldr.local`) is expected by local workflows; if dev-auth flow changes, seed user conventions should be revisited.
+- Open questions:
+  - none blocking for `P10-T02`
+- Blockers (if any):
+  - none
+- Assumptions made:
+  - Relative timestamps (`now() - interval ...`) are preferred over fixed dates to keep recency behaviors valid at any reset time.
+
+### 6) Next Action (Must Be Immediately Actionable)
+
+- Recommended next ticket: `P10-T03`
+- First concrete step: update workflow docs with migration safety guardrails (additive-first schema guidance, staged backfills, destructive reset criteria, and handoff migration-strategy note expectations).
+- Expected outcome after next step: docs explicitly steer future agents toward data-preserving migration paths and clearer DB handoff notes.
+- If next step fails:
+  - fallback path: mark `P10-T03` blocked with specific missing decision input and include exact doc section needing direction.
+
+### 7) Parallelization Safety Check
+
+- Contracts stable for touched scope? `yes`
+- Any overlapping files/packages with other active work? `no`
+- If no, why sequential-only:
+  - Remaining phase ticket (`P10-T03`) is a focused docs task and naturally sequential after seed strategy decisions.
+
+### 8) Decision Log Update Check
+
+- Architecture-affecting change made? `no` (execution follows accepted ADR-0013)
+- If yes:
+  - Added/updated entry in `DECISIONS.md`? `n/a`
+  - Decision ID(s): `n/a`
+
+### 9) Copy-Paste Resume Prompt
+
+```text
+Resume work on ticket P10-T03 using `ARCHITECTURE.md`, `DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASKS.md`, and the latest `AGENT_HANDOFF.md` entry. Update workflow docs to add migration safety guardrails (additive changes first, staged backfills before hard constraints, avoid destructive rewrites unless explicitly justified) and add a handoff expectation note for migration strategy when DB changes are involved.
+```
+
+---
+
+## Handoff Entry — 2026-02-11 (P10-T03)
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase10
+- Branch name: initial-app-buildout
+- Primary ticket ID(s): `P10-T03`
+- Related docs reviewed: `ARCHITECTURE.md`, `DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASKS.md`, `RUNBOOK.md`, `AGENT_HANDOFF.md`
+
+### 1) Objective and Scope
+
+- Goal for this session: add migration safety guardrails to agent workflow docs so future DB work defaults to data-preserving paths and handoffs explicitly document migration strategy.
+- In-scope: workflow doc updates (`.cursorrules`, handoff template), ticket status update, validation evidence.
+- Out-of-scope: schema/code changes, additional seed updates, new ADRs.
+- Definition of done for this session: docs include additive/backfill/non-destructive guidance and handoff template requires migration-strategy notes for DB-related work.
+
+### 2) Current Status Snapshot
+
+- Ticket status updates:
+  - `P10-T03`: `done`
+- Progress summary:
+  - completed: migration guardrails and handoff expectation updates
+  - in progress: none
+  - not started: none in Phase 10
+
+### 3) Changes Made
+
+- Files changed:
+  - `.cursorrules`
+  - `AGENT_HANDOFF.md`
+  - `TASKS.md`
+- Why each change was made:
+  - `.cursorrules`: added **Database Migration Guardrails (Required)** section to enforce:
+    - forward-only migration default (`db:migrate`)
+    - additive-first schema changes
+    - staged backfill before hard constraints
+    - avoid drop/recreate unless justified
+    - `db:reset` as recovery-only path
+    - mandatory migration strategy notes in handoffs for DB-affecting tickets
+  - `AGENT_HANDOFF.md`: updated handoff quality bar + template to explicitly require migration strategy notes whenever DB schema/seed/constraints are touched.
+  - `TASKS.md`: marked `P10-T03` as `done`.
+- Contract or schema changes:
+  - OpenAPI updated? `no`
+  - DB migration added? `no`
+  - Migration strategy note (if DB touched): `n/a` (docs-only ticket)
+  - Domain invariant changed? `no`
+
+### 4) Validation Evidence
+
+- Commands run:
+  - `pnpm --filter @tldr/domain typecheck`
+  - `pnpm --filter @tldr/domain test`
+  - `pnpm --filter @tldr/contracts validate`
+  - `pnpm --filter @tldr/api typecheck`
+  - `pnpm --filter @tldr/api test`
+- Results:
+  - typecheck: pass (`@tldr/domain`, `@tldr/api`)
+  - tests: pass (`@tldr/domain` 6/6, `@tldr/api` 66/66)
+  - contracts: pass (`openapi.yaml is valid`)
+  - lint: not applicable (docs-only changes; no dedicated lint script touched)
+- Manual verification performed:
+  - flow/screen/endpoint: reviewed updated workflow docs and handoff template requirements
+  - observed result: non-destructive migration defaults and handoff migration-note expectations are now explicit and actionable
+
+### 5) Risks, Blockers, and Assumptions
+
+- Risks introduced:
+  - none functional; documentation-only updates
+- Open questions:
+  - none
+- Blockers (if any):
+  - none
+- Assumptions made:
+  - agents will follow updated `.cursorrules` + handoff template for all future DB-affecting tickets
+
+### 6) Next Action (Must Be Immediately Actionable)
+
+- **Phase 10 is complete. Pausing for human review per workflow hard-stop rule.**
+- Recommended next ticket: none in current phase (all Phase 10 tickets are `done`).
+- First concrete step: review Phase 10 deliverables and decide whether to open a new phase/ticket set or begin release/user-testing workflow.
+- Expected outcome after next step: clear next execution phase or ship-readiness plan.
+- If next step fails:
+  - fallback path: define a small follow-up ticket in `TASKS.md` with explicit acceptance criteria and resume from latest handoff.
+
+### 7) Parallelization Safety Check
+
+- Contracts stable for touched scope? `yes`
+- Any overlapping files/packages with other active work? `no`
+- Safe split proposal (if yes):
+  - Agent A: release-readiness docs/tasks (if requested)
+  - Agent B: QA/playtest pass planning (if requested)
+  - Agent C: backlog grooming for next phase (if requested)
+
+### 8) Decision Log Update Check
+
+- Architecture-affecting change made? `no`
+- If yes:
+  - Added/updated entry in `DECISIONS.md`? `n/a`
+  - Decision ID(s): `n/a`
+
+### 9) Copy-Paste Resume Prompt
+
+```text
+Phase 10 is complete. Review `TASKS.md` and the latest `AGENT_HANDOFF.md` entry for completion evidence. Decide the next step (new phase planning, release prep, or targeted follow-up tickets) and resume with explicit acceptance criteria before implementation.
+```
+
+---
+
+## Phase 10 Summary
+
+**Phase:** Phase 10 — Local Data Durability  
+**Status:** ✅ Complete  
+**Date completed:** 2026-02-11
+
+### Tickets completed (3/3)
+
+| Ticket | Description | Status |
+|--------|-------------|--------|
+| P10-T01 | Add forward-only local migration workflow | ✅ done |
+| P10-T02 | Build rich temporal seed dataset for local UX evaluation | ✅ done |
+| P10-T03 | Add migration safety guardrails to agent workflow docs | ✅ done |
+
+### What was delivered
+
+- Added non-destructive local migration command (`db:migrate`) and clarified routine vs recovery workflows.
+- Built realistic temporal seed dataset with human-confirmed life areas, activities, objectives, and touchpoint recency patterns.
+- Added workflow-level migration safety guardrails (additive-first, backfill-first, avoid destructive rewrites) and explicit handoff migration strategy requirements.
+
+### Validation highlights
+
+- `db:reset` applies migrations and executes seed cleanly on fresh local DB.
+- Quality gates remain green:
+  - Domain: typecheck pass, tests 6/6 pass
+  - Contracts: OpenAPI validate pass
+  - API: typecheck pass, tests 66/66 pass
+
+### Phase pause
+
+Per workflow rules, this is an end-of-phase hard stop. Waiting for human review before starting a new phase or follow-up ticket.

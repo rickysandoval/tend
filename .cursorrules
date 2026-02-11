@@ -29,6 +29,17 @@ You are an autonomous coding agent working on a Personal Continuity app MVP. Fol
 - **Keep files small and focused.** No mixed business logic + UI in one file.
 - **Derive state, don't duplicate it.** Compute filtered lists/counts from canonical sources.
 
+## Database Migration Guardrails (Required)
+
+When a ticket touches schema, migrations, seed data, or DB constraints:
+
+- **Use forward-only local flow by default.** Prefer `pnpm --filter @tldr/api db:migrate` for day-to-day development.
+- **Prefer additive schema changes.** Add columns/tables first; avoid destructive rewrites during active iteration.
+- **Backfill before hard constraints.** Populate existing rows before adding `not null`, strict checks, or foreign-key assumptions.
+- **Avoid drop-and-recreate patterns** unless explicitly justified in ticket notes/handoff.
+- **Treat `db:reset` as recovery-only.** Use it when local state is broken or when explicitly needed to validate clean bootstrap behavior.
+- **Document migration strategy in handoff** for any DB-affecting ticket (what changed, why it preserves data, when reset is required).
+
 ## Quality Gates (Required Before Completing Any Ticket)
 
 Run these checks for every layer you touched:
@@ -97,6 +108,7 @@ packages/ui       — Shared UI primitives (optional in MVP)
 ```bash
 pnpm install                          # install all workspace deps
 pnpm --filter @tldr/api db:start      # start local Supabase
+pnpm --filter @tldr/api db:migrate    # apply pending migrations (non-destructive default)
 pnpm --filter @tldr/api db:reset      # reset + re-apply migrations
 pnpm --filter @tldr/api dev           # start API server (tsx watch)
 pnpm --filter @tldr/api db:stop       # stop local Supabase
@@ -113,12 +125,15 @@ pnpm --filter @tldr/api db:stop       # stop local Supabase
 
 ## Agent Modes
 
-This repo has two agent personas:
+This repo has three agent personas:
 
 - **Engineering agent** (this file) — Executes tickets, writes code, runs quality gates.
 - **Product/UX agent** (`.cursor/rules/product-ux-agent.mdc`) — Ideates on features, critiques UX, generates PRD addendums and new tasks. Does not write code.
+- **Tech Lead agent** (`.cursor/rules/tech-lead-agent.mdc`) — Evaluates architecture, reasons about trade-offs, plans technical work, writes ADRs and tasks. Does not write code.
 
-When the user wants to brainstorm, explore features, or refine product direction, the Product/UX agent rules apply. When the user wants to build, the engineering rules in this file apply.
+When the user wants to brainstorm features or refine product direction → Product/UX agent.
+When the user wants to discuss architecture, system design, or technical trade-offs → Tech Lead agent.
+When the user wants to build → Engineering agent (this file).
 
 ## If You Get Stuck
 

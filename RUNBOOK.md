@@ -63,18 +63,29 @@ Default sequence:
 
 ## 5) Supabase Workflow (MVP Default)
 
-Expected migration workflow:
+Routine local workflow is non-destructive:
 
 1. Create migration for schema change.
-2. Apply migration to local/dev environment.
-3. Validate endpoint behavior against new schema.
-4. Include migration notes in handoff.
+2. Apply only pending migrations (forward-only):
+   - `pnpm --filter @tldr/api db:migrate`
+3. Validate endpoint behavior against the updated schema.
+4. Include migration strategy notes in handoff (especially for data-preserving changes).
+
+Use destructive reset only as a recovery fallback:
+
+1. Reset local database:
+   - `pnpm --filter @tldr/api db:reset`
+2. Re-apply seed data.
+3. Re-run verification checks.
+
+`db:migrate` is the default day-to-day path. `db:reset` is intentionally not the default because it wipes lived-in local data and weakens temporal UX evaluation.
 
 Rules:
 
 - Never store service role key in client-side code.
 - Keep user-scoped access checks enforced in API layer.
 - Keep core domain invariants in domain/API logic, not only DB policies.
+- Prefer additive migrations and staged backfills over drop-and-recreate changes.
 
 ## 6) OpenAPI and Contract Workflow
 

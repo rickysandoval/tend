@@ -621,6 +621,62 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Touchpoint DELETE still returns 400 (append-only for existence)
   - Drift check passes with new PATCH endpoint
 
+## Phase 10 - Local Data Durability
+
+### P10-T01 - Add forward-only local migration workflow
+
+- Status: `done`
+- Tags: `apps/api`, `workflow`, `database`
+- Depends on: none
+- Deliverables:
+  - Add non-destructive migration command(s) for local development (for example, `db:migrate` -> `supabase migration up`)
+  - Update API/local scripts so migration and reset workflows are distinct and explicit
+  - Update `RUNBOOK.md` with a default migration path and a clear reset fallback path
+- Acceptance criteria:
+  - Pending migrations can be applied locally without wiping existing data
+  - `db:reset` remains available and documented as a recovery path, not the default
+  - Runbook guidance clearly differentiates routine migration vs destructive reset usage
+
+### P10-T02 - Build rich temporal seed dataset for local UX evaluation
+
+- Status: `done`
+- Tags: `apps/api`, `supabase`, `seed-data`, `ux-validation`
+- Depends on: P10-T01
+- Deliverables:
+  - Collaborate with the human developer to define a usage-fit seed profile before implementation:
+    - target number of activities and life areas
+    - typical activity/objective state distribution
+    - realistic touch cadence and quiet windows based on actual usage
+  - Expand `apps/api/supabase/seed.sql` (or equivalent seed path) with realistic per-user data:
+    - multiple life areas/categories
+    - activities across `idea`, `active`, `completed`, `archived`
+    - objectives across `open`, `completed`, `archived`
+    - touchpoints distributed across time windows (today, 2-3 days, 8-10 days, 30+ days)
+  - Ensure seeded timestamps exercise quiet/nudge/reflection logic immediately after reset
+  - Add concise comments documenting seed intent so future schema updates preserve scenario coverage
+- Acceptance criteria:
+  - Seed profile assumptions are reviewed with and approved by the human developer before finalizing seed data
+  - After reset + seed, app surfaces meaningful non-empty states across Overview, Shelf, Detail, and All Activities
+  - Temporal behavior (for example gently inactive and this-week logic) is testable without manual data entry
+  - Seeded data feels representative of the human developer's real usage patterns during manual walkthrough
+  - Seed executes cleanly on a fresh local database
+
+### P10-T03 - Add migration safety guardrails to agent workflow docs
+
+- Status: `done`
+- Tags: `docs`, `agent-workflow`, `database`
+- Depends on: P10-T01
+- Deliverables:
+  - Update agent workflow docs with migration authoring guidance:
+    - prefer additive schema changes
+    - backfill before adding hard constraints
+    - avoid drop-and-recreate unless explicitly justified
+  - Add a short local-data-preservation note to handoff expectations
+- Acceptance criteria:
+  - Workflow docs explicitly steer agents toward non-destructive migration paths
+  - Future DB-related handoffs include migration strategy notes when relevant
+  - Documentation clearly captures when destructive reset is appropriate
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

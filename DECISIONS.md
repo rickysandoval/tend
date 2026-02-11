@@ -179,3 +179,24 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Google Cloud project credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) must be provided via environment variables.
   - Token refresh is handled automatically but depends on refresh token availability.
   - Calendar features are fully optional — the app works without them.
+
+## ADR-0013: Local Database Durability Workflow (Forward Migrations + Rich Seed)
+
+- Status: Accepted
+- Date: 2026-02-11
+- Context:
+  - Local feature development has relied on destructive resets to apply schema changes.
+  - Reset-first workflows repeatedly wipe lived-in data and make temporal UX validation difficult.
+  - Key behaviors (for example, weekly inactivity nudges and reflection messaging) depend on data aging over time.
+- Decision:
+  - Default local schema evolution to forward-only migration application (`supabase migration up`) instead of routine `db:reset`.
+  - Keep `db:reset` available as a recovery tool, not the standard daily workflow.
+  - Maintain a rich local seed dataset with realistic state distribution and time-shifted records for temporal UX testing.
+  - Update runbook and workflow docs so the default and fallback paths are explicit.
+- Alternatives considered:
+  - Continue reset-first workflow: rejected due to repeated data loss and poor temporal feature evaluation.
+  - Add local export/import backup tooling: rejected due to schema-drift fragility and maintenance overhead.
+- Consequences:
+  - Local data persists across most schema changes, enabling lived-in product evaluation.
+  - Migration authoring requires stronger discipline (additive changes, staged backfills, fewer destructive rewrites).
+  - Seed data quality becomes part of developer workflow and must be maintained as schema evolves.
