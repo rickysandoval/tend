@@ -7,6 +7,7 @@
 - 🌱 **Seed** — Raw idea, needs more thinking
 - 🪴 **Shaped** — Direction is clear, ready to be scoped into tasks when prioritized
 - ⏸️ **Parked** — Intentionally deferred (timing, complexity, or dependency reasons)
+- ✅ **Promoted** — Moved into a phase and being built
 
 ---
 
@@ -22,13 +23,14 @@
 ## Weekly Reflection Journal (Tier 3)
 
 - **Status:** 🌱 Seed
-- **Context:** Phase 7 includes Tier 1 (passive "This Week" card) and Tier 2 ("What's Next?" suggestions). Tier 3 goes deeper.
+- **Context:** Phase 7 built Tier 1 (passive "This Week" card) and Tier 2 ("What's Next?" suggestions). Phase 8 evolves them to life-area-level language. Tier 3 goes deeper into journaling.
 - **Direction:** End-of-week optional prompt to write a brief free-text reflection ("How did this week feel?"). Stored as a special touchpoint type or a new `reflection` entity. Could surface in a timeline view later.
 - **Why deferred:** Introduces a new data concept and UI surface. Tier 1+2 should validate whether users engage with weekly rhythm features before investing in journaling.
 - **Open questions:**
   - New entity vs. special touchpoint type?
   - When/how to prompt? Time-based? Manual?
   - Should reflections be tied to specific activities or be global?
+  - With life areas: should reflections be per-area?
 
 ## Multi-User Authentication
 
@@ -42,19 +44,29 @@
   - Session persistence on mobile
   - Logout flow
 
-## Search & Filter Activities
+## Life Areas as Backend Entity
 
 - **Status:** 🌱 Seed
-- **Context:** No way to find activities beyond the two tabs (active vs. ideas). As activity count grows, discovery becomes a real problem.
-- **Direction:** Search bar on Overview and/or a dedicated "All Activities" screen with filtering by state, category, and last touched. Start with simple text search on activity names.
-- **Why deferred:** Not needed until users have enough activities. Phase 7 CRUD will increase activity volume, making this more relevant afterward.
+- **Context:** Phase 8 introduces life areas as a client-side concept using the existing `category` string field. If the concept proves valuable, life areas could become a first-class backend entity with user-defined colors, ordering, and metadata.
+- **Direction:** A `life_areas` table with: id, user_id, name, color, sort_order. Activities would reference `life_area_id` instead of free-text `category`. Enables area-level features: balance views, area goals, area-level reflection.
+- **Why deferred:** Validate the client-side grouping concept in Phase 8 first. If users naturally use categories as life areas, promote to a backend entity. If not, reconsider.
+- **Prerequisites:**
+  - Phase 8 validates that life area grouping is useful
+  - Migration strategy for existing category strings → life area entities
+
+## Search & Filter Activities
+
+- **Status:** 🪴 Shaped (partially addressed by Phase 8)
+- **Context:** Phase 8 adds an "All Activities" screen with state filtering and life area grouping. Full text search is not included.
+- **Direction:** Add text search to the "All Activities" screen. Simple client-side name filtering is sufficient for personal use scale.
+- **Why deferred:** State filtering + life area grouping in Phase 8 covers the primary discovery needs. Text search is a refinement.
 
 ## Dark Mode
 
 - **Status:** 🪴 Shaped
-- **Context:** Color tokens for dark mode already exist in code but are not wired to any UI. The design system is ready; it just needs to be activated.
+- **Context:** Color tokens for dark mode already exist in code but are not wired to any UI. Phase 8 introduces a design language refresh which could prepare dark-mode-ready token structure.
 - **Direction:** Wire dark mode tokens to system preference (auto) with an optional manual toggle in Settings.
-- **Why deferred:** Cosmetic, not functional. Nice quality-of-life improvement but doesn't unlock new capability.
+- **Why deferred:** Cosmetic, not functional. Could pair naturally with Phase 8's design refresh but adds scope.
 - **Prerequisites:** Settings screen (doesn't exist yet)
 
 ## Settings / Preferences Screen
@@ -81,6 +93,7 @@
   - Gentle: "Guitar has been quiet — ready when you are" not "You haven't practiced guitar in 5 days!"
   - Dismissable and configurable per-activity
   - Consider "quiet hours" and "quiet days" settings
+  - With life areas: could be per-area opt-in ("Nudge me about Music")
 - **Why deferred:** High risk of violating the calm test. Needs dedicated design thinking. The app should prove its value without notifications first.
 - **Calm test concerns:** Any notification system risks becoming "the app that nags me." Must be opt-in at every level.
 
@@ -98,23 +111,30 @@
 - **Direction:** Export all activities, objectives, and touchpoints as JSON or CSV. Available in Settings.
 - **Why deferred:** Low urgency for a personal app, but philosophically important. Users should own their data.
 
-## Category Management UI
+## Life Area Management UI
 
 - **Status:** 🌱 Seed
-- **Context:** Categories exist as free-text fields on activities. No predefined list, no management UI, no color coding.
-- **Direction:** Could range from simple (autocomplete from existing categories) to rich (predefined categories with colors/icons). Start with autocomplete in the Edit Activity flow.
-- **Why deferred:** Free-text categories work for now. Management UI is useful only when category count is high enough to need organization.
+- **Context:** Phase 8 introduces life areas via the existing category field with automatic color assignment. There's no dedicated UI for managing areas (rename, merge, recolor, reorder).
+- **Direction:** Could range from simple (rename area → renames all activity categories) to rich (dedicated area settings with custom colors and ordering). Start with inline rename.
+- **Why deferred:** Automatic management via category strings works for now. Management UI matters when users have many areas or want to customize colors.
 
 ## Activity Reordering / Custom Sort
 
 - **Status:** 🌱 Seed
-- **Context:** Activities are sorted by last touched time. No manual reordering.
-- **Direction:** Drag-to-reorder on Overview and Shelf. Requires a `sortOrder` field on activities.
-- **Why deferred:** Auto-sort by recency is a reasonable default. Manual ordering adds complexity and a new data field.
+- **Context:** Activities are sorted by last touched time. No manual reordering. Phase 8 introduces life area grouping which provides structural organization, reducing the need for manual sort.
+- **Direction:** Drag-to-reorder within life area groups. Requires a `sortOrder` field on activities.
+- **Why deferred:** Auto-sort by recency + life area grouping is a reasonable default. Manual ordering adds complexity and a new data field.
 
 ## Agent / AI Integration
 
 - **Status:** 🌱 Seed
 - **Context:** The API is designed for agent access (`source: "agent"` touchpoint type exists). No agent client is built.
-- **Direction:** An AI assistant that can read your activity state and suggest next actions, write touchpoint notes, or help with weekly reflections. Could be a chat interface or a proactive card on Overview.
+- **Direction:** An AI assistant that can read your activity state and suggest next actions, write touchpoint notes, or help with weekly reflections. Could be a chat interface or a proactive card on Overview. With life areas, the agent could reason about life balance.
 - **Why deferred:** Requires the core app experience to be solid first. The API is ready; the question is what the agent experience should feel like.
+
+## Activity Type Awareness (Hobby vs. Project)
+
+- **Status:** 🌱 Seed
+- **Context:** User feedback: "Mark as complete" doesn't make sense for ongoing hobbies (Guitar, Singing). Phase 8 addresses this by moving lifecycle actions behind the menu (deprioritized). A deeper solution would let users mark activities as "ongoing" vs. "completable."
+- **Direction:** An optional `activityType` field: `ongoing` (no complete action) vs. `completable` (complete action available). Could also affect how the activity is described in reflections.
+- **Why deferred:** Moving actions behind the menu in Phase 8 solves the immediate UX problem. Formalizing activity types adds data model complexity and needs more design thinking.

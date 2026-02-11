@@ -2,25 +2,28 @@ import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useLocalSearchParams, Stack } from "expo-router";
 
 import Colors from "@/constants/Colors";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
+import { getLifeAreaColor } from "@/lib/life-areas";
 import { useActivityDetail } from "@/hooks/use-activity-detail";
 import { useCreateObjective, useUpdateObjective } from "@/hooks/use-objectives";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { EditActivitySection } from "@/components/EditActivitySection";
-import { ActivityTransitions } from "@/components/ActivityTransitions";
-import { ObjectiveList } from "@/components/ObjectiveList";
+import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import { AddTouchpointForm } from "@/components/AddTouchpointForm";
 import type { ObjectiveStatus } from "@/lib/api/types";
 
 /**
- * Activity Detail screen — full view of a single activity.
+ * Activity Detail screen — redesigned with 4-layer visual hierarchy.
  *
- * Sections:
- *  - Header: name, state badge, last touched, category
- *  - Objectives: full list with add/complete/archive interactions (P3-T02)
- *  - Touchpoint timeline (P3-T03)
+ * Layers:
+ *   1. HERO — Activity name, life area color, state badge, last touched
+ *   2. PRIMARY — Quick Touch + Note (most prominent interactive element)
+ *   3. DEPTH — Objectives & Touchpoint timeline (softer, explorable)
+ *   4. ADMIN — Settings & state transitions (intentional access, low visual weight)
  */
 export default function ActivityDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -78,6 +81,11 @@ export default function ActivityDetailScreen() {
 
   const { activity, objectives, objectiveSummary, touchpoints, daysSinceLastTouch, isOverdue, stateLabel } = vm;
 
+  // Life area color from category
+  const lifeAreaColor = activity.category
+    ? getLifeAreaColor(activity.category)
+    : null;
+
   // Collect mutation errors for inline feedback
   const mutationError =
     createObjective.error ?? updateObjective.error ?? createTouchpoint.error ?? null;
@@ -86,6 +94,13 @@ export default function ActivityDetailScreen() {
     if (updateObjective.error) updateObjective.reset();
     if (createTouchpoint.error) createTouchpoint.reset();
   };
+
+  const lastTouchedText =
+    daysSinceLastTouch !== undefined
+      ? daysSinceLastTouch === 0
+        ? "Touched today"
+        : `Last touched ${daysSinceLastTouch}d ago`
+      : "No touch history yet";
 
   return (
     <>
@@ -102,56 +117,90 @@ export default function ActivityDetailScreen() {
           />
         ) : null}
 
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.heading}>{activity.name}</Text>
-          <View style={[styles.badge, isOverdue && styles.badgeOverdue]}>
-            <Text style={styles.badgeText}>{stateLabel}</Text>
+        {/* ════════════════════════════════════════════
+            LAYER 1: HERO ZONE
+            Large name, life area color, state, timing
+            ════════════════════════════════════════════ */}
+        <View
+          style={[
+            styles.heroZone,
+            lifeAreaColor && { borderLeftColor: lifeAreaColor.accent },
+          ]}
+        >
+          <Text style={styles.heroName}>{activity.name}</Text>
+
+          <View style={styles.heroMeta}>
+            {/* Life area badge */}
+            {activity.category ? (
+              <View
+                style={[
+                  styles.lifeAreaBadge,
+                  lifeAreaColor && { backgroundColor: lifeAreaColor.tint, borderColor: lifeAreaColor.accent },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.lifeAreaBadgeText,
+                    lifeAreaColor && { color: lifeAreaColor.accent },
+                  ]}
+                >
+                  {activity.category}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* State badge */}
+            <View style={[styles.stateBadge, isOverdue && styles.stateBadgeOverdue]}>
+              <Text style={styles.stateBadgeText}>{stateLabel}</Text>
+            </View>
           </View>
-        </View>
-        {activity.category ? (
-          <Text style={styles.meta}>{activity.category}</Text>
-        ) : null}
-        <Text style={styles.meta}>
-          {daysSinceLastTouch !== undefined
-            ? daysSinceLastTouch === 0
-              ? "Touched today"
-              : `Last touched ${daysSinceLastTouch}d ago`
-            : "No touchpoints yet"}
-        </Text>
 
-        {/* Edit settings — accessible but secondary */}
-        <EditActivitySection activity={activity} />
-
-        {/* Objectives — full interactive list */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Objectives{objectiveSummary.total > 0 ? ` (${objectiveSummary.total})` : ""}
-          </Text>
-          <ObjectiveList
-            objectives={objectives}
-            onTransition={handleObjectiveTransition}
-            onAdd={handleAddObjective}
-            isMutating={isMutating}
-          />
+          <Text style={styles.heroTiming}>{lastTouchedText}</Text>
         </View>
 
-        {/* Touchpoint timeline + quick add */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Touchpoint History{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
-          </Text>
+        {/* ════════════════════════════════════════════
+            LAYER 2: PRIMARY ZONE
+            Quick Touch + Note — most prominent interaction
+            ════════════════════════════════════════════ */}
+        <View style={styles.primaryZone}>
           <AddTouchpointForm
             onAdd={handleAddTouchpoint}
             disabled={isTouchpointMutating}
           />
-          <TouchpointTimeline touchpoints={touchpoints} />
         </View>
 
-        {/* State transitions — contextual actions */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Actions</Text>
-          <ActivityTransitions activity={activity} />
+        {/* ════════════════════════════════════════════
+            LAYER 3: DEPTH ZONE
+            Objectives & Touchpoint timeline — explorable
+            ════════════════════════════════════════════ */}
+        <View style={styles.depthZone}>
+          {/* Focuses section (renamed from Objectives — softer, direction-oriented) */}
+          <View style={styles.depthSection}>
+            <Text style={styles.depthSectionTitle}>Current Focuses</Text>
+            <FocusList
+              objectives={objectives}
+              onTransition={handleObjectiveTransition}
+              onAdd={handleAddObjective}
+              isMutating={isMutating}
+            />
+          </View>
+
+          {/* Touchpoint timeline */}
+          <View style={styles.depthSection}>
+            <Text style={styles.depthSectionTitle}>
+              Touchpoint History{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
+            </Text>
+            <TouchpointTimeline touchpoints={touchpoints} />
+          </View>
+        </View>
+
+        {/* ════════════════════════════════════════════
+            LAYER 4: ADMIN ZONE
+            Settings & state transitions — intentional access
+            ════════════════════════════════════════════ */}
+        <View style={styles.adminZone}>
+          <View style={styles.adminDivider} />
+          <EditActivitySection activity={activity} />
         </View>
       </ScrollView>
     </>
@@ -164,48 +213,93 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
   },
   content: {
-    padding: 20,
-    paddingBottom: 40,
+    paddingBottom: Spacing.screenBottomPadding,
   },
-  header: {
+
+  // ─── Hero Zone ──────────────────────────────────────
+  heroZone: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.heroVerticalPadding,
+    paddingBottom: Spacing.primaryVerticalPadding,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.light.border,
+  },
+  heroName: {
+    ...Typography.hero,
+    color: Colors.light.text,
+    marginBottom: Spacing.md,
+  },
+  heroMeta: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 4,
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
-  heading: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: Colors.light.text,
-    flexShrink: 1,
+  lifeAreaBadge: {
+    paddingHorizontal: Spacing.badgePaddingH,
+    paddingVertical: Spacing.badgePaddingV,
+    borderRadius: Spacing.badgeRadius,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.background,
   },
-  badge: {
+  lifeAreaBadgeText: {
+    ...Typography.metadata,
+    color: Colors.light.textSecondary,
+  },
+  stateBadge: {
     backgroundColor: Colors.light.tint,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginLeft: 12,
+    paddingHorizontal: Spacing.badgePaddingH,
+    paddingVertical: Spacing.badgePaddingV,
+    borderRadius: Spacing.badgeRadius,
   },
-  badgeOverdue: {
+  stateBadgeOverdue: {
     backgroundColor: Colors.light.warning,
   },
-  badgeText: {
+  stateBadgeText: {
+    ...Typography.metadata,
     color: "#ffffff",
-    fontSize: 12,
     fontWeight: "600",
   },
-  meta: {
-    fontSize: 13,
+  heroTiming: {
+    ...Typography.caption,
     color: Colors.light.textMuted,
-    marginBottom: 4,
   },
-  section: {
-    marginTop: 24,
+
+  // ─── Primary Zone ──────────────────────────────────
+  primaryZone: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingVertical: Spacing.primaryVerticalPadding,
+    backgroundColor: Colors.light.surface,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: Colors.light.borderLight,
   },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: "600",
+
+  // ─── Depth Zone ────────────────────────────────────
+  depthZone: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.depthVerticalPadding,
+  },
+  depthSection: {
+    marginBottom: Spacing.sectionGap,
+  },
+  depthSectionTitle: {
+    ...Typography.sectionHeader,
     color: Colors.light.text,
-    marginBottom: 12,
+    marginBottom: Spacing.sectionHeaderGap,
+  },
+
+  // ─── Admin Zone ────────────────────────────────────
+  adminZone: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.adminVerticalPadding,
+    paddingBottom: Spacing.xxl,
+  },
+  adminDivider: {
+    height: 1,
+    backgroundColor: Colors.light.borderLight,
+    marginBottom: Spacing.adminVerticalPadding,
   },
 });

@@ -1,0 +1,194 @@
+/**
+ * FocusList — renders focuses (objectives) grouped by status with an add form.
+ *
+ * Softer visual treatment than a todo list:
+ *   - Open focuses shown as accent cards (tap to acknowledge)
+ *   - Completed focuses in a collapsible section
+ *   - "Add a focus" inline form
+ *
+ * Section header: "Current Focuses" (no count — avoids "3 remaining" energy).
+ * Empty state: "No focuses yet — add one when you have a direction in mind"
+ *
+ * Note: the data model still uses "objective" — this is a UI/copy rename only.
+ */
+
+import { useState } from "react";
+import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import type { ObjectiveStatus } from "@/lib/api/types";
+import type { ObjectivesByStatus } from "@/hooks/use-activity-detail";
+import { FocusItem } from "./FocusItem";
+import Colors from "@/constants/Colors";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
+
+interface FocusListProps {
+  objectives: ObjectivesByStatus;
+  onTransition: (id: string, toStatus: ObjectiveStatus) => void;
+  onAdd: (label: string) => void;
+  isMutating?: boolean;
+}
+
+export function FocusList({
+  objectives,
+  onTransition,
+  onAdd,
+  isMutating,
+}: FocusListProps) {
+  const [newLabel, setNewLabel] = useState("");
+  const [showCompleted, setShowCompleted] = useState(false);
+
+  const handleAdd = () => {
+    const trimmed = newLabel.trim();
+    if (!trimmed) return;
+    onAdd(trimmed);
+    setNewLabel("");
+  };
+
+  const hasAnyFocuses =
+    objectives.open.length + objectives.completed.length + objectives.archived.length > 0;
+
+  return (
+    <View>
+      {/* Open focuses */}
+      {objectives.open.length > 0 ? (
+        objectives.open.map((obj) => (
+          <FocusItem
+            key={obj.id}
+            focus={obj}
+            onTransition={onTransition}
+            disabled={isMutating}
+          />
+        ))
+      ) : !hasAnyFocuses ? (
+        <Text style={styles.emptyHint}>
+          No focuses yet — add one when you have a direction in mind
+        </Text>
+      ) : (
+        <Text style={styles.emptyHint}>All focuses acknowledged</Text>
+      )}
+
+      {/* Add form */}
+      <View style={styles.addRow}>
+        <TextInput
+          style={styles.addInput}
+          placeholder="Add a focus…"
+          placeholderTextColor={Colors.light.textMuted}
+          value={newLabel}
+          onChangeText={setNewLabel}
+          onSubmitEditing={handleAdd}
+          returnKeyType="done"
+          editable={!isMutating}
+        />
+        <Pressable
+          style={[styles.addBtn, !newLabel.trim() && styles.addBtnDisabled]}
+          onPress={handleAdd}
+          disabled={!newLabel.trim() || isMutating}
+        >
+          <Text style={styles.addBtnText}>Add</Text>
+        </Pressable>
+      </View>
+
+      {/* Completed section (collapsible) */}
+      {objectives.completed.length > 0 ? (
+        <View style={styles.completedSection}>
+          <Pressable
+            style={styles.toggleRow}
+            onPress={() => setShowCompleted((prev) => !prev)}
+          >
+            <Text style={styles.toggleText}>
+              {showCompleted ? "▾" : "▸"} Acknowledged ({objectives.completed.length})
+            </Text>
+          </Pressable>
+          {showCompleted
+            ? objectives.completed.map((obj) => (
+                <FocusItem
+                  key={obj.id}
+                  focus={obj}
+                  onTransition={onTransition}
+                  disabled={isMutating}
+                />
+              ))
+            : null}
+        </View>
+      ) : null}
+
+      {/* Archived section */}
+      {objectives.archived.length > 0 ? (
+        <View style={styles.archivedSection}>
+          <Text style={styles.subsectionLabel}>
+            Archived ({objectives.archived.length})
+          </Text>
+          {objectives.archived.map((obj) => (
+            <FocusItem
+              key={obj.id}
+              focus={obj}
+              onTransition={onTransition}
+              disabled={isMutating}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  emptyHint: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    textAlign: "center",
+    paddingVertical: Spacing.md,
+    fontStyle: "italic",
+  },
+  addRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  addInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Spacing.cardRadius,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    ...Typography.body,
+    color: Colors.light.text,
+    backgroundColor: Colors.light.surface,
+  },
+  addBtn: {
+    marginLeft: Spacing.sm,
+    backgroundColor: Colors.light.tint,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: Spacing.cardRadius,
+  },
+  addBtnDisabled: {
+    opacity: 0.4,
+  },
+  addBtnText: {
+    color: "#fff",
+    ...Typography.bodyEmphasis,
+  },
+  completedSection: {
+    marginTop: Spacing.md,
+  },
+  toggleRow: {
+    paddingVertical: Spacing.sm,
+  },
+  toggleText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    fontWeight: "500",
+  },
+  archivedSection: {
+    marginTop: Spacing.sm,
+  },
+  subsectionLabel: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    fontWeight: "500",
+    marginBottom: Spacing.sm,
+  },
+});

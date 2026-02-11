@@ -284,19 +284,31 @@ Dark mode tokens exist in code but are not used anywhere.
 ### ~~Phase 7 ("Make It Real")~~ ✅ Complete
 All Phase 7 items have been implemented: Create Activity (FAB + sheet), Edit Activity (settings section), State Transitions (contextual actions), Delete Activity (confirmation dialog), "This Week" card, "What's Next?" suggestions, and empty state refresh.
 
+### Addressed by Phase 8 ("Life Balance + Visual Identity")
+- **Life area grouping** → P8-T02, P8-T06 (activities grouped by category as life areas on overview)
+- **Detail screen visual hierarchy** → P8-T03 (hero/primary/depth/admin layers)
+- **Objectives feel like todos** → P8-T04 (renamed to "Focuses" + visual softening)
+- **Lifecycle actions too prominent** → P8-T05 (moved behind "⋯" menu)
+- **Design language refresh** → P8-T01, P8-T08 (typography, spacing, life area colors)
+- **"All Activities" view** → P8-T08 (grouped by life area, filterable by state)
+- **"This Week" + "What's Next?" evolution** → P8-T07 (life-area-level language)
+- **Life area in Create flow** → P8-T09 (optional area picker)
+
 ### Remaining Gaps (see ROADMAP.md for full details)
 - **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.
 - **Settings/Preferences screen** — No way to configure anything.
-- **Search or filter activities** — No discovery mechanism beyond the two tabs.
+- **Search activities** — All Activities screen adds filtering but not text search.
 - **Dark mode** — Tokens defined, not wired.
 - **Multi-user authentication** — Architecture supports it, no auth UI exists.
-- **Onboarding / first-run experience** — Shaped direction exists, deferred past Phase 7.
+- **Onboarding / first-run experience** — Shaped direction exists, deferred past Phase 8.
 - **Notifications** — Not implemented. Requires very careful calm-test thinking.
 - **Offline support** — Architecture supports it, not implemented.
 - **Data export** — No way to get data out.
-- **Category management** — Categories exist as free-text, no management UI.
+- **Life area management UI** — Phase 8 uses categories as areas; no dedicated management.
+- **Life areas as backend entity** — Phase 8 is client-side only; backend elevation deferred.
+- **Activity type awareness** — Hobby vs. project distinction; deferred (menu deprioritization is enough for now).
 - **Activity reordering** — No manual sort order.
-- **Weekly reflection journal (Tier 3)** — Deeper journaling, deferred pending Tier 1+2 validation.
+- **Weekly reflection journal (Tier 3)** — Deeper journaling, deferred pending life-area reflection validation.
 - **Agent/AI integration** — API is designed for it (`source: "agent"` exists), no agent client built.
 
 ---

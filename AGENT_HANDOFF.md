@@ -1794,3 +1794,252 @@ pnpm --filter @tldr/api typecheck     → pass
 3. `apps/mobile/app/(tabs)/shelf.tsx` — FAB, empty state
 4. `apps/mobile/app/activity/[id].tsx` — EditActivitySection, ActivityTransitions
 
+---
+
+## Handoff: P8-T05 — Move lifecycle actions to "⋯" menu
+
+- **Ticket:** P8-T05
+- **Status:** ✅ Done
+- **Phase:** 8 — Life Balance + Visual Identity
+
+### Scope
+
+Consolidated the standalone "Actions" section (state transitions) and the "Settings" section into a single unified "⋯" admin menu on the Activity Detail screen.
+
+### What changed
+
+| File | Change |
+|------|--------|
+| `apps/mobile/components/EditActivitySection.tsx` | **Rewritten.** Now a unified admin panel behind a "⋯" toggle. Contains: settings (name, category, interval), state transitions (with same calm copy from Phase 7), and delete. Collapsed = just a "⋯" button. Expanded = full card with sections. |
+| `apps/mobile/app/activity/[id].tsx` | Removed `ActivityTransitions` import and standalone "Actions" section from admin zone. Admin zone now renders only `<EditActivitySection>`. Removed unused `adminSection` / `adminSectionTitle` styles. |
+
+### What was NOT changed
+
+- `apps/mobile/components/ActivityTransitions.tsx` — kept as-is (no longer imported by any screen, but not deleted to minimize disruption). Can be removed in a cleanup pass.
+- Backend: no changes (pure mobile UI ticket).
+
+### Acceptance criteria verification
+
+1. ✅ No "Actions" section visible on the detail screen surface
+2. ✅ All state transitions accessible via "⋯" menu (inside `EditActivitySection`)
+3. ✅ Only valid transitions for current state shown (using `TRANSITION_MAP[activity.state]`)
+4. ✅ Calm transition copy preserved exactly (same strings from Phase 7)
+5. ✅ Settings (name, category, interval, delete) accessible from same menu
+
+### Validation
+
+```
+pnpm --filter @tldr/mobile typecheck  →  ✅ pass (exit 0)
+```
+
+### Next ticket
+
+**P8-T06 — Overview redesign: life-area-grouped layout** (`todo`)
+Depends on: P8-T01 (done) + P8-T02 (done). Ready to start.
+
+---
+
+## Handoff: P8-T06 — Overview redesign: life-area-grouped layout
+
+- **Ticket:** P8-T06
+- **Status:** ✅ Done
+- **Phase:** 8 — Life Balance + Visual Identity
+
+### Scope
+
+Replaced the flat "Recently Active" / "Ready to Reconnect" layout on the Overview screen with life-area-grouped sections. Each life area gets a collapsible section with a colored accent strip, activity cards, and MVA prompts for gently inactive activities.
+
+### What changed
+
+| File | Change |
+|------|--------|
+| `apps/mobile/app/(tabs)/index.tsx` | **Rewritten.** Now uses `useActiveActivitiesByLifeArea()` to group activities by category. Renders `LifeAreaSection` per area instead of flat lists. Added "See All Activities" link at bottom. Uses design tokens throughout. |
+| `apps/mobile/components/LifeAreaSection.tsx` | **New.** Collapsible section component: colored accent strip, area name, count badge, expand/collapse, quiet-area dimming. Renders `ActivityCard` and `MvaPromptCard` per activity. |
+| `apps/mobile/components/ActivityCard.tsx` | **Updated.** Now uses design tokens (Typography, Spacing, Colors). Added `accentColor`, `showCategory`, and `dimmed` props for flexible rendering inside or outside grouped contexts. |
+| `apps/mobile/app/all-activities.tsx` | **New (stub).** Minimal route stub so the "See All Activities" link is type-safe. Full implementation deferred to P8-T08. |
+
+### What was NOT changed
+
+- Backend: no changes (pure mobile UI ticket).
+- `MvaPromptCard`: unchanged — used as-is within LifeAreaSection.
+- `ThisWeekCard`, `WhatsNextSection`: unchanged — still rendered on overview.
+
+### Acceptance criteria verification
+
+1. ✅ Activities are visually grouped by life area (category)
+2. ✅ Each area header displays the area's assigned color (accent strip)
+3. ✅ Uncategorized activities appear in "Other" section (not hidden)
+4. ✅ Expand/collapse works per area and persists for the session
+5. ✅ Quiet areas have softer visual treatment (opacity + muted text)
+6. ✅ Overview is scannable with 10+ activities (compact collapsible headers)
+7. ✅ "All Activities" navigation is clearly accessible (link at bottom)
+
+### Validation
+
+```
+pnpm --filter @tldr/mobile typecheck  →  ✅ pass (exit 0)
+```
+
+### Next ticket
+
+**P8-T07 — "This Week" + "What's Next?" life area evolution** (`todo`)
+Depends on: P8-T02 (done) + P8-T06 (done). Ready to start.
+
+---
+
+## Handoff: P8-T07 — "This Week" + "What's Next?" life area evolution
+
+- **Ticket:** P8-T07
+- **Status:** ✅ Done
+- **Phase:** 8 — Life Balance + Visual Identity
+
+### Scope
+
+Evolved the ThisWeekCard and WhatsNextSection to speak in life area terms. Both components now group activities by category, using area names (or activity names for single-activity areas). Calm, non-punitive messaging preserved. Graceful fallback to activity-level language when no categories are assigned.
+
+### What changed
+
+| File | Change |
+|------|--------|
+| `apps/mobile/components/ThisWeekCard.tsx` | **Rewritten.** Groups touched/quiet areas. Active message: "You connected with Music and Projects." Quiet mention: "Self Care has been quiet — ready when you are." Single-activity areas use activity name. Falls back to old behavior when no categories. |
+| `apps/mobile/components/WhatsNextSection.tsx` | **Rewritten.** Groups untouched activities by life area. Shows "Music has been quiet." with colored activity chips below. Single-activity areas use activity name. Hidden when all areas touched. Falls back to flat chips when no categories. |
+
+### Acceptance criteria verification
+
+1. ✅ "This Week" card names life areas, not individual activities (unless area has only one activity)
+2. ✅ Quiet area messaging passes calm test (no guilt, no metrics)
+3. ✅ "What's Next?" groups untouched activities by their life area
+4. ✅ "What's Next?" hidden when all areas have been touched this week
+5. ✅ Fallback to activity-level language when areas are unavailable
+
+### Validation
+
+```
+pnpm --filter @tldr/mobile typecheck  →  ✅ pass (exit 0)
+```
+
+### Next ticket
+
+**P8-T08 — "All Activities" screen** (`todo`)
+Depends on: P8-T02 (done) + P8-T06 (done). Ready to start.
+
+---
+
+## Handoff: P8-T08 — "All Activities" screen
+
+- **Ticket:** P8-T08
+- **Status:** ✅ Done
+- **Phase:** 8 — Life Balance + Visual Identity
+
+### Scope
+
+Built the full "All Activities" screen at `app/all-activities.tsx`. Shows all activities across all states, grouped by life area with colored headers and accent strips. Includes state filter chips (All, Active, Ideas, Completed, Archived) with counts.
+
+### What changed
+
+| File | Change |
+|------|--------|
+| `apps/mobile/app/all-activities.tsx` | **Replaced stub with full implementation.** Horizontal filter chip bar, life-area-grouped activity cards with state badges, accent dots/borders, empty state handling. Uses `useActivitiesByLifeArea()` + re-groups after filtering. |
+
+### What was NOT changed
+
+- Overview screen: already has "See All Activities" link from P8-T06.
+- Backend: no changes.
+
+### Acceptance criteria verification
+
+1. ✅ Screen shows activities across ALL states (including completed and archived)
+2. ✅ Grouped by life area with consistent color treatment
+3. ✅ State filter chips work correctly and can be combined
+4. ✅ Completed and archived activities are visible here
+5. ✅ New file-based route created for the screen (`app/all-activities.tsx`)
+
+### Validation
+
+```
+pnpm --filter @tldr/mobile typecheck  →  ✅ pass (exit 0)
+```
+
+### Next ticket
+
+**P8-T09 — Optional life area picker in Create flow** (`todo`)
+Depends on: P8-T02 (done). Ready to start.
+
+---
+
+## Handoff: P8-T09 — Optional life area picker in Create flow
+
+- **Ticket:** P8-T09
+- **Status:** ✅ Done
+- **Phase:** 8 — Life Balance + Visual Identity
+
+### Scope
+
+Added an optional life area picker step to the Create Activity sheet. The flow is now 3 steps: choose type → name → optional area selection. Users can pick an existing area, create a new one inline, or skip entirely.
+
+### What changed
+
+| File | Change |
+|------|--------|
+| `apps/mobile/components/CreateActivitySheet.tsx` | **Rewritten.** 3-step flow: choose → name → area picker. Existing areas shown as colored chips from `uniqueAreaNames`. "+ New area" chip opens inline text input. "Skip" always available. Category passed to `createActivity.mutate()`. Uses design tokens throughout. |
+
+### What was NOT changed
+
+- Backend: no changes. `CreateActivityRequest` already supports `category`.
+- API types: unchanged.
+
+### Acceptance criteria verification
+
+1. ✅ Life area picker appears after name entry in create flow
+2. ✅ Existing areas shown with their assigned colors
+3. ✅ Creating without selecting an area still works (skippable)
+4. ✅ New area creation via free text works inline
+5. ✅ Does not add more than 1 second to creation flow for users who skip (single tap)
+
+### Validation
+
+```
+pnpm --filter @tldr/mobile typecheck  →  ✅ pass (exit 0)
+```
+
+---
+
+## Phase 8 Summary — Life Balance + Visual Identity
+
+**All 9 tickets complete (P8-T01 through P8-T09).**
+
+### What was delivered
+
+1. **Design language refresh** — Typography, Spacing, Colors, LifeAreaColors tokens
+2. **Life area color mapping** — Deterministic hash-based color assignment, grouping logic
+3. **Activity Detail redesign** — 4-layer hierarchy (Hero → Primary → Depth → Admin)
+4. **Objectives → Focuses** — Softer visual treatment (cards not checkboxes), renamed throughout
+5. **⋯ menu consolidation** — Settings + transitions unified behind single toggle
+6. **Overview redesign** — Life-area-grouped collapsible sections with colored headers
+7. **This Week + What's Next evolution** — Life-area-aware messaging with calm copy
+8. **All Activities screen** — Cross-state view with filter chips, grouped by area
+9. **Life area picker** — Optional 3rd step in create flow
+
+### Key design decisions
+
+- Life area colors are muted/warm ("watercolor, not neon") — 8-color palette
+- Color assignment is deterministic via djb2 string hash
+- Uncategorized activities always visible under "Other"
+- No backend changes in the entire phase — pure client-side derivation from `category` field
+
+### Files created (new)
+
+- `constants/Typography.ts`, `constants/Spacing.ts`, `constants/LifeAreaColors.ts → Colors.ts`, `constants/index.ts`
+- `lib/life-areas.ts`, `hooks/use-life-areas.ts`
+- `components/FocusItem.tsx`, `components/FocusList.tsx`, `components/LifeAreaSection.tsx`
+- `app/all-activities.tsx`
+
+### Files modified
+
+- `app/(tabs)/index.tsx`, `app/activity/[id].tsx`
+- `components/ActivityCard.tsx`, `components/EditActivitySection.tsx`
+- `components/ThisWeekCard.tsx`, `components/WhatsNextSection.tsx`
+- `components/CreateActivitySheet.tsx`
+
+### Pausing for phase review as instructed.
+

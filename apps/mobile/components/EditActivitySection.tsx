@@ -1,13 +1,13 @@
 /**
- * Edit Activity Section — inline edit surface on the Activity Detail screen.
+ * EditActivitySection — the unified "⋯" admin menu for the Activity Detail screen.
  *
- * Accessible via a "⋯" menu that expands to show editable fields:
- *  - Name (text input)
- *  - Category (text input, free text)
- *  - Gentle interval (human-readable presets)
+ * Consolidates settings AND state transitions into a single expandable panel:
+ *   - Settings: name, category, gentle interval
+ *   - Transitions: valid state changes with calm copy
+ *   - Danger zone: delete activity
  *
- * Changes auto-save on blur/confirm with optimistic update.
- * The edit surface is intentionally secondary — not the hero of the detail screen.
+ * Collapsed state: just a "⋯" button (low visual weight, intentional access).
+ * Expanded state: full settings + transitions panel.
  */
 
 import { useState, useCallback, useRef } from "react";
@@ -18,14 +18,16 @@ import {
   Pressable,
   Modal,
   StyleSheet,
-  Platform,
 } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useRouter } from "expo-router";
+import type { ComponentProps } from "react";
 
 import Colors from "@/constants/Colors";
-import { useUpdateActivity, useDeleteActivity } from "@/hooks/use-activities";
-import type { Activity } from "@/lib/api/types";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
+import { useUpdateActivity, useDeleteActivity, useTransitionActivity } from "@/hooks/use-activities";
+import type { Activity, ActivityState } from "@/lib/api/types";
 
 // --- Gentle interval presets ---
 
@@ -46,12 +48,85 @@ function getIntervalLabel(days: number | undefined): string {
   if (days === undefined || days === null) return "No nudges";
   const preset = INTERVAL_PRESETS.find((p) => p.days === days);
   if (preset) return preset.label;
-  // Fallback for non-standard values
   if (days <= 3) return "Every few days";
   if (days <= 7) return "Weekly";
   if (days <= 14) return "Twice a month";
   return "Monthly";
 }
+
+// --- Transition definitions (calm copy from Phase 7) ---
+
+interface TransitionOption {
+  toState: ActivityState;
+  label: string;
+  icon: ComponentProps<typeof FontAwesome>["name"];
+  color: string;
+}
+
+const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
+  active: [
+    {
+      toState: "completed",
+      label: "Mark as complete",
+      icon: "check-circle",
+      color: Colors.light.success,
+    },
+    {
+      toState: "idea",
+      label: "Move to shelf — it'll be here when you're ready",
+      icon: "lightbulb-o",
+      color: Colors.light.textSecondary,
+    },
+    {
+      toState: "archived",
+      label: "Archive — you can always bring it back",
+      icon: "archive",
+      color: Colors.light.textMuted,
+    },
+  ],
+  idea: [
+    {
+      toState: "active",
+      label: "Start working on this",
+      icon: "play-circle",
+      color: Colors.light.tint,
+    },
+    {
+      toState: "archived",
+      label: "Archive",
+      icon: "archive",
+      color: Colors.light.textMuted,
+    },
+  ],
+  completed: [
+    {
+      toState: "active",
+      label: "Pick this back up",
+      icon: "refresh",
+      color: Colors.light.tint,
+    },
+    {
+      toState: "archived",
+      label: "Archive",
+      icon: "archive",
+      color: Colors.light.textMuted,
+    },
+  ],
+  archived: [
+    {
+      toState: "active",
+      label: "Bring this back",
+      icon: "undo",
+      color: Colors.light.tint,
+    },
+    {
+      toState: "idea",
+      label: "Move to ideas",
+      icon: "lightbulb-o",
+      color: Colors.light.textSecondary,
+    },
+  ],
+};
 
 // --- Props ---
 
@@ -63,6 +138,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
   const router = useRouter();
   const updateActivity = useUpdateActivity();
   const deleteActivityMutation = useDeleteActivity();
+  const transitionMutation = useTransitionActivity();
 
   const [expanded, setExpanded] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -75,9 +151,10 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
   const nameInputRef = useRef<TextInput>(null);
   const categoryInputRef = useRef<TextInput>(null);
 
+  const transitions = TRANSITION_MAP[activity.state] ?? [];
+
   const handleToggle = useCallback(() => {
     setExpanded((prev) => !prev);
-    // Reset sub-states when collapsing
     if (expanded) {
       setEditingName(false);
       setEditingCategory(false);
@@ -90,7 +167,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
     if (trimmed && trimmed !== activity.name) {
       updateActivity.mutate({ id: activity.id, body: { name: trimmed } });
     } else {
-      setNameValue(activity.name); // Reset if empty
+      setNameValue(activity.name);
     }
     setEditingName(false);
   }, [nameValue, activity.name, activity.id, updateActivity]);
@@ -132,11 +209,20 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
     setTimeout(() => categoryInputRef.current?.focus(), 100);
   }, [activity.category]);
 
+  const handleTransition = useCallback(
+    (toState: ActivityState) => {
+      transitionMutation.mutate({
+        id: activity.id,
+        body: { toState },
+      });
+    },
+    [activity.id, transitionMutation]
+  );
+
   const handleDeleteConfirm = useCallback(() => {
     deleteActivityMutation.mutate(activity.id, {
       onSuccess: () => {
         setShowDeleteConfirm(false);
-        // Navigate back to appropriate tab
         if (router.canGoBack()) {
           router.back();
         } else {
@@ -146,12 +232,13 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
     });
   }, [activity.id, deleteActivityMutation, router]);
 
+  // Collapsed: just the "⋯" button
   if (!expanded) {
     return (
       <Pressable
         style={styles.toggleButton}
         onPress={handleToggle}
-        accessibilityLabel="Edit activity settings"
+        accessibilityLabel="Activity settings and actions"
         accessibilityRole="button"
       >
         <FontAwesome
@@ -163,10 +250,11 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
     );
   }
 
+  // Expanded: full admin panel
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>Settings</Text>
+        <Text style={styles.sectionTitle}>Settings & Actions</Text>
         <Pressable onPress={handleToggle} style={styles.closeButton}>
           <FontAwesome
             name="chevron-up"
@@ -175,6 +263,8 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
           />
         </Pressable>
       </View>
+
+      {/* ─── Settings ─────────────────────────────── */}
 
       {/* Name field */}
       <View style={styles.field}>
@@ -202,7 +292,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
 
       {/* Category field */}
       <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Category</Text>
+        <Text style={styles.fieldLabel}>Life Area</Text>
         {editingCategory ? (
           <View style={styles.inputRow}>
             <TextInput
@@ -212,7 +302,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
               onChangeText={setCategoryValue}
               onBlur={handleSaveCategory}
               onSubmitEditing={handleSaveCategory}
-              placeholder="e.g., Creative, Health, Learning"
+              placeholder="e.g., Music, Health, Projects"
               placeholderTextColor={Colors.light.textMuted}
               returnKeyType="done"
               autoCapitalize="sentences"
@@ -227,7 +317,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
                 !activity.category && styles.fieldPlaceholder,
               ]}
             >
-              {activity.category || "Add a category"}
+              {activity.category || "Add a life area"}
             </Text>
           </Pressable>
         )}
@@ -281,7 +371,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
         )}
       </View>
 
-      {/* Save confirmation if mutation pending */}
+      {/* Save confirmation */}
       {updateActivity.isPending ? (
         <Text style={styles.savingText}>Saving…</Text>
       ) : null}
@@ -291,7 +381,47 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
         </Text>
       ) : null}
 
-      {/* Danger zone — delete */}
+      {/* ─── State Transitions ────────────────────── */}
+      {transitions.length > 0 ? (
+        <View style={styles.transitionsSection}>
+          <Text style={styles.transitionsLabel}>Move this activity</Text>
+          {transitions.map((transition) => (
+            <Pressable
+              key={transition.toState}
+              style={({ pressed }) => [
+                styles.transitionButton,
+                pressed && styles.transitionButtonPressed,
+              ]}
+              onPress={() => handleTransition(transition.toState)}
+              disabled={transitionMutation.isPending}
+            >
+              <FontAwesome
+                name={transition.icon}
+                size={16}
+                color={transition.color}
+                style={styles.transitionIcon}
+              />
+              <Text
+                style={[styles.transitionLabel, { color: transition.color }]}
+                numberOfLines={2}
+              >
+                {transition.label}
+              </Text>
+            </Pressable>
+          ))}
+
+          {transitionMutation.isPending ? (
+            <Text style={styles.savingText}>Updating…</Text>
+          ) : null}
+          {transitionMutation.error ? (
+            <Text style={styles.errorText}>
+              {transitionMutation.error.message || "Couldn't update — try again"}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* ─── Danger Zone ──────────────────────────── */}
       <View style={styles.dangerZone}>
         <Pressable
           style={styles.deleteButton}
@@ -300,7 +430,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
           <FontAwesome
             name="trash-o"
             size={14}
-            color={Colors.light.warning}
+            color={Colors.light.danger}
             style={styles.deleteIcon}
           />
           <Text style={styles.deleteText}>Remove this activity</Text>
@@ -318,7 +448,7 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
           <View style={styles.confirmSheet}>
             <Text style={styles.confirmTitle}>Remove this activity?</Text>
             <Text style={styles.confirmBody}>
-              Your touchpoint history and objectives will be gone. This can't be undone.
+              Your touchpoint history and focuses will be gone. This can't be undone.
             </Text>
 
             {deleteActivityMutation.error ? (
@@ -356,49 +486,42 @@ export function EditActivitySection({ activity }: EditActivitySectionProps) {
 
 const styles = StyleSheet.create({
   toggleButton: {
-    alignSelf: "flex-end",
-    padding: 8,
-    marginTop: -4,
-    marginBottom: 4,
+    alignSelf: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   container: {
     backgroundColor: Colors.light.surface,
-    borderRadius: 12,
+    borderRadius: Spacing.cardRadius,
     borderWidth: 1,
     borderColor: Colors.light.border,
-    padding: 16,
-    marginTop: 8,
-    marginBottom: 4,
+    padding: Spacing.lg,
   },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: Spacing.lg,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
+    ...Typography.bodyEmphasis,
     color: Colors.light.text,
   },
   closeButton: {
-    padding: 4,
+    padding: Spacing.xs,
   },
   field: {
-    marginBottom: 16,
+    marginBottom: Spacing.lg,
   },
   fieldLabel: {
-    fontSize: 12,
-    fontWeight: "600",
+    ...Typography.overline,
     color: Colors.light.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    marginBottom: Spacing.sm,
   },
   fieldValue: {
-    fontSize: 15,
+    ...Typography.body,
     color: Colors.light.text,
-    paddingVertical: 4,
+    paddingVertical: Spacing.xs,
   },
   fieldPlaceholder: {
     color: Colors.light.textMuted,
@@ -412,25 +535,25 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: 1,
     borderColor: Colors.light.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 15,
+    borderRadius: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    ...Typography.body,
     color: Colors.light.text,
     backgroundColor: Colors.light.background,
   },
   presetList: {
     borderWidth: 1,
     borderColor: Colors.light.border,
-    borderRadius: 8,
+    borderRadius: Spacing.sm,
     overflow: "hidden",
   },
   presetItem: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
   },
@@ -438,7 +561,7 @@ const styles = StyleSheet.create({
     backgroundColor: `${Colors.light.tint}10`,
   },
   presetLabel: {
-    fontSize: 15,
+    ...Typography.body,
     color: Colors.light.text,
   },
   presetLabelSelected: {
@@ -446,46 +569,84 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   savingText: {
-    fontSize: 13,
+    ...Typography.metadata,
     color: Colors.light.textMuted,
     textAlign: "center",
   },
   errorText: {
-    fontSize: 13,
-    color: Colors.light.warning,
+    ...Typography.metadata,
+    color: Colors.light.danger,
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
-  dangerZone: {
-    marginTop: 16,
-    paddingTop: 16,
+
+  // ─── Transitions ──────────────────────────────
+  transitionsSection: {
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: Colors.light.borderLight,
+  },
+  transitionsLabel: {
+    ...Typography.overline,
+    color: Colors.light.textSecondary,
+    marginBottom: Spacing.md,
+  },
+  transitionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Spacing.cardRadius,
+    backgroundColor: Colors.light.surfaceRaised,
+    marginBottom: Spacing.sm,
+  },
+  transitionButtonPressed: {
+    opacity: 0.7,
+  },
+  transitionIcon: {
+    marginRight: Spacing.md,
+    width: 20,
+    textAlign: "center",
+  },
+  transitionLabel: {
+    ...Typography.caption,
+    flex: 1,
+  },
+
+  // ─── Danger Zone ──────────────────────────────
+  dangerZone: {
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.borderLight,
   },
   deleteButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 10,
+    paddingVertical: Spacing.md,
   },
   deleteIcon: {
-    marginRight: 8,
+    marginRight: Spacing.sm,
   },
   deleteText: {
-    fontSize: 14,
-    color: Colors.light.warning,
+    ...Typography.caption,
+    color: Colors.light.danger,
   },
+
+  // ─── Delete Confirmation Modal ─────────────────
   confirmOverlay: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "rgba(0, 0, 0, 0.4)",
-    padding: 32,
+    padding: Spacing.xxxl,
   },
   confirmSheet: {
     backgroundColor: Colors.light.surface,
-    borderRadius: 16,
-    padding: 24,
+    borderRadius: Spacing.lg,
+    padding: Spacing.xxl,
     width: "100%",
     maxWidth: 340,
     shadowColor: "#000",
@@ -495,40 +656,38 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   confirmTitle: {
-    fontSize: 18,
-    fontWeight: "700",
+    ...Typography.sectionHeader,
     color: Colors.light.text,
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
   confirmBody: {
-    fontSize: 14,
+    ...Typography.caption,
     color: Colors.light.textSecondary,
     textAlign: "center",
     lineHeight: 20,
-    marginBottom: 20,
+    marginBottom: Spacing.xl,
   },
   confirmDeleteButton: {
-    backgroundColor: Colors.light.warning,
-    borderRadius: 10,
-    paddingVertical: 12,
+    backgroundColor: Colors.light.danger,
+    borderRadius: Spacing.cardRadius,
+    paddingVertical: Spacing.md,
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
   confirmDeleteButtonDisabled: {
     opacity: 0.5,
   },
   confirmDeleteText: {
     color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "600",
+    ...Typography.bodyEmphasis,
   },
   confirmCancelButton: {
     alignItems: "center",
-    paddingVertical: 12,
+    paddingVertical: Spacing.md,
   },
   confirmCancelText: {
-    fontSize: 15,
+    ...Typography.body,
     color: Colors.light.textSecondary,
     fontWeight: "500",
   },

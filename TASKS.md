@@ -353,6 +353,166 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - No references to old or nonexistent navigation flows
   - Language is welcoming and pressure-free
 
+## Phase 8 - Life Balance + Visual Identity
+
+### P8-T01 - Design language refresh (typography, spacing, color tokens)
+
+- Status: `done`
+- Tags: `apps/mobile`, `design`, `foundation`
+- Depends on: none
+- Deliverables:
+  - Extended typography scale: hero, section header, body, metadata sizes/weights
+  - Life area color palette: 6-8 muted accent colors with accessible contrast ratios
+  - Updated spacing constants: hero zone, content zone, admin zone distinctions
+  - Design tokens documented in a shared constants file
+- Acceptance criteria:
+  - Typography scale has at least 4 distinct levels with visible difference
+  - Color palette has 6-8 colors that are harmonious and meet accessibility contrast requirements
+  - Spacing constants create visible breathing room between major sections
+  - Tokens are importable from a single source across all mobile components
+
+### P8-T02 - Life area color mapping and grouping logic
+
+- Status: `done`
+- Tags: `apps/mobile`, `data`, `life-areas`
+- Depends on: P8-T01
+- Deliverables:
+  - Deterministic color mapping function: life area name → palette color (consistent across sessions)
+  - `useActivitiesByLifeArea` hook: groups activities by category, provides area metadata (color, activity count, last touched)
+  - "Other" / uncategorized grouping for activities without a category
+  - Life area type definitions (client-side only, derived from existing category strings)
+- Acceptance criteria:
+  - Same life area name always maps to the same color
+  - Activities without a category are grouped under "Other" (not hidden)
+  - Hook returns grouped data ready for rendering (areas with their activities)
+  - No backend changes — purely client-side derivation from existing `category` field
+
+### P8-T03 - Activity Detail screen redesign (visual hierarchy)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-detail`, `design`
+- Depends on: P8-T01
+- Deliverables:
+  - Hero zone: large activity name, life area color accent, state badge, last touched — generous spacing
+  - Primary zone: Quick Touch + Note as the most prominent interactive element
+  - Depth zone: Focuses and Touchpoint timeline as softer, explorable sections
+  - Admin zone: Settings and state transitions behind "⋯" menu (not standalone section)
+  - Life area color accent in hero zone (badge, subtle tint, or colored border)
+- Acceptance criteria:
+  - Four visual layers are clearly distinguishable (hero, primary, depth, admin)
+  - Quick Touch is the most visually prominent interactive element on the screen
+  - Screen has noticeably more whitespace and breathing room than current design
+  - Life area color is visible in the hero zone
+  - No content is removed — all current functionality is still accessible
+
+### P8-T04 - Rename Objectives → Focuses + visual softening
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `ux-copy`, `activity-detail`
+- Depends on: P8-T03
+- Deliverables:
+  - "Objectives" renamed to "Focuses" in all UI copy (section headers, empty states, add form)
+  - Visual treatment changed from checkbox-list to softer cards/chips
+  - Section header: "Current Focuses" (no count in header)
+  - Empty state: "No focuses yet — add one when you have a direction in mind"
+  - Completion interaction preserved but presented as acknowledgment, not task-checking
+- Acceptance criteria:
+  - No instance of the word "Objectives" in user-facing UI copy
+  - Visual treatment is visibly different from a todo list (no checkboxes as primary visual)
+  - Add, complete, and archive interactions still work correctly
+  - Count is not displayed in the section header
+  - Component file names updated to reflect "focuses" naming
+
+### P8-T05 - Move lifecycle actions to "⋯" menu
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-detail`
+- Depends on: P8-T03
+- Deliverables:
+  - Remove standalone "Actions" section from detail screen
+  - State transitions moved into "⋯" menu alongside edit/settings options
+  - Menu shows only valid transitions for current state
+  - Same calm transition copy from Phase 7 preserved
+- Acceptance criteria:
+  - No "Actions" section visible on the detail screen surface
+  - All state transitions accessible via "⋯" menu
+  - Only valid transitions for current state are shown in menu
+  - Calm transition copy (e.g., "Move to shelf — it'll be here when you're ready") preserved exactly
+  - Settings (edit name, category, interval, delete) also accessible from same menu
+
+### P8-T06 - Overview redesign: life-area-grouped layout
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `overview`, `life-areas`
+- Depends on: P8-T01, P8-T02
+- Deliverables:
+  - Activities grouped under life area headers with colored accents
+  - Area headers show life area name with accent color
+  - Quiet areas have softer visual treatment than active ones
+  - Collapse/expand per area (session-persisted)
+  - "All Activities" link/button accessible from overview
+- Acceptance criteria:
+  - Activities are visually grouped by life area (category)
+  - Each area header displays the area's assigned color
+  - Uncategorized activities appear in "Other" section (not hidden)
+  - Expand/collapse works per area and persists for the session
+  - Overview is scannable with 10+ activities across multiple areas
+  - "All Activities" navigation is clearly accessible
+
+### P8-T07 - "This Week" + "What's Next?" life area evolution
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `reflection`, `life-areas`
+- Depends on: P8-T02, P8-T06
+- Deliverables:
+  - "This Week" card speaks in life area terms: "This week you connected with Music and Projects"
+  - Quiet areas mentioned gently: "Self Care has been quiet — ready when you are"
+  - "What's Next?" groups suggestions by quiet life area: "Music has been quiet. Guitar? Singing?"
+  - Single-activity areas use the activity name instead of area name
+- Acceptance criteria:
+  - "This Week" card names life areas, not individual activities (unless area has only one activity)
+  - Quiet area messaging passes calm test (no guilt, no metrics)
+  - "What's Next?" groups untouched activities by their life area
+  - "What's Next?" hidden when all areas have been touched this week
+  - Fallback to activity-level language when areas are unavailable (no categories assigned)
+
+### P8-T08 - "All Activities" screen
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `navigation`, `life-areas`
+- Depends on: P8-T02, P8-T06
+- Deliverables:
+  - New screen accessible via link/button from Overview (not a third tab)
+  - All activities shown grouped by life area with colored headers
+  - State filter chips: Active, Ideas, Completed, Archived, All
+  - Each card shows: name, state badge, last touched, life area color accent
+  - Tapping navigates to activity detail
+- Acceptance criteria:
+  - Screen shows activities across ALL states (including completed and archived)
+  - Grouped by life area with consistent color treatment
+  - State filter chips work correctly and can be combined
+  - Completed and archived activities are visible here (not accessible elsewhere)
+  - New file-based route created for the screen
+
+### P8-T09 - Optional life area picker in Create flow
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-crud`, `life-areas`
+- Depends on: P8-T02
+- Deliverables:
+  - Life area selection step after name input in FAB creation sheet
+  - Existing life areas shown as tappable colored chips
+  - "+ New area" chip for free text entry
+  - "Skip" option always available
+  - Category set on creation if area selected
+- Acceptance criteria:
+  - Life area picker appears after name entry in create flow
+  - Existing areas shown with their assigned colors
+  - Creating without selecting an area still works (skippable)
+  - New area creation via free text works inline
+  - Does not add more than 1 second to creation flow for users who skip
+  - New activity lands in correct life area group on overview
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

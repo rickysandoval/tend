@@ -1,46 +1,103 @@
 /**
- * "This Week" reflection card — shows which activities were touched
- * in the last 7 days.
+ * "This Week" reflection card — life-area-aware.
  *
- * - Active week: "This week you reconnected with Guitar, Writing, and Spanish."
- * - Quiet week: "A quiet week. That's okay too."
+ * Speaks in life area terms when categories are available:
+ *   - Active areas: "This week you connected with Music and Projects"
+ *   - Quiet areas: "Self Care has been quiet — ready when you are"
+ *   - Single-activity areas use the activity name instead of area name
  *
+ * Fallback: when no categories are assigned, uses activity-level language.
  * Always visible at the top of the Overview screen (contextual, not dismissable).
- * Derives from existing activity data — no new API calls.
  */
 
 import { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 
 import Colors from "@/constants/Colors";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
+import { getLifeAreaColor } from "@/lib/life-areas";
 import type { Activity } from "@/lib/api/types";
 
 interface ThisWeekCardProps {
   activities: Activity[];
 }
 
-/**
- * Get activities that were touched in the last 7 days.
- * Pure function — no side effects.
- */
-function getTouchedThisWeek(
-  activities: Activity[],
-  now: Date = new Date()
-): Activity[] {
-  const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+/** Check if an activity was touched in the last 7 days. */
+function wasTouchedThisWeek(a: Activity, sevenDaysAgo: number): boolean {
+  if (!a.lastTouchedAt) return false;
+  return new Date(a.lastTouchedAt).getTime() >= sevenDaysAgo;
+}
 
-  return activities.filter((a) => {
-    if (!a.lastTouchedAt) return false;
-    return new Date(a.lastTouchedAt).getTime() >= sevenDaysAgo;
-  });
+interface AreaWeekSummary {
+  /** Display name — area name or activity name for single-activity areas */
+  displayName: string;
+  /** Whether any activity in this area was touched this week */
+  touchedThisWeek: boolean;
+  /** Activity count in area */
+  count: number;
+  /** The accent color for this area */
+  accentColor: string;
 }
 
 /**
- * Format activity names into a natural-language list.
+ * Group activities by category and summarize each area's week status.
+ */
+function summarizeWeekByArea(
+  activities: Activity[],
+  now: Date = new Date()
+): { areas: AreaWeekSummary[]; hasCategories: boolean } {
+  const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+
+  // Check if any activities have categories
+  const hasCategories = activities.some((a) => a.category?.trim());
+
+  if (!hasCategories) {
+    return { areas: [], hasCategories: false };
+  }
+
+  // Group by category
+  const areaMap = new Map<
+    string,
+    { activities: Activity[]; touched: boolean }
+  >();
+
+  for (const a of activities) {
+    const areaName = a.category?.trim() || "Other";
+    const existing = areaMap.get(areaName);
+    const touched = wasTouchedThisWeek(a, sevenDaysAgo);
+
+    if (existing) {
+      existing.activities.push(a);
+      if (touched) existing.touched = true;
+    } else {
+      areaMap.set(areaName, { activities: [a], touched });
+    }
+  }
+
+  const areas: AreaWeekSummary[] = [];
+  for (const [name, data] of areaMap) {
+    const color = getLifeAreaColor(name);
+    // Single-activity areas use the activity name
+    const displayName =
+      data.activities.length === 1 ? data.activities[0].name : name;
+
+    areas.push({
+      displayName,
+      touchedThisWeek: data.touched,
+      count: data.activities.length,
+      accentColor: color.accent,
+    });
+  }
+
+  return { areas, hasCategories: true };
+}
+
+/**
+ * Format a list of strings into natural language.
  * "Guitar, Writing, and Spanish"
  */
-function formatActivityNames(activities: Activity[]): string {
-  const names = activities.map((a) => a.name);
+function formatNameList(names: string[]): string {
   if (names.length === 0) return "";
   if (names.length === 1) return names[0];
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
@@ -48,15 +105,66 @@ function formatActivityNames(activities: Activity[]): string {
 }
 
 export function ThisWeekCard({ activities }: ThisWeekCardProps) {
-  const touchedThisWeek = useMemo(
-    () => getTouchedThisWeek(activities),
+  const { areas, hasCategories } = useMemo(
+    () => summarizeWeekByArea(activities),
     [activities]
   );
 
   // Don't show the card when there are no activities at all
   if (activities.length === 0) return null;
 
-  const isQuietWeek = touchedThisWeek.length === 0;
+  // Fallback: no categories assigned — use activity-level language
+  if (!hasCategories) {
+    return <ThisWeekFallback activities={activities} />;
+  }
+
+  const activeAreas = areas.filter((a) => a.touchedThisWeek);
+  const quietAreas = areas.filter((a) => !a.touchedThisWeek);
+  const isQuietWeek = activeAreas.length === 0;
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.label}>This Week</Text>
+
+      {isQuietWeek ? (
+        <Text style={styles.quietMessage}>
+          A quiet week. That's okay too.
+        </Text>
+      ) : (
+        <Text style={styles.activeMessage}>
+          You connected with{" "}
+          <Text style={styles.areaNames}>
+            {formatNameList(activeAreas.map((a) => a.displayName))}
+          </Text>
+          .
+        </Text>
+      )}
+
+      {/* Gentle mention of quiet areas */}
+      {quietAreas.length > 0 && !isQuietWeek ? (
+        <Text style={styles.quietMention}>
+          {formatNameList(quietAreas.map((a) => a.displayName))}{" "}
+          {quietAreas.length === 1 ? "has" : "have"} been quiet — ready when
+          you are.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Fallback "This Week" card when no categories are assigned.
+ * Uses the old activity-level language.
+ */
+function ThisWeekFallback({ activities }: { activities: Activity[] }) {
+  const now = new Date();
+  const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+
+  const touchedNames = activities
+    .filter((a) => wasTouchedThisWeek(a, sevenDaysAgo))
+    .map((a) => a.name);
+
+  const isQuietWeek = touchedNames.length === 0;
 
   return (
     <View style={styles.card}>
@@ -68,10 +176,7 @@ export function ThisWeekCard({ activities }: ThisWeekCardProps) {
       ) : (
         <Text style={styles.activeMessage}>
           You reconnected with{" "}
-          <Text style={styles.activityNames}>
-            {formatActivityNames(touchedThisWeek)}
-          </Text>
-          .
+          <Text style={styles.areaNames}>{formatNameList(touchedNames)}</Text>.
         </Text>
       )}
     </View>
@@ -81,32 +186,33 @@ export function ThisWeekCard({ activities }: ThisWeekCardProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.light.surface,
-    borderRadius: 12,
+    borderRadius: Spacing.cardRadius,
     borderWidth: 1,
     borderColor: Colors.light.border,
-    padding: 16,
-    marginBottom: 20,
+    padding: Spacing.cardPadding,
+    marginBottom: Spacing.xl,
   },
   label: {
-    fontSize: 12,
-    fontWeight: "600",
+    ...Typography.overline,
     color: Colors.light.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
   quietMessage: {
-    fontSize: 15,
+    ...Typography.body,
     color: Colors.light.textSecondary,
     fontStyle: "italic",
-    lineHeight: 22,
   },
   activeMessage: {
-    fontSize: 15,
+    ...Typography.body,
     color: Colors.light.text,
-    lineHeight: 22,
   },
-  activityNames: {
+  areaNames: {
     fontWeight: "600",
+  },
+  quietMention: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    marginTop: Spacing.sm,
+    fontStyle: "italic",
   },
 });

@@ -1,57 +1,61 @@
-import { View, Text, StyleSheet, ScrollView } from "react-native";
-import { useMemo, useCallback, useState } from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import { useCallback, useState } from "react";
+import { useRouter } from "expo-router";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
-import { useActiveActivities } from "@/hooks/use-activities";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
+import { useActiveActivitiesByLifeArea } from "@/hooks/use-life-areas";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import { useCalendarEvents } from "@/hooks/use-calendar";
-import { categorizeActiveActivities } from "@/lib/activity-helpers";
-import { ActivityCard } from "@/components/ActivityCard";
-import { MvaPromptCard } from "@/components/MvaPromptCard";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { UpcomingEvents } from "@/components/UpcomingEvents";
 import { ThisWeekCard } from "@/components/ThisWeekCard";
 import { WhatsNextSection } from "@/components/WhatsNextSection";
+import { LifeAreaSection } from "@/components/LifeAreaSection";
 import { CreateActivityFAB } from "@/components/CreateActivityFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
- * Overview screen — shows active activities at a glance.
+ * Overview screen — active activities grouped by life area.
  *
- * Sections:
- *  - Recently Active (touched within gentle interval)
- *  - Gently Inactive (quiet for longer than gentle interval)
- *    → shows MVA prompts with Quick Touch / dismiss actions (P4-T01)
+ * Layout:
+ *   - "Your Continuity" heading
+ *   - Upcoming calendar events
+ *   - "This Week" reflection card
+ *   - "What's Next?" gentle suggestions
+ *   - Life area sections (collapsible, colored headers)
+ *   - "See All Activities" link
  *
- * Data is fetched via useActiveActivities (state=active)
- * and categorized by the pure categorizeActiveActivities helper.
+ * Data: useActiveActivitiesByLifeArea() groups active activities by category.
+ * Each area section contains activity cards with MVA prompts for gently inactive ones.
  */
 export default function OverviewScreen() {
-  const { data, isLoading, isError, error, refetch } = useActiveActivities();
+  const router = useRouter();
+  const { areas, allActivities, isLoading, isError, error, refetch } =
+    useActiveActivitiesByLifeArea();
   const createTouchpoint = useCreateTouchpoint();
   const calendarQuery = useCalendarEvents();
 
-  // Session-level dismiss tracking — not persisted across app restarts
+  // Session-level collapse tracking — not persisted across app restarts
+  // Default: all areas expanded
+  const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(new Set());
+
+  // Session-level dismiss tracking for MVA prompts
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
-  const activities = data?.data ?? [];
-
-  const { recentlyActive, gentlyInactive } = useMemo(() => {
-    if (activities.length === 0) {
-      return { recentlyActive: [], gentlyInactive: [] };
-    }
-    return categorizeActiveActivities(activities);
-  }, [activities]);
-
-  // Filter out dismissed activities from MVA prompts
-  const promptableInactive = useMemo(
-    () => gentlyInactive.filter((a) => !dismissedIds.has(a.id)),
-    [gentlyInactive, dismissedIds]
-  );
-  const dismissedInactive = useMemo(
-    () => gentlyInactive.filter((a) => dismissedIds.has(a.id)),
-    [gentlyInactive, dismissedIds]
-  );
+  const handleToggleArea = useCallback((areaName: string) => {
+    setCollapsedAreas((prev) => {
+      const next = new Set(prev);
+      if (next.has(areaName)) {
+        next.delete(areaName);
+      } else {
+        next.add(areaName);
+      }
+      return next;
+    });
+  }, []);
 
   const handleMvaTouch = useCallback(
     (activityId: string, note: string | undefined) => {
@@ -119,13 +123,13 @@ export default function OverviewScreen() {
         />
 
         {/* "This Week" reflection card — always visible, contextual */}
-        <ThisWeekCard activities={activities} />
+        <ThisWeekCard activities={allActivities} />
 
         {/* "What's Next?" gentle suggestions for untouched activities */}
-        <WhatsNextSection activities={activities} />
+        <WhatsNextSection activities={allActivities} />
 
         {/* Welcome state for first-time users with no activities */}
-        {activities.length === 0 ? (
+        {allActivities.length === 0 ? (
           <View style={styles.section}>
             <EmptyView
               title="Welcome to your continuity space"
@@ -134,45 +138,36 @@ export default function OverviewScreen() {
           </View>
         ) : (
           <>
-            {/* Recently Active section */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Recently Active</Text>
-              {recentlyActive.length > 0 ? (
-                recentlyActive.map((activity) => (
-                  <ActivityCard key={activity.id} activity={activity} />
-                ))
-              ) : (
-                <EmptyView
-                  title="All quiet here"
-                  hint="Touch an activity to see it show up"
-                />
-              )}
-            </View>
-          </>
-        )}
-
-        {/* Ready to Reconnect section */}
-        {gentlyInactive.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Ready to Reconnect</Text>
-
-            {/* MVA prompt cards for non-dismissed activities */}
-            {promptableInactive.map((activity) => (
-              <MvaPromptCard
-                key={activity.id}
-                activity={activity}
+            {/* Life area sections */}
+            {areas.map((area) => (
+              <LifeAreaSection
+                key={area.name}
+                area={area}
+                expanded={!collapsedAreas.has(area.name)}
+                onToggle={() => handleToggleArea(area.name)}
                 onQuickTouch={handleMvaTouch}
                 onDismiss={handleDismiss}
+                dismissedIds={dismissedIds}
                 isMutating={createTouchpoint.isPending}
               />
             ))}
 
-            {/* Dismissed activities show as regular cards */}
-            {dismissedInactive.map((activity) => (
-              <ActivityCard key={activity.id} activity={activity} />
-            ))}
-          </View>
-        ) : null}
+            {/* "See All Activities" link */}
+            <Pressable
+              style={styles.allActivitiesLink}
+              onPress={() => router.push("/all-activities")}
+              accessibilityRole="link"
+              accessibilityLabel="See all activities"
+            >
+              <Text style={styles.allActivitiesText}>See All Activities</Text>
+              <FontAwesome
+                name="chevron-right"
+                size={12}
+                color={Colors.light.tint}
+              />
+            </Pressable>
+          </>
+        )}
       </ScrollView>
 
       <CreateActivityFAB />
@@ -190,27 +185,33 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
   },
   content: {
-    padding: 20,
-    paddingBottom: 80, // Extra bottom padding for FAB clearance
+    padding: Spacing.screenPadding,
+    paddingBottom: Spacing.screenBottomPadding,
   },
   heading: {
-    fontSize: 28,
-    fontWeight: "700",
+    ...Typography.title,
     color: Colors.light.text,
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
   },
   subtext: {
-    fontSize: 15,
+    ...Typography.caption,
     color: Colors.light.textSecondary,
-    marginBottom: 28,
+    marginBottom: Spacing.sectionGap,
   },
   section: {
-    marginBottom: 28,
+    marginBottom: Spacing.sectionGap,
   },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: Colors.light.text,
-    marginBottom: 12,
+
+  // ─── All Activities Link ─────────────────────────
+  allActivitiesLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  allActivitiesText: {
+    ...Typography.bodyEmphasis,
+    color: Colors.light.tint,
   },
 });

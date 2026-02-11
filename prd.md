@@ -498,3 +498,268 @@ Update all empty states to reference the "+" button and use language consistent 
 - Overview empty: "Welcome to your continuity space — tap + to start something new"
 - Shelf empty: "No ideas yet — tap + to capture one whenever inspiration strikes"
 - Consistent with calm philosophy — no pressure, no rush
+
+---
+
+## Phase 8 Addendum: Life Balance + Visual Identity
+
+> Added: 2026-02-11
+
+Phase 8 transforms the app from an activity list into a life balance view. The same data, same philosophy, same backend — but organized around the question users are actually asking: "Am I staying connected to the parts of my life that matter?"
+
+This phase addresses real usage feedback:
+- Activities need grouping by life area to manage scale (11+ activities)
+- The detail screen lacks visual hierarchy — everything reads at the same altitude
+- Lifecycle actions (complete, shelf, archive) are too prominent for infrequent operations
+- Objectives feel like a todo list — need softer language and presentation
+- The overall design feels clinical — needs more warmth and personality
+
+### Design Language Refresh
+
+#### Problem
+The app's visual design is functional but emotionally flat. Uniform card treatments, minimal typographic variation, and a neutral color palette create a "markdown document" feel rather than a warm, personal tool.
+
+#### Solution
+Establish a richer design language that supports visual hierarchy, life area identity, and emotional warmth:
+
+- **Typography scale:** Introduce distinct sizes for hero headings, section headers, body, and metadata. Vary weights to create rhythm.
+- **Life area color palette:** 6-8 muted, warm accent colors assigned to life areas. Used on area headers, activity badges, and subtle card accents. Not loud — think watercolor, not neon.
+- **Spacing system:** Increase padding between major sections. Distinct spacing for hero zones vs. content zones vs. admin zones.
+- **Card variation:** Not everything is a uniform card. Hero areas have no border. Touchpoint entries are lighter. Sections have varying visual weight.
+
+#### UX Requirements
+- Colors are harmonious and accessible (sufficient contrast ratios)
+- Typography hierarchy is immediately scannable — you can tell sections apart at a glance
+- Design stays calm — richer visuals should add warmth, not noise
+- Consistent across all screens (overview, shelf, detail, all-activities)
+
+#### Non-Requirements
+- No dark mode in this phase (tokens can be prepared but not wired)
+- No illustrations or custom artwork
+- No animation system
+
+---
+
+### Life Area Grouping System
+
+#### Problem
+With 11+ activities, a flat list becomes overwhelming. Users think about their lives in areas — Music, Projects, Self Care, Relationships, Work — not as individual disconnected items. The app has a `category` field but treats it as metadata, not as an organizational concept.
+
+#### Solution
+Elevate the existing `category` field into a first-class "Life Area" concept in the UI:
+
+- Activities are grouped under their life area (category) across all list views
+- Each life area gets a consistent color accent from the palette
+- Area headers show the area name with subtle presence indication (recently active vs. quiet)
+- Activities without a category appear in an "Other" section — welcoming, not penalizing
+- Areas are collapsible for managing visual density
+
+**Color mapping:** Client-side only. A deterministic mapping from life area name → color from the palette (hash-based or first-assigned). No backend changes needed.
+
+#### User Stories
+- As a user, I want my activities grouped by life area so I can see how I'm balancing my life at a glance.
+- As a user, I want each life area to have a distinct visual identity so I can orient quickly.
+
+#### UX Requirements
+- Grouping derives from the existing `category` field — no new data entry required
+- Color assignment is automatic and consistent (same area always gets same color)
+- Uncategorized activities are handled gracefully (not hidden, not punished)
+- Areas are collapsible to manage screen density
+- Life area colors appear consistently: overview headers, detail badges, activity cards
+
+#### Non-Requirements
+- No Life Area as a backend entity (validate concept with existing strings first)
+- No life area management screen (create/rename/delete areas)
+- No life area ordering or priority
+
+---
+
+### Overview Redesign: Life-Area-Grouped Layout
+
+#### Problem
+The overview shows a flat list of activities sorted by recency. As activity count grows, this becomes a wall of cards with no structure. Users lose the forest for the trees.
+
+#### Solution
+Restructure the overview to group activities under life area headers:
+
+- Each life area section has a colored header with the area name
+- Activities within each area show the existing card format (name, last touched, category badge)
+- "Recently Active" and "Ready to Reconnect" sections are now organized within each life area
+- Collapse/expand per area
+
+#### UX Requirements
+- Visual grouping creates scannable structure even with 10+ activities
+- Life area headers use the area's accent color
+- Quiet areas have a softer visual treatment than active ones
+- Expand/collapse state persists for the session
+
+#### Non-Requirements
+- No area-level actions (can't archive/complete an entire area)
+- No area reordering
+
+---
+
+### "This Week" + "What's Next?" Life Area Evolution
+
+#### Problem
+The "This Week" card currently names individual activities. At scale (11+ activities), listing them all becomes noisy. The user's real question is about life areas, not individual items.
+
+#### Solution
+
+**"This Week" evolves to life-area-level language:**
+- "This week you connected with **Music** and **Projects**."
+- Quiet areas mentioned gently: "**Self Care** has been quiet — ready when you are."
+- If nothing touched: "A quiet week. That's okay too." (unchanged)
+
+**"What's Next?" evolves to life-area-framed suggestions:**
+- Groups quiet activities by life area: "**Music** has been quiet. Guitar? Singing?"
+- Tapping an activity still navigates to its detail screen
+- Hidden when all areas have been touched this week
+
+#### User Stories
+- As a user, I want to see which areas of my life I connected with this week, not just a list of individual activities.
+- As a user, I want gentle suggestions framed by life area so I can decide which part of my life to reconnect with.
+
+#### UX Requirements
+- Language speaks in life areas, not activity names (unless an area has only one activity, then use the activity name)
+- Still passes the calm test — no guilt, no metrics, no comparisons
+- "What's Next?" grouping by area reduces visual noise compared to listing individual activities
+
+---
+
+### Activity Detail Screen Redesign
+
+#### Problem
+The detail screen presents all sections at equal visual weight — header, settings, objectives, touchpoints, and lifecycle actions all read at the same altitude. The result feels like a document, not an app. Lifecycle actions (complete, archive, shelve) are prominent despite being rare operations.
+
+#### Solution
+Restructure the detail screen into four distinct altitude layers:
+
+| Layer | Content | Visual Treatment |
+|-------|---------|-----------------|
+| **Hero** (top) | Activity name, life area color accent, state badge, last touched | Large typography, generous spacing, emotional anchor |
+| **Primary** (middle) | Quick Touch + Note — the daily interaction | Most prominent interactive element, visually distinct |
+| **Depth** (lower) | Focuses (renamed from Objectives), Touchpoint timeline | Explorable sections, softer cards, collapsible |
+| **Admin** (buried) | State transitions, settings, delete | Behind "⋯" menu or collapsed panel |
+
+#### User Stories
+- As a user, I want the detail screen to feel like opening a journal page for that activity, not reading a report.
+- As a user, I want the most common action (logging a touch) to be the most visible element.
+
+#### UX Requirements
+- Clear visual distinction between layers (typography, spacing, card treatment)
+- Quick Touch is the primary interactive element — not buried under other content
+- Admin actions require intentional access (not accidentally tappable)
+- Hero zone creates emotional connection with the activity
+- Life area color accent appears in the hero zone (badge, subtle background tint, or border)
+
+---
+
+### Rename Objectives → Focuses + Visual Softening
+
+#### Problem
+"Objectives" with checkboxes feels like a todo list. The visual treatment (checkbox list, "Add" button) is indistinguishable from a task manager. This conflicts with the app's continuity philosophy.
+
+#### Solution
+- Rename "Objectives" to **"Focuses"** throughout the app — softer language that implies direction rather than tasks
+- Redesign visual treatment: lighter cards/chips instead of checkbox-list format
+- Still completable and archivable, but the presentation says "things I'm working on" rather than "tasks to finish"
+- Section header: "Current Focuses" (not "Focuses (3)")
+- Empty state: "No focuses yet — add one when you have a direction in mind"
+
+#### User Stories
+- As a user, I want my activity's sub-goals to feel like directions I'm exploring, not tasks I owe.
+
+#### UX Requirements
+- "Objectives" renamed to "Focuses" in all UI copy and component names
+- Visual treatment is softer than current checkbox-list (cards, chips, or similar)
+- Completion is still possible but presented as acknowledgment, not task-checking
+- Count is not shown in the section header (avoid "3 remaining" energy)
+
+#### Non-Requirements
+- No change to the data model (the field is still `objectives` in the API)
+- No change to API endpoints or contracts (purely a UI/copy change)
+
+---
+
+### Move Lifecycle Actions to Menu
+
+#### Problem
+"Mark as complete," "Move to shelf," and "Archive" are displayed as prominent action buttons on the detail screen. These are infrequent lifecycle operations that dominate the UI. For ongoing hobbies (Guitar, Singing), "Mark as complete" is semantically meaningless.
+
+#### Solution
+Move all lifecycle actions (state transitions) into the "⋯" menu or the Settings panel:
+- Remove the standalone "Actions" section from the detail screen
+- State transitions are accessible via the existing "⋯" menu
+- Transitions still show only valid options for the current state
+- Same calm copy as Phase 7 (preserved)
+
+#### User Stories
+- As a user, I don't want to see "Mark as complete" every time I open an ongoing hobby.
+- As a user, I want lifecycle changes to be available but not in my face.
+
+#### UX Requirements
+- Lifecycle actions are accessible but require intentional navigation (menu tap)
+- "⋯" menu now contains: edit/settings options + state transitions
+- The detail screen's visible surface area is dedicated to daily interactions (touch, note, focuses)
+- Same calm transition copy from Phase 7 is preserved
+
+---
+
+### "All Activities" Screen
+
+#### Problem
+Users have no way to see everything at once. The two-tab model (Active vs. Ideas) hides completed and archived activities entirely. With growing activity counts, users need a "where is everything?" view.
+
+#### Solution
+A new screen accessible from the Overview (link/button, not a third tab) showing all activities grouped by life area with state filtering:
+- Default: show all states
+- Filter chips: Active, Ideas, Completed, Archived
+- Grouped by life area with colored headers
+- Each card shows: name, state badge, last touched, life area color
+
+This is the original PRD's "All Activities (archive/review, sort, filter)" navigation button, now realized with life area grouping.
+
+#### User Stories
+- As a user, I want to see all my activities across all states so I can get the full picture of my life.
+- As a user, I want to filter by state so I can review completed or archived activities.
+
+#### UX Requirements
+- Accessible from Overview via a clear link/button (not a third tab)
+- Grouped by life area with the same color treatment as overview
+- State filter chips for quick filtering
+- Tapping an activity navigates to its detail screen
+- Shows completed and archived activities (not visible anywhere else)
+
+#### Non-Requirements
+- No search (future phase)
+- No sort options beyond the default (grouped by area, sorted by recency within area)
+- No bulk actions
+
+---
+
+### Life Area Picker in Create Flow
+
+#### Problem
+Activities created via the FAB have no life area assignment. Users must go to the detail screen's settings to add a category. This means new activities often land in "Other" on the overview.
+
+#### Solution
+Add an optional life area selection step to the creation flow, after the name input:
+- Show existing life areas as tappable colored chips
+- Include a "+ New area" chip for free text entry
+- Selection is optional — "Skip" is always available
+- If selected, the category is set on creation
+
+#### User Stories
+- As a user, I want to assign a life area when creating an activity so it appears in the right group immediately.
+
+#### UX Requirements
+- Life area picker appears after name entry (not before — name is still the primary input)
+- Existing areas shown as chips with their assigned colors
+- Skippable — "Skip" button or just tapping "Create" without selecting
+- New area creation is inline (free text chip)
+- Does not slow down the 3-second creation target for users who skip
+
+#### Non-Requirements
+- No area management (rename, delete, merge) in the create flow
+- No area descriptions or configuration
