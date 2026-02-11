@@ -1,0 +1,13 @@
+{
+  "name": "tldr",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "pnpm -r --if-present run dev",
+    "lint": "pnpm -r --if-present run lint",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "test:e2e": "pnpm -r --if-present run test:e2e",
+    "verify": "pnpm run lint && pnpm run typecheck && pnpm run test"
+  }
+}

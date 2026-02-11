@@ -1,0 +1,113 @@
+/**
+ * Lightweight HTTP client for the TLDR API.
+ *
+ * Responsibilities:
+ *  - Base URL management
+ *  - Auth header injection
+ *  - Typed JSON request/response
+ *  - Consistent error extraction
+ *
+ * Auth token is set externally (e.g. after login).
+ * For MVP, the token is stored in module state.
+ */
+
+import Constants from "expo-constants";
+import type { ErrorResponse } from "./api/types";
+
+// Default to local dev API; override via app.json extra or env
+const DEFAULT_API_URL = "http://localhost:3001";
+
+function getApiBaseUrl(): string {
+  const extra = Constants.expoConfig?.extra;
+  if (extra && typeof extra === "object" && "apiUrl" in extra) {
+    return extra.apiUrl as string;
+  }
+  return DEFAULT_API_URL;
+}
+
+// --- Auth token management ---
+
+let _authToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  _authToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return _authToken;
+}
+
+// --- API Error class ---
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(status: number, body: ErrorResponse) {
+    super(body.error.message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body.error.code;
+    this.details = body.error.details;
+  }
+}
+
+// --- Core fetch wrapper ---
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  params?: Record<string, string | number | undefined>;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const { method = "GET", body, params } = options;
+  const baseUrl = getApiBaseUrl();
+
+  // Build URL with query params
+  let url = `${baseUrl}${path}`;
+  if (params) {
+    const searchParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) {
+        searchParams.set(key, String(value));
+      }
+    }
+    const qs = searchParams.toString();
+    if (qs) {
+      url += `?${qs}`;
+    }
+  }
+
+  // Build headers
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  if (_authToken) {
+    headers["Authorization"] = `Bearer ${_authToken}`;
+  }
+
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  // Handle no-content responses (e.g. 204)
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const json = await response.json();
+
+  if (!response.ok) {
+    throw new ApiError(response.status, json as ErrorResponse);
+  }
+
+  return json as T;
+}

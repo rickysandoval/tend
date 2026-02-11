@@ -1,0 +1,14 @@
+{
+  "name": "@tldr/contracts",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "pnpm run validate",
+    "typecheck": "pnpm run validate",
+    "test": "pnpm run validate",
+    "validate": "swagger-cli validate openapi.yaml"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-cli": "^4.0.4"
+  }
+}

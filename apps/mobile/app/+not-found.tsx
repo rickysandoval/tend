@@ -1,0 +1,41 @@
+import { Link, Stack } from "expo-router";
+import { View, Text, StyleSheet } from "react-native";
+
+import Colors from "@/constants/Colors";
+
+export default function NotFoundScreen() {
+  return (
+    <>
+      <Stack.Screen options={{ title: "Not Found" }} />
+      <View style={styles.container}>
+        <Text style={styles.title}>Nothing here — let's head back</Text>
+        <Link href="/" style={styles.link}>
+          <Text style={styles.linkText}>Back to Overview</Text>
+        </Link>
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+    backgroundColor: Colors.light.background,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: Colors.light.text,
+  },
+  link: {
+    marginTop: 16,
+    paddingVertical: 12,
+  },
+  linkText: {
+    fontSize: 15,
+    color: Colors.light.tint,
+  },
+});

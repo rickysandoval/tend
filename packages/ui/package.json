@@ -1,0 +1,10 @@
+{
+  "name": "@tldr/ui",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "node -e \"console.log('packages/ui lint scaffold not implemented yet')\"",
+    "typecheck": "node -e \"console.log('packages/ui typecheck scaffold not implemented yet')\"",
+    "test": "node -e \"console.log('packages/ui test scaffold not implemented yet')\""
+  }
+}

@@ -1,0 +1,176 @@
+# Architecture Decisions Log
+
+Use this file to capture architecture-affecting decisions that may impact implementation, operations, or future migration paths.
+
+## ADR-0001: Monorepo Layout
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Use a monorepo with:
+    - `apps/mobile`
+    - `apps/api`
+    - `packages/domain`
+    - `packages/contracts`
+    - optional `packages/ui`
+- Rationale:
+  - Enables shared domain/contracts and cleaner multi-agent boundaries.
+  - Reduces drift between frontend and backend models.
+- Consequences:
+  - Requires clear package ownership and dependency discipline.
+
+## ADR-0002: Backend Platform Direction
+
+- Status: Accepted (MVP default)
+- Date: 2026-02-10
+- Decision:
+  - Use Supabase for Postgres/Auth and a Node API service for orchestration.
+- Rationale:
+  - Low operational overhead and fast setup.
+  - Keeps domain logic portable outside vendor-specific policies.
+- Consequences:
+  - Must avoid placing core invariants exclusively in vendor-specific features.
+
+## ADR-0003: API Contract Strategy
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Use REST with OpenAPI as a first-class artifact.
+  - Require contract updates alongside endpoint behavior changes.
+- Rationale:
+  - Improves reliability for UI, automation, and future AI/agent integrations.
+- Consequences:
+  - Adds discipline overhead but lowers integration and refactor risk.
+
+## ADR-0004: Domain Package Tooling
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Implement `packages/domain` in TypeScript from the start.
+  - Use Vitest for domain unit tests.
+- Rationale:
+  - Strong typing early reduces model/invariant drift as API and UI layers are added.
+  - Vitest integrates cleanly with pnpm workspaces and supports fast iteration.
+- Consequences:
+  - Requires TypeScript and test tooling maintenance in the domain package.
+
+## ADR-0005: OpenAPI Layout for MVP
+
+- Status: Accepted (MVP default)
+- Date: 2026-02-10
+- Decision:
+  - Start with a single-file OpenAPI document at `packages/contracts/openapi.yaml`.
+- Rationale:
+  - Speeds up early iteration while endpoint surface is still small.
+  - Keeps contract review and validation simple during Phase 1.
+- Consequences:
+  - Spec may be split into modular files later as resource surface area grows.
+
+## ADR-0006: Supabase Provisioning and Migration Location
+
+- Status: Accepted (MVP default)
+- Date: 2026-02-10
+- Decision:
+  - Use local-first Supabase provisioning with CLI during early phase development.
+  - Store Supabase migration assets under `apps/api/supabase`.
+- Rationale:
+  - Keeps backend persistence concerns close to API ownership boundaries.
+  - Enables deterministic local resets and migration validation before cloud linking.
+- Consequences:
+  - Remote project link/setup is deferred and must be added before cloud deployment.
+
+## ADR-0007: API Framework and Auth Strategy
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Use Fastify as the Node API framework.
+  - Validate Supabase JWTs directly in middleware (HS256, shared secret).
+- Rationale:
+  - Fastify has strong TypeScript support and built-in schema validation, pairing well with OpenAPI-first design.
+  - Direct JWT validation is simpler and faster than proxying through Supabase Auth on every request.
+- Consequences:
+  - JWT secret must be kept in sync between Supabase and API config.
+  - If Supabase auth signing changes (e.g., RS256), middleware must be updated accordingly.
+
+## ADR-0008: Supabase Service Role Key for API DB Access
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Use the Supabase service role key in the API server to bypass RLS for database access.
+  - User-scoping is enforced explicitly in route handler queries (filtering by `user_id`).
+- Rationale:
+  - The API already validates JWTs and extracts user identity in middleware.
+  - Using service role avoids creating per-request Supabase clients with user tokens.
+  - Keeps DB access simple and testable with a single shared client.
+- Consequences:
+  - Route handlers MUST always filter by `user_id` — RLS is not a safety net.
+  - Service role key must never be exposed to client-side code.
+
+## ADR-0009: Touchpoint Append-Only Enforcement at Application Layer
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Touchpoint DELETE requests are rejected at the application layer with a 400 error.
+  - The OpenAPI spec retains the DELETE endpoint definition for completeness, but the implementation enforces append-only semantics.
+  - The DB trigger (`prevent_touchpoint_mutation`) serves as a secondary guard.
+- Rationale:
+  - Aligns with the architecture's append-only touchpoint history design.
+  - Rejecting at the app layer provides a clear error message to API consumers.
+- Consequences:
+  - The DELETE endpoint technically exists but always returns 400.
+  - A future spec revision may remove the endpoint entirely for clarity.
+
+## ADR-0010: pnpm Hoisted Linker for React Native Compatibility
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Use `node-linker=hoisted` in the root `.npmrc` for the entire monorepo.
+- Rationale:
+  - Expo/React Native and Metro bundler expect a flat `node_modules` structure.
+  - pnpm's default symlinked mode causes resolution failures for many React Native packages.
+  - This is the standard recommended configuration for pnpm + React Native monorepos.
+- Consequences:
+  - All workspace packages use hoisted `node_modules` (flat, npm-style).
+  - The lockfile was regenerated after this change.
+  - No impact on API or domain packages (both verified passing after the switch).
+
+## ADR-0011: Expo Router (File-Based) for Mobile Navigation
+
+- Status: Accepted
+- Date: 2026-02-10
+- Decision:
+  - Use `expo-router` (file-based routing built on React Navigation) for the mobile app.
+  - Tab navigator for Overview and Shelf/Ideas screens.
+  - Stack navigator for Activity Detail (dynamic route `activity/[id]`).
+- Rationale:
+  - expo-router is the official Expo recommendation for new projects.
+  - File-based routing provides clear, convention-driven navigation structure.
+  - Supports typed routes via `experiments.typedRoutes` for type safety.
+- Consequences:
+  - Navigation structure is determined by the `app/` directory layout.
+  - Adding new screens is a matter of creating new files in the appropriate directory.
+
+## ADR-0012: Google Calendar Integration via Direct OAuth2
+
+- Status: Accepted
+- Date: 2026-02-11
+- Decision:
+  - Implement Google Calendar integration as a separate OAuth2 flow decoupled from Supabase auth.
+  - Use raw `fetch` to Google's OAuth2 and Calendar REST endpoints (no `googleapis` SDK).
+  - Store per-user tokens (access + refresh) in a `google_calendar_tokens` table.
+  - All calendar features degrade gracefully when Google credentials are not configured (503 for consent, empty events).
+- Rationale:
+  - Keeps calendar authorization separate from identity auth — users can connect/disconnect calendar independently.
+  - Avoids heavyweight `googleapis` dependency; raw fetch is lighter and more portable.
+  - Graceful degradation means the app remains fully functional without calendar credentials.
+  - Per-user token storage supports token refresh and revocation.
+- Consequences:
+  - Google Cloud project credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) must be provided via environment variables.
+  - Token refresh is handled automatically but depends on refresh token availability.
+  - Calendar features are fully optional — the app works without them.

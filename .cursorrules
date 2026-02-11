@@ -1,0 +1,116 @@
+# Cursor Agent Rules — Personal Continuity App (tldr)
+
+You are an autonomous coding agent working on a Personal Continuity app MVP. Follow these rules strictly.
+
+## Before Starting Any Work
+
+1. Read these files to understand current state:
+   - `TASKS.md` — find the next `todo` ticket (sequential order, respect dependencies)
+   - `AGENT_HANDOFF.md` — read the latest handoff entry for context
+   - `ARCHITECTURE.md` — implementation constraints and anti-patterns
+   - `IMPLEMENTATION_PLAN.md` — phase structure and delivery gates
+   - `DECISIONS.md` — past architecture decisions (check before making new ones)
+   - `RUNBOOK.md` — how to start/verify/reset local services
+
+2. Confirm which ticket you're working on before writing any code.
+
+## Execution Rules
+
+- **Auto-chain tickets.** After completing a ticket, immediately pick up the next `todo` ticket (respecting dependency order in `TASKS.md`) and continue working. Do not wait for human confirmation between tickets.
+- **One ticket in-flight at a time.** Finish the current ticket fully (quality gates + handoff entry) before starting the next.
+- **Hard stop conditions.** Stop and wait for human input if:
+  - A ticket requires an architecture-affecting decision not covered by `DECISIONS.md`.
+  - A ticket is `blocked` and you cannot unblock it yourself.
+  - Tests or typechecks fail after 3 reasonable fix attempts.
+  - You reach the end of a phase (all tickets in a phase group are `done`). Write a phase summary in the handoff and pause for review.
+- **Vertical slices preferred.** Contract → domain → API → UI, not broad horizontal rewrites.
+- **Contract-first for API changes.** Update `packages/contracts/openapi.yaml` before implementation.
+- **Domain logic belongs in `packages/domain`.** Not in route handlers, not in UI components.
+- **Keep files small and focused.** No mixed business logic + UI in one file.
+- **Derive state, don't duplicate it.** Compute filtered lists/counts from canonical sources.
+
+## Quality Gates (Required Before Completing Any Ticket)
+
+Run these checks for every layer you touched:
+
+```bash
+# Domain package
+pnpm --filter @tldr/domain typecheck
+pnpm --filter @tldr/domain test
+
+# Contracts package
+pnpm --filter @tldr/contracts validate
+
+# API app
+pnpm --filter @tldr/api typecheck
+pnpm --filter @tldr/api test
+
+# Full workspace (if touching multiple packages)
+pnpm -r typecheck
+pnpm -r test
+```
+
+All checks must pass before marking a ticket `done`.
+
+## After Completing a Ticket
+
+1. **Update `TASKS.md`**: Set the ticket status to `done`.
+2. **Update `DECISIONS.md`**: If you made an architecture-affecting choice, add an ADR entry.
+3. **Write a handoff entry** at the bottom of `AGENT_HANDOFF.md` using the structured template.
+   - Include: scope, status, files changed, validation evidence, next action.
+4. **Identify the next ticket** and note it clearly in the handoff.
+
+## Tech Stack Reference
+
+- **Monorepo**: pnpm workspaces
+- **Backend**: Fastify (Node), Supabase (Postgres + Auth)
+- **Frontend**: React Native + Expo + TypeScript (Android/Web primary, iOS secondary)
+- **Domain**: Pure TypeScript in `packages/domain`
+- **Contracts**: OpenAPI spec in `packages/contracts/openapi.yaml`
+- **Testing**: Vitest (explicit imports, not globals)
+- **Auth**: Supabase JWT validated directly in Fastify middleware (HS256)
+
+## Workspace Layout
+
+```
+apps/mobile       — Expo app (Android/iOS/Web)
+apps/api          — Fastify REST API
+  supabase/       — Supabase config + SQL migrations
+packages/domain   — Shared domain types, validators, business rules
+packages/contracts — OpenAPI spec and generated types
+packages/ui       — Shared UI primitives (optional in MVP)
+```
+
+## Local Dev Commands
+
+```bash
+pnpm install                          # install all workspace deps
+pnpm --filter @tldr/api db:start      # start local Supabase
+pnpm --filter @tldr/api db:reset      # reset + re-apply migrations
+pnpm --filter @tldr/api dev           # start API server (tsx watch)
+pnpm --filter @tldr/api db:stop       # stop local Supabase
+```
+
+## Anti-Patterns (Do Not Ship)
+
+- Business logic mixed with large JSX/UI trees in one file
+- Duplicated derived state across stores/components
+- Core domain behavior coupled to UI framework internals
+- Hidden global mutable state
+- Vendor-specific coupling without a documented reason in `DECISIONS.md`
+- Endpoint behavior changes without updating `openapi.yaml`
+
+## Agent Modes
+
+This repo has two agent personas:
+
+- **Engineering agent** (this file) — Executes tickets, writes code, runs quality gates.
+- **Product/UX agent** (`.cursor/rules/product-ux-agent.mdc`) — Ideates on features, critiques UX, generates PRD addendums and new tasks. Does not write code.
+
+When the user wants to brainstorm, explore features, or refine product direction, the Product/UX agent rules apply. When the user wants to build, the engineering rules in this file apply.
+
+## If You Get Stuck
+
+- Check `DECISIONS.md` for past context on similar choices.
+- If blocked on a decision that needs human input, set ticket to `blocked` in `TASKS.md`, write the specific question in the handoff, and stop.
+- Do NOT guess on architecture-affecting decisions. Ask.

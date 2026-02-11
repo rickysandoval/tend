@@ -1,0 +1,229 @@
+import type { FastifyInstance } from "fastify";
+import { assertValidObjectiveTransition, DomainTransitionError, type ObjectiveStatus } from "@tldr/domain";
+import { requireAuth } from "../middleware/auth.js";
+import { supabaseAdmin } from "../lib/supabase.js";
+import { mapObjective, type ObjectiveRow } from "../lib/mappers.js";
+import { notFound, badRequest, handleDbError, errorBody } from "../lib/errors.js";
+
+// ────────────────────────────────────────────
+// Objectives CRUD
+// ────────────────────────────────────────────
+
+export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
+  // ── List objectives ──────────────────────
+  app.get<{ Querystring: { activityId?: string; limit?: string; offset?: string } }>(
+    "/objectives",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const limit = Math.min(Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1), 100);
+      const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
+
+      let query = supabaseAdmin
+        .from("objectives")
+        .select("*", { count: "exact" })
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
+
+      if (request.query.activityId) {
+        query = query.eq("activity_id", request.query.activityId);
+      }
+
+      const { data, count, error } = await query;
+
+      if (error) {
+        return handleDbError(error, reply);
+      }
+
+      return {
+        data: (data as ObjectiveRow[]).map(mapObjective),
+        meta: { limit, offset, total: count ?? 0 },
+      };
+    }
+  );
+
+  // ── Create objective ─────────────────────
+  app.post<{ Body: { activityId: string; label: string; status?: string } }>(
+    "/objectives",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { activityId, label, status } = request.body;
+
+      if (!activityId || !label) {
+        return reply.status(400).send(badRequest("activityId and label are required."));
+      }
+
+      const validStatuses: ObjectiveStatus[] = ["open", "completed", "archived"];
+      const effectiveStatus = status ?? "open";
+      if (!validStatuses.includes(effectiveStatus as ObjectiveStatus)) {
+        return reply.status(400).send(badRequest(`Invalid status: ${effectiveStatus}`));
+      }
+
+      const insertData: Record<string, unknown> = {
+        activity_id: activityId,
+        user_id: userId,
+        label,
+        status: effectiveStatus,
+      };
+
+      // Set timestamp fields for non-open initial status
+      if (effectiveStatus === "completed") {
+        insertData.completed_at = new Date().toISOString();
+      } else if (effectiveStatus === "archived") {
+        insertData.archived_at = new Date().toISOString();
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from("objectives")
+        .insert(insertData)
+        .select()
+        .single();
+
+      if (error) {
+        return handleDbError(error, reply);
+      }
+
+      return reply.status(201).send({ data: mapObjective(data as ObjectiveRow) });
+    }
+  );
+
+  // ── Get objective by ID ──────────────────
+  app.get<{ Params: { objectiveId: string } }>(
+    "/objectives/:objectiveId",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { objectiveId } = request.params;
+
+      const { data, error } = await supabaseAdmin
+        .from("objectives")
+        .select("*")
+        .eq("id", objectiveId)
+        .eq("user_id", userId)
+        .single();
+
+      if (error || !data) {
+        return reply.status(404).send(notFound("Objective"));
+      }
+
+      return { data: mapObjective(data as ObjectiveRow) };
+    }
+  );
+
+  // ── Update objective ─────────────────────
+  app.patch<{
+    Params: { objectiveId: string };
+    Body: { label?: string; status?: string };
+  }>(
+    "/objectives/:objectiveId",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { objectiveId } = request.params;
+      const { label, status } = request.body;
+
+      if (label === undefined && status === undefined) {
+        return reply.status(400).send(badRequest("No fields to update."));
+      }
+
+      const updateData: Record<string, unknown> = {};
+      if (label !== undefined) updateData.label = label;
+
+      // If status is changing, validate the transition
+      if (status !== undefined) {
+        const { data: current, error: fetchError } = await supabaseAdmin
+          .from("objectives")
+          .select("*")
+          .eq("id", objectiveId)
+          .eq("user_id", userId)
+          .single();
+
+        if (fetchError || !current) {
+          return reply.status(404).send(notFound("Objective"));
+        }
+
+        const fromStatus = current.status as ObjectiveStatus;
+
+        if (fromStatus !== status) {
+          try {
+            assertValidObjectiveTransition(fromStatus, status as ObjectiveStatus);
+          } catch (err: unknown) {
+            if (err instanceof DomainTransitionError) {
+              return reply.status(400).send(errorBody("INVALID_TRANSITION", err.message));
+            }
+            throw err;
+          }
+        }
+
+        updateData.status = status;
+
+        // Set/clear timestamp fields based on target status
+        if (status === "completed") {
+          updateData.completed_at = new Date().toISOString();
+          updateData.archived_at = null;
+        } else if (status === "archived") {
+          updateData.archived_at = new Date().toISOString();
+        } else if (status === "open") {
+          updateData.completed_at = null;
+          updateData.archived_at = null;
+        }
+      }
+
+      const { data: updated, error: updateError } = await supabaseAdmin
+        .from("objectives")
+        .update(updateData)
+        .eq("id", objectiveId)
+        .eq("user_id", userId)
+        .select()
+        .single();
+
+      if (updateError) {
+        if (updateError.code === "PGRST116") {
+          return reply.status(404).send(notFound("Objective"));
+        }
+        return handleDbError(updateError, reply);
+      }
+
+      if (!updated) {
+        return reply.status(404).send(notFound("Objective"));
+      }
+
+      return { data: mapObjective(updated as ObjectiveRow) };
+    }
+  );
+
+  // ── Delete objective ─────────────────────
+  app.delete<{ Params: { objectiveId: string } }>(
+    "/objectives/:objectiveId",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { objectiveId } = request.params;
+
+      const { data: existing } = await supabaseAdmin
+        .from("objectives")
+        .select("id")
+        .eq("id", objectiveId)
+        .eq("user_id", userId)
+        .single();
+
+      if (!existing) {
+        return reply.status(404).send(notFound("Objective"));
+      }
+
+      const { error } = await supabaseAdmin
+        .from("objectives")
+        .delete()
+        .eq("id", objectiveId)
+        .eq("user_id", userId);
+
+      if (error) {
+        return handleDbError(error, reply);
+      }
+
+      return reply.status(204).send();
+    }
+  );
+}

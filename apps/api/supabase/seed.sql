@@ -1,0 +1,2 @@
+-- Intentionally empty for MVP bootstrap.
+-- Add deterministic dev seed data here as phase needs emerge.
