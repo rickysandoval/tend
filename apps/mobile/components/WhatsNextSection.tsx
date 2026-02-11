@@ -2,8 +2,8 @@
  * "What's Next?" gentle intentions section — life-area-aware.
  *
  * Groups untouched activities by their life area:
- *   - "Music has been quiet. Guitar? Singing?"
- *   - Single-activity areas: "Guitar has been quiet — reconnect?"
+ *   - "Music · 2w ago"
+ *   - Single-activity areas: "Guitar · 12d ago"
  *
  * Hidden when all areas have been touched this week (celebration by absence).
  * Fallback: when no categories exist, shows flat activity chips (original behavior).
@@ -29,6 +29,20 @@ interface QuietArea {
   accentColor: string;
   /** For single-activity areas, use activity name as display name */
   isSingleActivity: boolean;
+  /** Neutral recency label for display (e.g. "2d ago") */
+  recencyLabel: string;
+}
+
+function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  const diffMs = now.getTime() - d.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffDays <= 0) return "today";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
+  if (diffDays < 365) return `${Math.floor(diffDays / 30)}mo ago`;
+  return `${Math.floor(diffDays / 365)}y ago`;
 }
 
 /**
@@ -69,11 +83,15 @@ function getQuietAreas(
   const quietAreas: QuietArea[] = [];
   for (const [name, areaActivities] of areaMap) {
     const color = getLifeAreaColor(name);
+    const mostRecentBaseline = areaActivities
+      .map((a) => new Date(a.lastTouchedAt ?? a.createdAt).getTime())
+      .reduce((max, t) => Math.max(max, t), 0);
     quietAreas.push({
       areaName: name,
       activities: areaActivities,
       accentColor: color.accent,
       isSingleActivity: areaActivities.length === 1,
+      recencyLabel: formatRecencyShort(new Date(mostRecentBaseline), now),
     });
   }
 
@@ -117,20 +135,18 @@ export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
       {quietAreas.map((area) => (
         <View key={area.areaName} style={styles.areaGroup}>
           {area.isSingleActivity ? (
-            // Single activity: "Guitar has been quiet — reconnect?"
             <Text style={styles.areaHint}>
               <Text style={[styles.areaNameText, { color: area.accentColor }]}>
                 {area.activities[0].name}
               </Text>{" "}
-              has been quiet.
+              · {area.recencyLabel}
             </Text>
           ) : (
-            // Multiple activities: "Music has been quiet."
             <Text style={styles.areaHint}>
               <Text style={[styles.areaNameText, { color: area.accentColor }]}>
                 {area.areaName}
               </Text>{" "}
-              has been quiet.
+              · {area.recencyLabel}
             </Text>
           )}
 

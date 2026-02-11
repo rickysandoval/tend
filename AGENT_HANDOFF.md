@@ -2485,3 +2485,75 @@ Phase 10 is complete. Review `TASKS.md` and the latest `AGENT_HANDOFF.md` entry 
 ### Phase pause
 
 Per workflow rules, this is an end-of-phase hard stop. Waiting for human review before starting a new phase or follow-up ticket.
+
+---
+
+## Handoff Entry — 2026-02-11 (Phase 11 UX fixes)
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-ux-fixes
+- Branch name: initial-app-buildout
+- Primary ticket ID(s): `P11-T01`, `P11-T02`, `P11-T03`
+- Related docs reviewed: `ARCHITECTURE.md`, `DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASKS.md`, latest `AGENT_HANDOFF.md`
+
+### 1) Objective and Scope
+
+- Goal for this session: implement the user-approved UX fixes from exploratory web testing (touchpoint edit on web + validation, simplify create flow, small polish/copy updates).
+- In-scope: `apps/mobile` UI behavior and copy only.
+- Out-of-scope: API/DB/contract changes, new navigation flows, Overview expand/collapse behavior changes.
+
+### 2) Current Status Snapshot
+
+- Ticket status updates:
+  - `P11-T01`: `done`
+  - `P11-T02`: `done`
+  - `P11-T03`: `done`
+
+### 3) Changes Made
+
+- Files changed:
+  - `apps/mobile/components/EditTouchpointSheet.tsx`
+  - `apps/mobile/components/TouchpointTimeline.tsx`
+  - `apps/mobile/app/activity/[id].tsx`
+  - `apps/mobile/components/CreateActivitySheet.tsx`
+  - `apps/mobile/app/(tabs)/shelf.tsx`
+  - `apps/mobile/components/FocusList.tsx`
+  - `apps/mobile/components/WhatsNextSection.tsx`
+  - `TASKS.md`
+- Why each change was made:
+  - Touchpoint edit:
+    - Added strict date/time validation + inline error to prevent silent no-op and prevent closing the sheet on invalid input.
+    - Added web-only hover-revealed edit affordance (pencil) per touchpoint row so web users can edit without long-press.
+    - Added web-native input `type` hints (`date`/`time`) where supported by react-native-web.
+  - Create flow:
+    - Removed redundant secondary "Skip/Back" action on the life-area step; creation works via "Start tracking"/"Save idea" with or without a selected area, and unselect is via tapping the selected chip.
+  - Polish:
+    - Shelf padding now uses shared `Spacing` tokens for consistency.
+    - Objective add with empty input now provides subtle feedback ("Add a few words first").
+    - `WhatsNextSection` copy replaces "has been quiet" phrasing with neutral recency text (e.g. `Area · 2d ago`).
+
+### 4) Validation Evidence
+
+- Commands run:
+  - `pnpm --filter @tldr/mobile typecheck`
+  - `pnpm -r --if-present typecheck`
+  - `pnpm -r --if-present test`
+- Results:
+  - mobile typecheck: pass
+  - workspace typecheck: pass
+  - tests: pass (mobile/domain/api/contracts all green)
+
+### 5) Risks, Blockers, and Assumptions
+
+- Risks introduced:
+  - Web `TextInput` `type` passthrough relies on react-native-web behavior; if a future RN-web version stops spreading unknown props, date/time inputs will gracefully fall back to text+validation.
+- Blockers: none
+
+### 6) Next Action (Must Be Immediately Actionable)
+
+- Recommended next step: run a quick manual web spot-check:
+  - Hover a touchpoint row -> pencil appears -> opens edit sheet
+  - Enter invalid date/time -> inline error, sheet stays open
+  - Create flow area step shows only primary create button (no secondary skip/back)
+  - What's Next shows `· 2d ago` style recency text
+

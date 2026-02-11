@@ -36,12 +36,17 @@ export function FocusList({
 }: FocusListProps) {
   const [newLabel, setNewLabel] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   const handleAdd = () => {
     const trimmed = newLabel.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setAddError("Add a few words first");
+      return;
+    }
     onAdd(trimmed);
     setNewLabel("");
+    setAddError(null);
   };
 
   const hasAnyObjectives =
@@ -74,7 +79,10 @@ export function FocusList({
           placeholder="Add an objective…"
           placeholderTextColor={Colors.light.textMuted}
           value={newLabel}
-          onChangeText={setNewLabel}
+          onChangeText={(v) => {
+            setNewLabel(v);
+            if (addError) setAddError(null);
+          }}
           onSubmitEditing={handleAdd}
           returnKeyType="done"
           editable={!isMutating}
@@ -82,11 +90,12 @@ export function FocusList({
         <Pressable
           style={[styles.addBtn, !newLabel.trim() && styles.addBtnDisabled]}
           onPress={handleAdd}
-          disabled={!newLabel.trim() || isMutating}
+          disabled={isMutating}
         >
           <Text style={styles.addBtnText}>Add</Text>
         </Pressable>
       </View>
+      {addError ? <Text style={styles.addErrorText}>{addError}</Text> : null}
 
       {/* Completed section (collapsible) */}
       {objectives.completed.length > 0 ? (
@@ -170,6 +179,11 @@ const styles = StyleSheet.create({
   addBtnText: {
     color: "#fff",
     ...Typography.bodyEmphasis,
+  },
+  addErrorText: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    marginTop: Spacing.xs,
   },
   completedSection: {
     marginTop: Spacing.md,

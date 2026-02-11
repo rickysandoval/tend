@@ -9,5 +9,8 @@
     "test": "pnpm -r --if-present run test",
     "test:e2e": "pnpm -r --if-present run test:e2e",
     "verify": "pnpm run lint && pnpm run typecheck && pnpm run test"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.2"
   }
 }

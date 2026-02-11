@@ -126,8 +126,8 @@ export function CreateActivitySheet({
     setStep("area");
   }, [name]);
 
-  const handleSelectArea = useCallback((areaName: string) => {
-    setCategory(areaName);
+  const handleSelectArea = useCallback((areaName: string | undefined) => {
+    setCategory(areaName?.trim() ? areaName : undefined);
     setShowNewAreaInput(false);
     setNewAreaName("");
   }, []);
@@ -317,9 +317,7 @@ export function CreateActivitySheet({
                             borderColor: color.accent,
                           },
                         ]}
-                        onPress={() =>
-                          handleSelectArea(isSelected ? "" : areaName)
-                        }
+                        onPress={() => handleSelectArea(isSelected ? undefined : areaName)}
                       >
                         <View
                           style={[
@@ -439,19 +437,6 @@ export function CreateActivitySheet({
                 </Text>
               </Pressable>
 
-              {/* Skip */}
-              <Pressable
-                style={styles.cancelButton}
-                onPress={() => {
-                  setCategory(undefined);
-                  handleCreate();
-                }}
-                disabled={createActivity.isPending}
-              >
-                <Text style={styles.skipText}>
-                  {category ? "Back" : "Skip — add one later"}
-                </Text>
-              </Pressable>
             </View>
           ) : null}
         </Animated.View>
@@ -557,11 +542,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   cancelText: {
-    ...Typography.caption,
-    color: Colors.light.textSecondary,
-    fontWeight: "500",
-  },
-  skipText: {
     ...Typography.caption,
     color: Colors.light.textSecondary,
     fontWeight: "500",

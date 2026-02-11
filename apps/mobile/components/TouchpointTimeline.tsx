@@ -9,7 +9,9 @@
  * Long-press on an entry opens the edit sheet (via `onLongPress` callback).
  */
 
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { useRef, useState } from "react";
+import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 import type { Touchpoint } from "@/lib/api/types";
 import Colors from "@/constants/Colors";
 
@@ -17,6 +19,8 @@ interface TouchpointTimelineProps {
   touchpoints: Touchpoint[];
   /** Called on long-press of a touchpoint entry */
   onLongPress?: (touchpoint: Touchpoint) => void;
+  /** Called when user requests edit (web affordance, etc.) */
+  onEdit?: (touchpoint: Touchpoint) => void;
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -46,36 +50,92 @@ function formatTimestamp(iso: string): string {
 function TouchpointEntry({
   touchpoint,
   onLongPress,
+  onEdit,
 }: {
   touchpoint: Touchpoint;
   onLongPress?: (touchpoint: Touchpoint) => void;
+  onEdit?: (touchpoint: Touchpoint) => void;
 }) {
+  const canWebEdit = Platform.OS === "web" && Boolean(onEdit);
+  const [rowHovered, setRowHovered] = useState(false);
+  const [editHovered, setEditHovered] = useState(false);
+  const hoverOutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showEdit = canWebEdit && (rowHovered || editHovered);
+
   return (
     <Pressable
       style={styles.entry}
       onLongPress={onLongPress ? () => onLongPress(touchpoint) : undefined}
       delayLongPress={400}
       accessibilityHint={onLongPress ? "Long press to edit" : undefined}
+      onHoverIn={
+        canWebEdit
+          ? () => {
+              if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+              setRowHovered(true);
+            }
+          : undefined
+      }
+      onHoverOut={
+        canWebEdit
+          ? () => {
+              // Small delay prevents flicker when moving onto the pencil button.
+              if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+              hoverOutTimer.current = setTimeout(() => setRowHovered(false), 50);
+            }
+          : undefined
+      }
     >
-      <View style={styles.dotColumn}>
-        <View style={styles.dot} />
-        <View style={styles.line} />
-      </View>
-      <View style={styles.entryContent}>
-        <View style={styles.entryHeader}>
-          <Text style={styles.timestamp}>
-            {formatTimestamp(touchpoint.timestamp)}
-          </Text>
-          <View style={styles.sourceBadge}>
-            <Text style={styles.sourceText}>
-              {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
-            </Text>
+      {() => (
+        <>
+          <View style={styles.dotColumn}>
+            <View style={styles.dot} />
+            <View style={styles.line} />
           </View>
-        </View>
-        {touchpoint.note ? (
-          <Text style={styles.note}>{touchpoint.note}</Text>
-        ) : null}
-      </View>
+          <View style={styles.entryContent}>
+            <View style={styles.entryHeader}>
+              <Text style={styles.timestamp}>
+                {formatTimestamp(touchpoint.timestamp)}
+              </Text>
+              <View style={styles.sourceBadge}>
+                <Text style={styles.sourceText}>
+                  {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
+                </Text>
+              </View>
+
+              {canWebEdit ? (
+                <Pressable
+                  style={[
+                    styles.webEditButton,
+                    { opacity: showEdit ? 1 : 0 },
+                  ]}
+                  onPress={() => onEdit?.(touchpoint)}
+                  onHoverIn={() => {
+                    if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+                    setEditHovered(true);
+                  }}
+                  onHoverOut={() => {
+                    setEditHovered(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit touchpoint"
+                  hitSlop={8}
+                >
+                  <FontAwesome
+                    name="pencil"
+                    size={12}
+                    color={Colors.light.textSecondary}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+            {touchpoint.note ? (
+              <Text style={styles.note}>{touchpoint.note}</Text>
+            ) : null}
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -83,6 +143,7 @@ function TouchpointEntry({
 export function TouchpointTimeline({
   touchpoints,
   onLongPress,
+  onEdit,
 }: TouchpointTimelineProps) {
   if (touchpoints.length === 0) {
     return (
@@ -98,7 +159,12 @@ export function TouchpointTimeline({
   return (
     <View style={styles.timeline} dataSet={{ component: "TouchpointTimeline" }}>
       {touchpoints.map((tp) => (
-        <TouchpointEntry key={tp.id} touchpoint={tp} onLongPress={onLongPress} />
+        <TouchpointEntry
+          key={tp.id}
+          touchpoint={tp}
+          onLongPress={onLongPress}
+          onEdit={onEdit}
+        />
       ))}
     </View>
   );
@@ -138,6 +204,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 2,
+  },
+  webEditButton: {
+    marginLeft: "auto",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   timestamp: {
     fontSize: 13,

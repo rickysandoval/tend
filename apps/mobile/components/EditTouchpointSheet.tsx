@@ -46,11 +46,13 @@ export function EditTouchpointSheet({
   const [note, setNote] = useState("");
   const [dateStr, setDateStr] = useState("");
   const [timeStr, setTimeStr] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   // Sync state when touchpoint changes
   useEffect(() => {
     if (touchpoint) {
       setNote(touchpoint.note ?? "");
+      setValidationError(null);
 
       const d = new Date(touchpoint.timestamp);
       // Format as YYYY-MM-DD for the date input
@@ -73,6 +75,10 @@ export function EditTouchpointSheet({
 
     // Build timestamp from date + time
     const newTimestamp = buildTimestamp(dateStr, timeStr);
+    if (!newTimestamp) {
+      setValidationError("Use format YYYY-MM-DD and HH:MM");
+      return;
+    }
     if (newTimestamp && newTimestamp !== touchpoint.timestamp) {
       updates.timestamp = newTimestamp;
     }
@@ -129,12 +135,22 @@ export function EditTouchpointSheet({
             <TextInput
               style={styles.input}
               value={dateStr}
-              onChangeText={setDateStr}
+              onChangeText={(v) => {
+                setDateStr(v);
+                if (validationError) setValidationError(null);
+              }}
               placeholder="YYYY-MM-DD"
               placeholderTextColor={Colors.light.textMuted}
               keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
               maxLength={10}
               editable={!isSaving}
+              {...(Platform.OS === "web"
+                ? ({
+                    // react-native-web supports passing `type` through to <input>
+                    type: "date",
+                    inputMode: "numeric",
+                  } as Record<string, unknown>)
+                : {})}
             />
           </View>
 
@@ -144,13 +160,26 @@ export function EditTouchpointSheet({
             <TextInput
               style={styles.input}
               value={timeStr}
-              onChangeText={setTimeStr}
+              onChangeText={(v) => {
+                setTimeStr(v);
+                if (validationError) setValidationError(null);
+              }}
               placeholder="HH:MM"
               placeholderTextColor={Colors.light.textMuted}
               keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
               maxLength={5}
               editable={!isSaving}
+              {...(Platform.OS === "web"
+                ? ({
+                    // react-native-web supports passing `type` through to <input>
+                    type: "time",
+                    inputMode: "numeric",
+                  } as Record<string, unknown>)
+                : {})}
             />
+            {validationError ? (
+              <Text style={styles.validationError}>{validationError}</Text>
+            ) : null}
           </View>
 
           {/* Note input */}
@@ -198,15 +227,33 @@ function buildTimestamp(dateStr: string, timeStr: string): string | undefined {
 
   if (!dateMatch || !timeMatch) return undefined;
 
-  const d = new Date(
-    parseInt(dateMatch[1]),
-    parseInt(dateMatch[2]) - 1,
-    parseInt(dateMatch[3]),
-    parseInt(timeMatch[1]),
-    parseInt(timeMatch[2])
-  );
+  const year = parseInt(dateMatch[1], 10);
+  const month = parseInt(dateMatch[2], 10);
+  const day = parseInt(dateMatch[3], 10);
+  const hours = parseInt(timeMatch[1], 10);
+  const minutes = parseInt(timeMatch[2], 10);
+
+  if (month < 1 || month > 12) return undefined;
+  if (hours < 0 || hours > 23) return undefined;
+  if (minutes < 0 || minutes > 59) return undefined;
+
+  const daysInMonth = new Date(year, month, 0).getDate();
+  if (day < 1 || day > daysInMonth) return undefined;
+
+  const d = new Date(year, month - 1, day, hours, minutes);
 
   if (isNaN(d.getTime())) return undefined;
+
+  // Ensure the Date constructor didn't overflow inputs (strict parse).
+  if (
+    d.getFullYear() !== year ||
+    d.getMonth() !== month - 1 ||
+    d.getDate() !== day ||
+    d.getHours() !== hours ||
+    d.getMinutes() !== minutes
+  ) {
+    return undefined;
+  }
   return d.toISOString();
 }
 
@@ -257,6 +304,11 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.light.textMuted,
     paddingVertical: Spacing.xs,
+  },
+  validationError: {
+    ...Typography.caption,
+    color: Colors.light.warning,
+    marginTop: Spacing.xs,
   },
   input: {
     borderWidth: 1,

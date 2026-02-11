@@ -2,6 +2,7 @@ import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useState, useCallback } from "react";
 
 import Colors from "@/constants/Colors";
+import { Spacing } from "@/constants/Spacing";
 import { useShelfActivities } from "@/hooks/use-activities";
 import { ShelfActivityCard } from "@/components/ShelfActivityCard";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
@@ -102,8 +103,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
   },
   content: {
-    padding: 20,
-    paddingBottom: 80, // Extra bottom padding for FAB clearance
+    padding: Spacing.screenPadding,
+    paddingBottom: Spacing.screenBottomPadding,
   },
   heading: {
     fontSize: 28,

@@ -13,3 +13,7 @@ web-build
 ios/
 android/
 expo-env.d.ts
+
+# Local UX exploratory testing artifacts
+UX_TEST_REPORT.md
+ux-test-screenshots/

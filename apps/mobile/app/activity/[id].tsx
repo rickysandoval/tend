@@ -263,6 +263,7 @@ export default function ActivityDetailScreen() {
             <TouchpointTimeline
               touchpoints={touchpoints}
               onLongPress={handleTouchpointLongPress}
+              onEdit={setEditingTouchpoint}
             />
           </View>
         </View>

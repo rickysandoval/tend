@@ -677,6 +677,49 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Future DB-related handoffs include migration strategy notes when relevant
   - Documentation clearly captures when destructive reset is appropriate
 
+## Phase 11 - UX Fixes (Post Playtest)
+
+### P11-T01 - Touchpoint edit UX fixes (web affordance + validation)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `touchpoints`, `web`
+- Depends on: none
+- Deliverables:
+  - Web-only edit affordance for touchpoints (hover-revealed button) to open edit sheet
+  - Validate date/time edits; prevent silent no-op when input is invalid
+  - Improve web date/time input ergonomics (native date/time where feasible)
+- Acceptance criteria:
+  - On web, a user can edit a touchpoint without relying on long-press
+  - Invalid date/time shows inline validation feedback and does not close the sheet
+  - Valid date/time edits persist and reflect in timeline immediately (optimistic)
+
+### P11-T02 - Create Activity Sheet: remove redundant secondary action on life area step
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `activity-crud`
+- Depends on: none
+- Deliverables:
+  - Remove the life-area-step secondary "Skip/Back" button
+  - Keep "Start tracking" creating activities with or without a life area selected
+- Acceptance criteria:
+  - Creating with no life area selected works via "Start tracking"/"Save idea"
+  - Selecting a life area and creating still works
+  - Users can unselect a life area by tapping the selected chip
+
+### P11-T03 - Small UI polish (spacing + objective empty feedback + What's Next copy)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `ux-copy`, `polish`
+- Depends on: none
+- Deliverables:
+  - Shelf padding uses shared spacing tokens for consistency
+  - Objective add action provides clear feedback when input is empty
+  - `WhatsNextSection` replaces "has been quiet" with neutral recency text (e.g. `Music · 2d ago`)
+- Acceptance criteria:
+  - Shelf and Overview padding feel consistent
+  - Empty objective add is clearly blocked with visible feedback
+  - What's Next shows recency without "quiet" phrasing
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.
