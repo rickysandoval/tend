@@ -77,6 +77,13 @@ export default function OverviewScreen() {
     });
   }, []);
 
+  const handleNavigateToLifeArea = useCallback(
+    (lifeAreaId: string) => {
+      router.push(`/life-area/${lifeAreaId}`);
+    },
+    [router]
+  );
+
   if (isLoading) {
     return (
       <View style={styles.screenContainer}>
@@ -141,10 +148,11 @@ export default function OverviewScreen() {
             {/* Life area sections */}
             {areas.map((area) => (
               <LifeAreaSection
-                key={area.name}
+                key={area.id ?? area.name}
                 area={area}
-                expanded={expandedAreas.has(area.name)}
-                onToggle={() => handleToggleArea(area.name)}
+                expanded={expandedAreas.has(area.id ?? area.name)}
+                onToggle={() => handleToggleArea(area.id ?? area.name)}
+                onNavigate={handleNavigateToLifeArea}
                 onQuickTouch={handleMvaTouch}
                 onDismiss={handleDismiss}
                 dismissedIds={dismissedIds}

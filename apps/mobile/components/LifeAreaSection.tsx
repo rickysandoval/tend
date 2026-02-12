@@ -29,12 +29,14 @@ import { Spacing } from "@/constants/Spacing";
 import { isGentlyInactive, formatLastTouched } from "@/lib/activity-helpers";
 import { ActivityCard } from "./ActivityCard";
 import { MvaPromptCard } from "./MvaPromptCard";
-import type { LifeArea } from "@/lib/life-areas";
+import type { LifeAreaGroup } from "@/lib/life-areas";
 
 interface LifeAreaSectionProps {
-  area: LifeArea;
+  area: LifeAreaGroup;
   expanded: boolean;
   onToggle: () => void;
+  /** Navigate to life area detail page (if area has a backend ID) */
+  onNavigate?: (lifeAreaId: string) => void;
   /** Quick Touch MVA callback */
   onQuickTouch: (activityId: string, note: string | undefined) => void;
   /** Dismiss MVA prompt callback */
@@ -49,6 +51,7 @@ export function LifeAreaSection({
   area,
   expanded,
   onToggle,
+  onNavigate,
   onQuickTouch,
   onDismiss,
   dismissedIds,
@@ -106,15 +109,38 @@ export function LifeAreaSection({
           {/* Line 1: Name + recency (left) | count + chevron (right) */}
           <View style={styles.headerTopRow}>
             <View style={styles.headerLeft}>
-              <Text
-                style={[
-                  styles.areaName,
-                  isQuietArea && styles.areaNameQuiet,
-                ]}
-                numberOfLines={1}
-              >
-                {area.name}
-              </Text>
+              {onNavigate && area.id ? (
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onNavigate(area.id!);
+                  }}
+                  accessibilityRole="link"
+                  accessibilityLabel={`View ${area.name} life area`}
+                  hitSlop={4}
+                >
+                  <Text
+                    style={[
+                      styles.areaName,
+                      styles.areaNameLink,
+                      isQuietArea && styles.areaNameQuiet,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {area.name}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text
+                  style={[
+                    styles.areaName,
+                    isQuietArea && styles.areaNameQuiet,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {area.name}
+                </Text>
+              )}
               {areaLastTouched ? (
                 <Text style={styles.recencyLabel}> · {areaLastTouched}</Text>
               ) : null}
@@ -212,6 +238,10 @@ const styles = StyleSheet.create({
     ...Typography.bodyEmphasis,
     color: Colors.light.text,
     flexShrink: 1,
+  },
+  areaNameLink: {
+    textDecorationLine: "underline",
+    textDecorationStyle: "dotted",
   },
   recencyLabel: {
     ...Typography.caption,

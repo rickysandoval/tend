@@ -1,0 +1,205 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { createTestContext, destroyTestContext } from "../test-helpers.js";
+
+describe("life-areas endpoints", () => {
+  let app: FastifyInstance;
+  let authHeader: { authorization: string };
+  let userId: string;
+
+  beforeAll(async () => {
+    const ctx = await createTestContext();
+    app = ctx.app;
+    authHeader = ctx.authHeader;
+    userId = ctx.userId;
+  });
+
+  afterAll(async () => {
+    await destroyTestContext({ app, userId });
+  });
+
+  // ── Auth guard ───────────────────────────
+  it("rejects unauthenticated GET /life-areas", async () => {
+    const res = await app.inject({ method: "GET", url: "/life-areas" });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("rejects unauthenticated POST /life-areas", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      payload: { name: "Music" },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  // ── CREATE ───────────────────────────────
+  it("creates a life area", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Music", color: "ocean" },
+    });
+
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body.data.name).toBe("Music");
+    expect(body.data.color).toBe("ocean");
+    expect(body.data.userId).toBe(userId);
+    expect(body.data.id).toBeDefined();
+  });
+
+  it("returns 400 for empty name", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "" },
+    });
+
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("returns 400 for whitespace-only name", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "   " },
+    });
+
+    expect(res.statusCode).toBe(400);
+  });
+
+  // ── IDEMPOTENT CREATE ────────────────────
+  it("returns existing life area on duplicate name (idempotent)", async () => {
+    // Create the area
+    const first = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Health" },
+    });
+    expect(first.statusCode).toBe(201);
+    const firstId = first.json().data.id;
+
+    // Create again with same name (case-insensitive)
+    const second = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "health" },
+    });
+    expect(second.statusCode).toBe(200); // existing returned
+    expect(second.json().data.id).toBe(firstId);
+  });
+
+  // ── LIST ─────────────────────────────────
+  it("lists life areas", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/life-areas",
+      headers: authHeader,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.meta.total).toBeGreaterThanOrEqual(2); // Music + Health from above
+  });
+
+  // ── GET BY ID ────────────────────────────
+  it("gets a life area by ID", async () => {
+    // Create one first
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Projects", color: "teal" },
+    });
+    const areaId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/life-areas/${areaId}`,
+      headers: authHeader,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.name).toBe("Projects");
+    expect(res.json().data.color).toBe("teal");
+  });
+
+  it("returns 404 for non-existent life area", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/life-areas/00000000-0000-0000-0000-000000000000",
+      headers: authHeader,
+    });
+
+    expect(res.statusCode).toBe(404);
+  });
+
+  // ── ACTIVITY INTEGRATION ─────────────────
+  it("creates an activity with lifeAreaId", async () => {
+    // Create area
+    const areaRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Creative" },
+    });
+    const areaId = areaRes.json().data.id;
+
+    // Create activity with lifeAreaId
+    const actRes = await app.inject({
+      method: "POST",
+      url: "/activities",
+      headers: authHeader,
+      payload: { name: "Painting", state: "active", lifeAreaId: areaId },
+    });
+
+    expect(actRes.statusCode).toBe(201);
+    expect(actRes.json().data.lifeAreaId).toBe(areaId);
+  });
+
+  it("filters activities by lifeAreaId", async () => {
+    // Create area
+    const areaRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Fitness" },
+    });
+    const areaId = areaRes.json().data.id;
+
+    // Create activity with area
+    await app.inject({
+      method: "POST",
+      url: "/activities",
+      headers: authHeader,
+      payload: { name: "Running", state: "active", lifeAreaId: areaId },
+    });
+
+    // Create activity without area
+    await app.inject({
+      method: "POST",
+      url: "/activities",
+      headers: authHeader,
+      payload: { name: "Cooking", state: "active" },
+    });
+
+    // Filter by area
+    const res = await app.inject({
+      method: "GET",
+      url: `/activities?lifeAreaId=${areaId}`,
+      headers: authHeader,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const activities = res.json().data;
+    expect(activities.length).toBeGreaterThanOrEqual(1);
+    expect(activities.every((a: { lifeAreaId: string }) => a.lifeAreaId === areaId)).toBe(true);
+  });
+});

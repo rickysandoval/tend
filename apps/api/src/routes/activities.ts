@@ -11,7 +11,7 @@ import { notFound, badRequest, handleDbError, errorBody } from "../lib/errors.js
 
 export async function activityRoutes(app: FastifyInstance): Promise<void> {
   // ── List activities ──────────────────────
-  app.get<{ Querystring: { state?: string; limit?: string; offset?: string } }>(
+  app.get<{ Querystring: { state?: string; lifeAreaId?: string; limit?: string; offset?: string } }>(
     "/activities",
     { preHandler: [requireAuth] },
     async (request, reply) => {
@@ -19,6 +19,7 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       const limit = Math.min(Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1), 100);
       const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
       const stateFilter = request.query.state as ActivityState | undefined;
+      const lifeAreaIdFilter = request.query.lifeAreaId;
 
       let query = supabaseAdmin
         .from("activities")
@@ -29,6 +30,10 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
 
       if (stateFilter) {
         query = query.eq("state", stateFilter);
+      }
+
+      if (lifeAreaIdFilter) {
+        query = query.eq("life_area_id", lifeAreaIdFilter);
       }
 
       const { data, count, error } = await query;
@@ -45,12 +50,12 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // ── Create activity ──────────────────────
-  app.post<{ Body: { name: string; state: string; category?: string; gentleIntervalDays?: number } }>(
+  app.post<{ Body: { name: string; state: string; category?: string; lifeAreaId?: string; gentleIntervalDays?: number } }>(
     "/activities",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { name, state, category, gentleIntervalDays } = request.body;
+      const { name, state, category, lifeAreaId, gentleIntervalDays } = request.body;
 
       if (!name || !state) {
         return reply.status(400).send(badRequest("name and state are required."));
@@ -67,6 +72,7 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
         state,
       };
       if (category !== undefined) insertData.category = category;
+      if (lifeAreaId !== undefined) insertData.life_area_id = lifeAreaId;
       if (gentleIntervalDays !== undefined) insertData.gentle_interval_days = gentleIntervalDays;
 
       const { data, error } = await supabaseAdmin
@@ -109,18 +115,19 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
   // ── Update activity ──────────────────────
   app.patch<{
     Params: { activityId: string };
-    Body: { name?: string; category?: string; gentleIntervalDays?: number };
+    Body: { name?: string; category?: string; lifeAreaId?: string | null; gentleIntervalDays?: number };
   }>(
     "/activities/:activityId",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
       const { activityId } = request.params;
-      const { name, category, gentleIntervalDays } = request.body;
+      const { name, category, lifeAreaId, gentleIntervalDays } = request.body;
 
       const updateData: Record<string, unknown> = {};
       if (name !== undefined) updateData.name = name;
       if (category !== undefined) updateData.category = category;
+      if (lifeAreaId !== undefined) updateData.life_area_id = lifeAreaId;
       if (gentleIntervalDays !== undefined) updateData.gentle_interval_days = gentleIntervalDays;
 
       if (Object.keys(updateData).length === 0) {

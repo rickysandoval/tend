@@ -4,6 +4,7 @@
  */
 import type {
   Activity,
+  LifeArea,
   Objective,
   Touchpoint,
   ActivityState,
@@ -14,6 +15,7 @@ import type {
 // Re-export domain types for convenience
 export type {
   Activity,
+  LifeArea,
   Objective,
   Touchpoint,
   ActivityState,
@@ -62,15 +64,35 @@ export interface TouchpointResponse {
 
 export interface CreateActivityRequest {
   name: string;
+  /** @deprecated Use lifeAreaId instead */
   category?: string;
+  lifeAreaId?: string;
   state: ActivityState;
   gentleIntervalDays?: number;
 }
 
 export interface UpdateActivityRequest {
   name?: string;
+  /** @deprecated Use lifeAreaId instead */
   category?: string;
+  lifeAreaId?: string | null;
   gentleIntervalDays?: number;
+}
+
+// --- Life Area types ---
+
+export interface LifeAreaListResponse {
+  data: LifeArea[];
+  meta: PageMeta;
+}
+
+export interface LifeAreaResponse {
+  data: LifeArea;
+}
+
+export interface CreateLifeAreaRequest {
+  name: string;
+  color?: string;
 }
 
 export interface TransitionActivityRequest {
@@ -140,6 +162,7 @@ export interface CalendarConsentUrlResponse {
 
 export interface ListActivitiesParams {
   state?: ActivityState;
+  lifeAreaId?: string;
   limit?: number;
   offset?: number;
 }

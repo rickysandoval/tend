@@ -200,3 +200,37 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Local data persists across most schema changes, enabling lived-in product evaluation.
   - Migration authoring requires stronger discipline (additive changes, staged backfills, fewer destructive rewrites).
   - Seed data quality becomes part of developer workflow and must be maintained as schema evolves.
+
+## ADR-0014: Life Areas as First-Class Backend Entity
+
+- Status: Accepted
+- Date: 2026-02-11
+- Context:
+  - Life area grouping is currently derived client-side from `activity.category` (a free-text nullable string).
+  - This works for display but prevents: stable IDs for navigation/linking, server-side filtering by area, stored metadata (color, sort order), and a Life Area dashboard screen.
+  - Users can currently type any string as a category during activity creation; this UX must be preserved.
+- Decision:
+  - Introduce a `public.life_areas` table as a per-user entity with stable identity and metadata:
+    - `id uuid pk default gen_random_uuid()`
+    - `user_id uuid not null references auth.users(id) on delete cascade`
+    - `name text not null` (trimmed, non-empty via check constraint)
+    - `color text` (palette key; optional, stores the assigned color for stable rendering)
+    - `sort_order integer` (optional; for future manual reordering)
+    - `created_at timestamptz`, `updated_at timestamptz` (standard timestamps)
+  - Add unique index on `(user_id, lower(trim(name)))` for case-insensitive per-user name uniqueness.
+  - Add `activities.life_area_id uuid null references public.life_areas(id) on delete set null` as the canonical area assignment.
+  - Add index on `activities(user_id, life_area_id)` for efficient filtered queries.
+  - Backfill migration: for each user, create a `life_areas` row per distinct non-empty `activity.category`, assign a deterministic color from the palette, and set `life_area_id` on matching activity rows.
+  - Keep `activities.category` temporarily as a deprecated compatibility field; do NOT drop it in this phase.
+  - API: `POST /life-areas` is idempotent by name — if a matching area exists (case-insensitive, trimmed), return it instead of creating a duplicate. This supports the implicit create-during-activity-creation UX.
+  - Mobile: transition from category-string grouping to `lifeAreaId`-based grouping with fetched `life_areas` metadata. Fallback: `lifeAreaId == null` → "Other"; missing life area → safe placeholder with fallback color.
+- Alternatives considered:
+  - Keep life areas as client-side derivation only: rejected because it prevents stable IDs, server-side filtering, stored metadata, and a proper dashboard screen.
+  - Drop `category` column immediately: rejected — violates additive migration guardrails and risks breaking clients during transition.
+  - Use `category` as FK name directly (no separate table): rejected — free-text strings are poor join keys, case-sensitive, and don't support metadata.
+- Consequences:
+  - All layers (domain, contracts, DB, API, mobile) require updates — executed as a vertical slice across P12-T02 through P12-T07.
+  - `category` field is deprecated in domain types and OpenAPI schema but preserved in DB and API for backward compatibility during transition.
+  - A future cleanup ticket will drop `category` once mobile is fully migrated and the field is no longer read.
+  - Mobile color rendering should prefer `life_areas.color` (stored); fall back to deterministic hashing only when color is null.
+  - Name uniqueness is enforced at DB level — API must handle the unique constraint violation gracefully (return existing area on conflict).

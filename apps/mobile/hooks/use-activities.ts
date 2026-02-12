@@ -154,6 +154,7 @@ export function useCreateActivity() {
         userId: "",
         name: variables.name,
         category: variables.category,
+        lifeAreaId: variables.lifeAreaId,
         state: variables.state,
         lastTouchedAt: undefined,
         gentleIntervalDays: variables.gentleIntervalDays ?? 7,
@@ -252,12 +253,23 @@ export function useUpdateActivity() {
         );
       }
 
+      // Sanitize body: convert null to undefined for Activity-compatible spreading
+      const optimisticBody: Partial<Activity> = {};
+      if (variables.body.name !== undefined) optimisticBody.name = variables.body.name;
+      if (variables.body.category !== undefined) optimisticBody.category = variables.body.category;
+      if (variables.body.lifeAreaId !== undefined) {
+        optimisticBody.lifeAreaId = variables.body.lifeAreaId ?? undefined;
+      }
+      if (variables.body.gentleIntervalDays !== undefined) {
+        optimisticBody.gentleIntervalDays = variables.body.gentleIntervalDays;
+      }
+
       // Optimistically update detail
       if (previousDetail) {
         queryClient.setQueryData<ActivityResponse>(
           activityKeys.detail(variables.id),
           {
-            data: { ...previousDetail.data, ...variables.body },
+            data: { ...previousDetail.data, ...optimisticBody },
           }
         );
       }
@@ -270,7 +282,7 @@ export function useUpdateActivity() {
           return {
             ...old,
             data: old.data.map((a) =>
-              a.id === variables.id ? { ...a, ...variables.body } : a
+              a.id === variables.id ? { ...a, ...optimisticBody } : a
             ),
           };
         });

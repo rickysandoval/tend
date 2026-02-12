@@ -8,10 +8,25 @@ export interface Activity {
   id: string;
   userId: string;
   name: string;
+  /** @deprecated Use lifeAreaId instead. Kept for backward compatibility during transition. */
   category?: string;
+  /** References a LifeArea entity. Null/undefined means uncategorized ("Other"). */
+  lifeAreaId?: string;
   state: ActivityState;
   lastTouchedAt?: string;
   gentleIntervalDays?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LifeArea {
+  id: string;
+  userId: string;
+  name: string;
+  /** Palette key for consistent color rendering. */
+  color?: string;
+  /** Optional sort order for manual reordering. */
+  sortOrder?: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -15,7 +15,6 @@ import type { Activity } from "@tldr/domain";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { getLifeAreaColor } from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/activity-helpers";
 import type { LifeAreaColor } from "@/constants/Colors";
 

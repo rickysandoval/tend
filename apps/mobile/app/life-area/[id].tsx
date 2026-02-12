@@ -1,0 +1,433 @@
+/**
+ * Life Area Detail screen — dashboard for a single life area.
+ *
+ * Shows:
+ *   - Hero: area name + color accent
+ *   - Summary: activity count, last touched, presence framing
+ *   - Recent Activity: last 5 touchpoints across all activities in the area
+ *   - Activities by state: Active → Ideas → Completed → Archived
+ *
+ * Entry points: tapping a life area header on Overview or All Activities.
+ */
+
+import { useMemo } from "react";
+import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { useLocalSearchParams, Stack, useRouter } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+
+import Colors from "@/constants/Colors";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
+import { resolveLifeAreaColor } from "@/lib/life-areas";
+import { formatLastTouched } from "@/lib/activity-helpers";
+import { useLifeArea } from "@/hooks/use-life-areas";
+import { useActivities } from "@/hooks/use-activities";
+import { listTouchpoints } from "@/lib/api/touchpoints";
+import { ActivityCard } from "@/components/ActivityCard";
+import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
+import type { Activity, ActivityState, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
+
+// ─── State section config ─────────────────────────────
+
+interface StateSection {
+  state: ActivityState;
+  label: string;
+}
+
+const STATE_SECTIONS: StateSection[] = [
+  { state: "active", label: "Active" },
+  { state: "idea", label: "Ideas" },
+  { state: "completed", label: "Completed" },
+  { state: "archived", label: "Archived" },
+];
+
+const STATE_BADGE_COLORS: Record<ActivityState, string> = {
+  active: Colors.light.tint,
+  idea: Colors.light.textSecondary,
+  completed: Colors.light.success,
+  archived: Colors.light.textMuted,
+};
+
+/** Number of recent touchpoints to show in the summary. */
+const RECENT_TOUCHPOINT_COUNT = 5;
+
+// ─── Screen Component ─────────────────────────────────
+
+/** Touchpoint with its parent activity name for display. */
+interface RecentTouchpoint {
+  touchpoint: Touchpoint;
+  activityName: string;
+  activityId: string;
+}
+
+export default function LifeAreaDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const lifeAreaId = id ?? "";
+  const router = useRouter();
+
+  const lifeAreaQuery = useLifeArea(lifeAreaId);
+  const activitiesQuery = useActivities({ lifeAreaId });
+
+  const lifeArea = lifeAreaQuery.data?.data;
+  const activities: Activity[] = activitiesQuery.data?.data ?? [];
+
+  // Build a set of activity IDs for filtering touchpoints
+  const activityIds = useMemo(
+    () => new Set(activities.map((a) => a.id)),
+    [activities]
+  );
+  const activityNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of activities) {
+      map.set(a.id, a.name);
+    }
+    return map;
+  }, [activities]);
+
+  // Fetch all user touchpoints, then filter to this area's activities
+  const touchpointsQuery = useQuery<TouchpointListResponse, Error>({
+    queryKey: ["touchpoints", "list", {}],
+    queryFn: () => listTouchpoints(),
+    enabled: activityIds.size > 0,
+  });
+
+  const recentTouchpoints: RecentTouchpoint[] = useMemo(() => {
+    const allTouchpoints = touchpointsQuery.data?.data ?? [];
+    return allTouchpoints
+      .filter((tp) => activityIds.has(tp.activityId))
+      .sort((a, b) => (b.timestamp > a.timestamp ? 1 : -1))
+      .slice(0, RECENT_TOUCHPOINT_COUNT)
+      .map((tp) => ({
+        touchpoint: tp,
+        activityName: activityNameById.get(tp.activityId) ?? "Unknown",
+        activityId: tp.activityId,
+      }));
+  }, [touchpointsQuery.data, activityIds, activityNameById]);
+
+  const color = useMemo(
+    () => resolveLifeAreaColor(lifeArea),
+    [lifeArea]
+  );
+
+  // Group activities by state
+  const groupedByState = useMemo(() => {
+    const groups: Record<ActivityState, Activity[]> = {
+      active: [],
+      idea: [],
+      completed: [],
+      archived: [],
+    };
+    for (const activity of activities) {
+      groups[activity.state]?.push(activity);
+    }
+    return groups;
+  }, [activities]);
+
+  // Summary stats
+  const totalActivities = activities.length;
+  const mostRecentTouch = useMemo(() => {
+    let latest: string | undefined;
+    for (const a of activities) {
+      if (!a.lastTouchedAt) continue;
+      if (!latest || a.lastTouchedAt > latest) {
+        latest = a.lastTouchedAt;
+      }
+    }
+    return latest;
+  }, [activities]);
+
+  const isLoading = lifeAreaQuery.isLoading || activitiesQuery.isLoading;
+  const isError = lifeAreaQuery.isError || activitiesQuery.isError;
+  const error = lifeAreaQuery.error || activitiesQuery.error;
+
+  if (isLoading) {
+    return (
+      <>
+        <Stack.Screen options={{ title: "Life Area" }} />
+        <LoadingView />
+      </>
+    );
+  }
+
+  if (isError || !lifeArea) {
+    return (
+      <>
+        <Stack.Screen options={{ title: "Life Area" }} />
+        <ErrorView message={error?.message ?? "Life area not found"} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Stack.Screen options={{ title: lifeArea.name }} />
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+      >
+        {/* ════════════════════════════════════════════
+            HERO ZONE
+            Area name, color accent, summary
+            ════════════════════════════════════════════ */}
+        <View
+          style={[
+            styles.heroZone,
+            { borderLeftColor: color.accent },
+          ]}
+        >
+          <Text style={styles.heroName}>{lifeArea.name}</Text>
+
+          <View style={styles.heroMeta}>
+            <View
+              style={[
+                styles.colorBadge,
+                { backgroundColor: color.tint, borderColor: color.accent },
+              ]}
+            >
+              <Text style={[styles.colorBadgeText, { color: color.accent }]}>
+                {totalActivities} {totalActivities === 1 ? "activity" : "activities"}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.heroTiming}>
+            {mostRecentTouch
+              ? `Last touched ${formatLastTouched(mostRecentTouch)}`
+              : "No touch history yet"}
+          </Text>
+        </View>
+
+        {/* ════════════════════════════════════════════
+            RECENT ACTIVITY
+            Last few touchpoints across all area activities
+            ════════════════════════════════════════════ */}
+        {recentTouchpoints.length > 0 ? (
+          <View style={styles.recentSection}>
+            <Text style={styles.recentTitle}>
+              Recent Activity ({recentTouchpoints.length})
+            </Text>
+            <View style={styles.timeline}>
+              {recentTouchpoints.map(({ touchpoint: tp, activityName, activityId: aId }) => (
+                <Pressable
+                  key={tp.id}
+                  style={styles.timelineEntry}
+                  onPress={() => router.push(`/activity/${aId}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${activityName}`}
+                >
+                  <View style={styles.dotColumn}>
+                    <View style={[styles.timelineDot, { backgroundColor: color.accent }]} />
+                    <View style={styles.timelineLine} />
+                  </View>
+                  <View style={styles.entryContent}>
+                    <View style={styles.entryHeader}>
+                      <Text style={styles.entryActivityName} numberOfLines={1}>
+                        {activityName}
+                      </Text>
+                      <Text style={styles.entryTimestamp}>
+                        {formatLastTouched(tp.timestamp)}
+                      </Text>
+                    </View>
+                    {tp.note ? (
+                      <Text style={styles.entryNote} numberOfLines={2}>
+                        {tp.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* ════════════════════════════════════════════
+            ACTIVITIES BY STATE
+            ════════════════════════════════════════════ */}
+        {totalActivities === 0 ? (
+          <View style={styles.emptyContainer}>
+            <EmptyView
+              title="No activities in this area"
+              hint="Create an activity and assign it to this life area"
+            />
+          </View>
+        ) : (
+          <View style={styles.sectionsZone}>
+            {STATE_SECTIONS.map(({ state, label }) => {
+              const stateActivities = groupedByState[state];
+              if (stateActivities.length === 0) return null;
+
+              return (
+                <View key={state} style={styles.stateSection}>
+                  <View style={styles.stateSectionHeader}>
+                    <View
+                      style={[
+                        styles.stateDot,
+                        { backgroundColor: STATE_BADGE_COLORS[state] },
+                      ]}
+                    />
+                    <Text style={styles.stateSectionTitle}>{label}</Text>
+                    <Text style={styles.stateSectionCount}>
+                      {stateActivities.length}
+                    </Text>
+                  </View>
+
+                  {stateActivities.map((activity) => (
+                    <ActivityCard
+                      key={activity.id}
+                      activity={activity}
+                      accentColor={color}
+                      showCategory={false}
+                    />
+                  ))}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+  content: {
+    paddingBottom: Spacing.screenBottomPadding,
+  },
+
+  // ─── Hero Zone ──────────────────────────────────────
+  heroZone: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.heroVerticalPadding,
+    paddingBottom: Spacing.primaryVerticalPadding,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.light.border,
+  },
+  heroName: {
+    ...Typography.hero,
+    color: Colors.light.text,
+    marginBottom: Spacing.md,
+  },
+  heroMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  colorBadge: {
+    paddingHorizontal: Spacing.badgePaddingH,
+    paddingVertical: Spacing.badgePaddingV,
+    borderRadius: Spacing.badgeRadius,
+    borderWidth: 1,
+  },
+  colorBadgeText: {
+    ...Typography.metadata,
+    fontWeight: "600",
+  },
+  heroTiming: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+  },
+
+  // ─── Recent Activity (timeline style) ────────────────
+  recentSection: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.depthVerticalPadding,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.borderLight,
+  },
+  recentTitle: {
+    ...Typography.sectionHeader,
+    color: Colors.light.text,
+    marginBottom: Spacing.sectionHeaderGap,
+  },
+  timeline: {
+    paddingLeft: 4,
+  },
+  timelineEntry: {
+    flexDirection: "row",
+  },
+  dotColumn: {
+    alignItems: "center",
+    width: 20,
+    marginRight: 10,
+  },
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginTop: 5,
+  },
+  timelineLine: {
+    flex: 1,
+    width: 2,
+    backgroundColor: Colors.light.border,
+    marginTop: 2,
+  },
+  entryContent: {
+    flex: 1,
+    paddingBottom: 16,
+  },
+  entryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 2,
+  },
+  entryActivityName: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: Colors.light.text,
+    flex: 1,
+    marginRight: Spacing.sm,
+  },
+  entryTimestamp: {
+    fontSize: 13,
+    color: Colors.light.textSecondary,
+    fontWeight: "500",
+  },
+  entryNote: {
+    fontSize: 14,
+    color: Colors.light.text,
+    marginTop: 2,
+    lineHeight: 20,
+  },
+
+  // ─── Empty ──────────────────────────────────────────
+  emptyContainer: {
+    paddingTop: Spacing.xxxl,
+    paddingHorizontal: Spacing.screenPadding,
+  },
+
+  // ─── Activity Sections ──────────────────────────────
+  sectionsZone: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.depthVerticalPadding,
+  },
+  stateSection: {
+    marginBottom: Spacing.sectionGap,
+  },
+  stateSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.sectionHeaderGap,
+  },
+  stateDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: Spacing.sm,
+  },
+  stateSectionTitle: {
+    ...Typography.sectionHeader,
+    color: Colors.light.text,
+    flex: 1,
+  },
+  stateSectionCount: {
+    ...Typography.metadata,
+    color: Colors.light.textMuted,
+  },
+});

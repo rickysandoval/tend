@@ -12,6 +12,7 @@ tags:
   - name: Objectives
   - name: Touchpoints
   - name: Calendar
+  - name: LifeAreas
 
 paths:
   /activities:
@@ -23,6 +24,11 @@ paths:
           name: state
           schema:
             $ref: '#/components/schemas/ActivityState'
+        - in: query
+          name: lifeAreaId
+          schema:
+            type: string
+          description: Filter activities by life area ID
         - in: query
           name: limit
           schema:
@@ -432,6 +438,97 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
 
+  /life-areas:
+    get:
+      tags: [LifeAreas]
+      summary: List life areas for current user
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Life area list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifeAreaListResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      - id: la_1
+                        userId: usr_1
+                        name: Music
+                        color: blue
+                        sortOrder: 1
+                        createdAt: "2026-02-11T10:00:00.000Z"
+                        updatedAt: "2026-02-11T10:00:00.000Z"
+                    meta:
+                      limit: 50
+                      offset: 0
+                      total: 1
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+    post:
+      tags: [LifeAreas]
+      summary: Create life area (idempotent by name)
+      description: |
+        Creates a new life area for the current user. If a life area with the
+        same name already exists (case-insensitive, trimmed), returns the
+        existing area instead of creating a duplicate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLifeAreaRequest'
+      responses:
+        '201':
+          description: Life area created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifeAreaResponse'
+        '200':
+          description: Life area already exists (returned existing)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifeAreaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /life-areas/{lifeAreaId}:
+    parameters:
+      - $ref: '#/components/parameters/LifeAreaId'
+    get:
+      tags: [LifeAreas]
+      summary: Get life area by id
+      responses:
+        '200':
+          description: Life area found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifeAreaResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /touchpoints/{touchpointId}:
     parameters:
       - $ref: '#/components/parameters/TouchpointId'
@@ -499,6 +596,12 @@ components:
     TouchpointId:
       in: path
       name: touchpointId
+      required: true
+      schema:
+        type: string
+    LifeAreaId:
+      in: path
+      name: lifeAreaId
       required: true
       schema:
         type: string
@@ -597,6 +700,11 @@ components:
           type: string
         category:
           type: string
+          deprecated: true
+          description: Deprecated — use lifeAreaId instead. Kept for backward compatibility during transition.
+        lifeAreaId:
+          type: string
+          description: References a life area entity. Null means uncategorized ("Other").
         state:
           $ref: '#/components/schemas/ActivityState'
         lastTouchedAt:
@@ -712,6 +820,11 @@ components:
           type: string
         category:
           type: string
+          deprecated: true
+          description: Deprecated — use lifeAreaId instead.
+        lifeAreaId:
+          type: string
+          description: Life area to assign. If omitted, activity is uncategorized.
         state:
           $ref: '#/components/schemas/ActivityState'
         gentleIntervalDays:
@@ -725,6 +838,11 @@ components:
           type: string
         category:
           type: string
+          deprecated: true
+          description: Deprecated — use lifeAreaId instead.
+        lifeAreaId:
+          type: string
+          description: Life area to assign. Set to null to uncategorize.
         gentleIntervalDays:
           type: integer
           minimum: 1
@@ -829,3 +947,55 @@ components:
             $ref: '#/components/schemas/CalendarEvent'
         connected:
           type: boolean
+
+    LifeArea:
+      type: object
+      required: [id, userId, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          description: Palette key for consistent color rendering
+        sortOrder:
+          type: integer
+          description: Optional sort order for manual reordering
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LifeAreaResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/LifeArea'
+
+    LifeAreaListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LifeArea'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+
+    CreateLifeAreaRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Life area name. Trimmed and matched case-insensitively for idempotency.
+        color:
+          type: string
+          description: Optional palette key for the area color

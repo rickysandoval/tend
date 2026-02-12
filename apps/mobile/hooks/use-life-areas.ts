@@ -1,53 +1,110 @@
 /**
- * Life area hooks — group activities by category into life areas.
+ * Life area hooks — fetch life areas from backend and group activities.
  *
- * Pure client-side derivation from the existing `category` field.
- * No backend changes needed.
+ * Life areas are now first-class backend entities fetched via GET /life-areas.
+ * Activities reference life areas via `lifeAreaId`.
+ * Grouping merges fetched life area metadata (color, name) with activities.
  *
  * Usage:
  *   const { areas, allActivities } = useActivitiesByLifeArea();
+ *   const { lifeAreas } = useLifeAreas();
  */
 
 import { useMemo } from "react";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useActivities, useActiveActivities } from "./use-activities";
 import {
   groupActivitiesByLifeArea,
-  getUniqueLifeAreas,
-  type LifeArea,
+  type LifeAreaGroup,
 } from "@/lib/life-areas";
-import type { Activity } from "@/lib/api/types";
+import type {
+  Activity,
+  LifeArea,
+  LifeAreaListResponse,
+  LifeAreaResponse,
+  CreateLifeAreaRequest,
+} from "@/lib/api/types";
+import { listLifeAreas, getLifeArea, createLifeArea } from "@/lib/api/life-areas";
+
+// --- Query keys ---
+
+export const lifeAreaKeys = {
+  all: ["lifeAreas"] as const,
+  lists: () => [...lifeAreaKeys.all, "list"] as const,
+  list: () => [...lifeAreaKeys.lists()] as const,
+  details: () => [...lifeAreaKeys.all, "detail"] as const,
+  detail: (id: string) => [...lifeAreaKeys.details(), id] as const,
+};
+
+// --- Life Area query hooks ---
+
+/** Fetch all life areas for the current user. */
+export function useLifeAreas() {
+  return useQuery<LifeAreaListResponse, Error>({
+    queryKey: lifeAreaKeys.list(),
+    queryFn: listLifeAreas,
+  });
+}
+
+/** Fetch a single life area by ID. */
+export function useLifeArea(id: string) {
+  return useQuery<LifeAreaResponse, Error>({
+    queryKey: lifeAreaKeys.detail(id),
+    queryFn: () => getLifeArea(id),
+    enabled: !!id,
+  });
+}
+
+/** Create a life area (idempotent by name). Invalidates list on success. */
+export function useCreateLifeArea() {
+  const queryClient = useQueryClient();
+
+  return useMutation<LifeAreaResponse, Error, CreateLifeAreaRequest>({
+    mutationFn: createLifeArea,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: lifeAreaKeys.lists() });
+    },
+  });
+}
+
+// --- Activity grouping hooks (now using backend life areas) ---
 
 /**
  * Hook: group ALL activities (across all states) by life area.
  *
+ * Fetches life areas from backend and merges with activity data.
  * Returns grouped data ready for rendering:
- *   - `areas`: LifeArea[] with color, activities, metadata
+ *   - `areas`: LifeAreaGroup[] with color, activities, metadata
  *   - `allActivities`: flat list for convenience
- *   - `uniqueAreaNames`: distinct category strings for pickers
- *   - loading/error states from the underlying query
+ *   - `lifeAreas`: raw LifeArea entities from backend
+ *   - loading/error states
  */
 export function useActivitiesByLifeArea() {
-  const query = useActivities(); // all states
-  const activities: Activity[] = query.data?.data ?? [];
+  const activityQuery = useActivities(); // all states
+  const lifeAreaQuery = useLifeAreas();
+  const activities: Activity[] = activityQuery.data?.data ?? [];
+  const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
-    () => groupActivitiesByLifeArea(activities),
-    [activities]
-  );
-
-  const uniqueAreaNames = useMemo(
-    () => getUniqueLifeAreas(activities),
-    [activities]
+    () => groupActivitiesByLifeArea(activities, lifeAreas),
+    [activities, lifeAreas]
   );
 
   return {
     areas,
     allActivities: activities,
-    uniqueAreaNames,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
+    lifeAreas,
+    isLoading: activityQuery.isLoading || lifeAreaQuery.isLoading,
+    isError: activityQuery.isError || lifeAreaQuery.isError,
+    error: activityQuery.error || lifeAreaQuery.error,
+    refetch: () => {
+      activityQuery.refetch();
+      lifeAreaQuery.refetch();
+    },
   };
 }
 
@@ -58,20 +115,26 @@ export function useActivitiesByLifeArea() {
  * of just active activities.
  */
 export function useActiveActivitiesByLifeArea() {
-  const query = useActiveActivities();
-  const activities: Activity[] = query.data?.data ?? [];
+  const activityQuery = useActiveActivities();
+  const lifeAreaQuery = useLifeAreas();
+  const activities: Activity[] = activityQuery.data?.data ?? [];
+  const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
-    () => groupActivitiesByLifeArea(activities),
-    [activities]
+    () => groupActivitiesByLifeArea(activities, lifeAreas),
+    [activities, lifeAreas]
   );
 
   return {
     areas,
     allActivities: activities,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    error: query.error,
-    refetch: query.refetch,
+    lifeAreas,
+    isLoading: activityQuery.isLoading || lifeAreaQuery.isLoading,
+    isError: activityQuery.isError || lifeAreaQuery.isError,
+    error: activityQuery.error || lifeAreaQuery.error,
+    refetch: () => {
+      activityQuery.refetch();
+      lifeAreaQuery.refetch();
+    },
   };
 }

@@ -27,7 +27,9 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useUpdateActivity, useDeleteActivity, useTransitionActivity } from "@/hooks/use-activities";
-import type { Activity, ActivityState } from "@/lib/api/types";
+import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
+import { resolveLifeAreaColor } from "@/lib/life-areas";
+import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
 
 // --- Gentle interval presets ---
 
@@ -141,22 +143,28 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
   const updateActivity = useUpdateActivity();
   const deleteActivityMutation = useDeleteActivity();
   const transitionMutation = useTransitionActivity();
+  const createLifeArea = useCreateLifeArea();
+  const lifeAreaQuery = useLifeAreas();
+  const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const [editingName, setEditingName] = useState(false);
-  const [editingCategory, setEditingCategory] = useState(false);
+  const [showLifeAreaPicker, setShowLifeAreaPicker] = useState(false);
+  const [newAreaName, setNewAreaName] = useState("");
+  const [showNewAreaInput, setShowNewAreaInput] = useState(false);
   const [nameValue, setNameValue] = useState(activity.name);
-  const [categoryValue, setCategoryValue] = useState(activity.category ?? "");
   const [showIntervalPicker, setShowIntervalPicker] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const nameInputRef = useRef<TextInput>(null);
-  const categoryInputRef = useRef<TextInput>(null);
+  const newAreaInputRef = useRef<TextInput>(null);
 
   const transitions = TRANSITION_MAP[activity.state] ?? [];
 
   const handleClose = useCallback(() => {
     setEditingName(false);
-    setEditingCategory(false);
+    setShowLifeAreaPicker(false);
+    setShowNewAreaInput(false);
+    setNewAreaName("");
     setShowIntervalPicker(false);
     onClose();
   }, [onClose]);
@@ -171,17 +179,32 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
     setEditingName(false);
   }, [nameValue, activity.name, activity.id, updateActivity]);
 
-  const handleSaveCategory = useCallback(() => {
-    const trimmed = categoryValue.trim();
-    const current = activity.category ?? "";
-    if (trimmed !== current) {
-      updateActivity.mutate({
-        id: activity.id,
-        body: { category: trimmed || undefined },
-      });
-    }
-    setEditingCategory(false);
-  }, [categoryValue, activity.category, activity.id, updateActivity]);
+  const handleSelectLifeArea = useCallback((areaId: string | null) => {
+    updateActivity.mutate({
+      id: activity.id,
+      body: { lifeAreaId: areaId },
+    });
+    setShowLifeAreaPicker(false);
+  }, [activity.id, updateActivity]);
+
+  const handleCreateAndSelectArea = useCallback(() => {
+    const trimmed = newAreaName.trim();
+    if (!trimmed) return;
+    createLifeArea.mutate(
+      { name: trimmed },
+      {
+        onSuccess: (response) => {
+          updateActivity.mutate({
+            id: activity.id,
+            body: { lifeAreaId: response.data.id },
+          });
+          setNewAreaName("");
+          setShowNewAreaInput(false);
+          setShowLifeAreaPicker(false);
+        },
+      }
+    );
+  }, [newAreaName, createLifeArea, updateActivity, activity.id]);
 
   const handleSelectInterval = useCallback(
     (days: number | undefined) => {
@@ -201,12 +224,6 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
     setEditingName(true);
     setTimeout(() => nameInputRef.current?.focus(), 100);
   }, [activity.name]);
-
-  const handleStartEditCategory = useCallback(() => {
-    setCategoryValue(activity.category ?? "");
-    setEditingCategory(true);
-    setTimeout(() => categoryInputRef.current?.focus(), 100);
-  }, [activity.category]);
 
   const handleTransition = useCallback(
     (toState: ActivityState) => {
@@ -283,34 +300,89 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
         )}
       </View>
 
-      {/* Category field */}
+      {/* Life Area field */}
       <View style={styles.field}>
         <Text style={styles.fieldLabel}>Life Area</Text>
-        {editingCategory ? (
-          <View style={styles.inputRow}>
-            <TextInput
-              ref={categoryInputRef}
-              style={styles.textInput}
-              value={categoryValue}
-              onChangeText={setCategoryValue}
-              onBlur={handleSaveCategory}
-              onSubmitEditing={handleSaveCategory}
-              placeholder="e.g., Music, Health, Projects"
-              placeholderTextColor={Colors.light.textMuted}
-              returnKeyType="done"
-              autoCapitalize="sentences"
-              maxLength={50}
-            />
+        {showLifeAreaPicker ? (
+          <View>
+            <View style={styles.areaChipContainer}>
+              {lifeAreas.map((area) => {
+                const color = resolveLifeAreaColor(area);
+                const isSelected = activity.lifeAreaId === area.id;
+                return (
+                  <Pressable
+                    key={area.id}
+                    style={[
+                      styles.areaChip,
+                      { borderColor: color.accent + "60" },
+                      isSelected && {
+                        backgroundColor: color.tint,
+                        borderColor: color.accent,
+                      },
+                    ]}
+                    onPress={() => handleSelectLifeArea(isSelected ? null : area.id)}
+                  >
+                    <View
+                      style={[styles.areaChipDot, { backgroundColor: color.accent }]}
+                    />
+                    <Text
+                      style={[
+                        styles.areaChipText,
+                        isSelected && { color: color.accent, fontWeight: "600" },
+                      ]}
+                    >
+                      {area.name}
+                    </Text>
+                    {isSelected ? (
+                      <FontAwesome name="check" size={12} color={color.accent} style={{ marginLeft: 4 }} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+              {!showNewAreaInput ? (
+                <Pressable
+                  style={[styles.areaChip, { borderStyle: "dashed", borderColor: Colors.light.textMuted }]}
+                  onPress={() => {
+                    setShowNewAreaInput(true);
+                    setTimeout(() => newAreaInputRef.current?.focus(), 100);
+                  }}
+                >
+                  <FontAwesome name="plus" size={12} color={Colors.light.textSecondary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.areaChipText, { color: Colors.light.textSecondary }]}>New area</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            {showNewAreaInput ? (
+              <View style={styles.inputRow}>
+                <TextInput
+                  ref={newAreaInputRef}
+                  style={[styles.textInput, { marginTop: Spacing.sm }]}
+                  value={newAreaName}
+                  onChangeText={setNewAreaName}
+                  onSubmitEditing={handleCreateAndSelectArea}
+                  placeholder="e.g., Music, Health, Projects"
+                  placeholderTextColor={Colors.light.textMuted}
+                  returnKeyType="done"
+                  autoCapitalize="sentences"
+                  maxLength={50}
+                />
+              </View>
+            ) : null}
+            {activity.lifeAreaId ? (
+              <Pressable onPress={() => handleSelectLifeArea(null)} style={{ marginTop: Spacing.sm }}>
+                <Text style={[styles.fieldValue, { color: Colors.light.textMuted, fontSize: 13 }]}>Remove life area</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
-          <Pressable onPress={handleStartEditCategory}>
+          <Pressable onPress={() => setShowLifeAreaPicker(true)}>
             <Text
               style={[
                 styles.fieldValue,
-                !activity.category && styles.fieldPlaceholder,
+                !activity.lifeAreaId && styles.fieldPlaceholder,
               ]}
             >
-              {activity.category || "Add a life area"}
+              {lifeAreas.find((a) => a.id === activity.lifeAreaId)?.name || "Add a life area"}
             </Text>
           </Pressable>
         )}
@@ -553,6 +625,32 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.light.text,
     backgroundColor: Colors.light.background,
+  },
+  areaChipContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  areaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.surface,
+  },
+  areaChipDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: Spacing.sm,
+  },
+  areaChipText: {
+    ...Typography.caption,
+    color: Colors.light.text,
+    fontWeight: "500",
   },
   presetList: {
     borderWidth: 1,

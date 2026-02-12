@@ -6,7 +6,8 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { getLifeAreaColor } from "@/lib/life-areas";
+import { resolveLifeAreaColor } from "@/lib/life-areas";
+import { useLifeAreas } from "@/hooks/use-life-areas";
 import { useActivityDetail } from "@/hooks/use-activity-detail";
 import { useCreateObjective, useUpdateObjective } from "@/hooks/use-objectives";
 import { useCreateTouchpoint, useUpdateTouchpoint } from "@/hooks/use-touchpoints";
@@ -39,6 +40,8 @@ export default function ActivityDetailScreen() {
   const updateObjective = useUpdateObjective();
   const createTouchpoint = useCreateTouchpoint();
   const updateTouchpointMutation = useUpdateTouchpoint();
+  const lifeAreaQuery = useLifeAreas();
+  const lifeAreas = lifeAreaQuery.data?.data ?? [];
 
   // Admin bottom sheet state
   const [showAdminSheet, setShowAdminSheet] = useState(false);
@@ -114,10 +117,12 @@ export default function ActivityDetailScreen() {
 
   const { activity, objectives, objectiveSummary, touchpoints, daysSinceLastTouch, isOverdue, stateLabel } = vm;
 
-  // Life area color from category
-  const lifeAreaColor = activity.category
-    ? getLifeAreaColor(activity.category)
-    : null;
+  // Resolve life area metadata
+  const lifeArea = activity.lifeAreaId
+    ? lifeAreas.find((la) => la.id === activity.lifeAreaId)
+    : undefined;
+  const lifeAreaColor = lifeArea ? resolveLifeAreaColor(lifeArea) : null;
+  const lifeAreaName = lifeArea?.name;
 
   // Collect mutation errors for inline feedback
   const mutationError =
@@ -201,7 +206,7 @@ export default function ActivityDetailScreen() {
 
           <View style={styles.heroMeta}>
             {/* Life area badge */}
-            {activity.category ? (
+            {lifeAreaName ? (
               <View
                 style={[
                   styles.lifeAreaBadge,
@@ -214,7 +219,7 @@ export default function ActivityDetailScreen() {
                     lifeAreaColor && { color: lifeAreaColor.accent },
                   ]}
                 >
-                  {activity.category}
+                  {lifeAreaName}
                 </Text>
               </View>
             ) : null}
@@ -258,7 +263,7 @@ export default function ActivityDetailScreen() {
           {/* Touchpoint timeline */}
           <View style={styles.depthSection}>
             <Text style={styles.depthSectionTitle}>
-              Touchpoint History{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
+              Recent Activity{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
             </Text>
             <TouchpointTimeline
               touchpoints={touchpoints}

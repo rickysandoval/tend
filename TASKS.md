@@ -720,6 +720,171 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Empty objective add is clearly blocked with visible feedback
   - What's Next shows recency without "quiet" phrasing
 
+## Phase 12 - Life Areas as First-Class Entity
+
+### P12-T01 - ADR: Life Areas table + activities FK + transition plan
+
+- Status: `done`
+- Tags: `docs`, `architecture`, `database`
+- Depends on: none
+- Deliverables:
+  - ADR entry in `DECISIONS.md` documenting: `life_areas` table schema, `activities.life_area_id` FK, backfill strategy from `category`, deprecated `category` retention during transition
+  - Clear statement of the additive migration approach and data preservation guarantees
+- Acceptance criteria:
+  - ADR covers table schema (`id`, `user_id`, `name`, `color`, `sort_order`, timestamps)
+  - ADR covers `activities.life_area_id` FK with `on delete set null`
+  - ADR covers unique constraint: `(user_id, lower(trim(name)))`
+  - ADR documents backfill plan: create `life_areas` rows from distinct `category` values, assign deterministic colors, set `life_area_id` on existing activities
+  - ADR explicitly states `category` is kept temporarily as deprecated compatibility field
+  - ADR covers risks and mitigations (name uniqueness, color stability, client/server drift)
+
+### P12-T02 - Update OpenAPI contracts with LifeArea schemas and endpoints
+
+- Status: `done`
+- Tags: `packages/contracts`, `openapi`, `api`
+- Depends on: P12-T01
+- Deliverables:
+  - `LifeArea` schema in `openapi.yaml`: `{ id, userId, name, color?, sortOrder?, createdAt, updatedAt }`
+  - New endpoints: `GET /life-areas` (list), `POST /life-areas` (create, idempotent by name), `GET /life-areas/{lifeAreaId}`
+  - Updated `Activity` schema: add `lifeAreaId: string?` and optionally embedded `lifeArea: LifeArea?`; mark `category` as `deprecated: true`
+  - Updated `CreateActivityRequest` and `UpdateActivityRequest` with `lifeAreaId?: string`
+  - Updated `GET /activities` query params: add `lifeAreaId` filter
+- Acceptance criteria:
+  - `pnpm --filter @tldr/contracts validate` passes
+  - `LifeArea` schema includes all fields from the ADR
+  - `POST /life-areas` documents idempotent create-if-not-exists behavior
+  - `category` field marked deprecated in Activity schemas
+  - Activity list endpoint accepts `lifeAreaId` query parameter
+  - Examples cover at least one success case per new endpoint
+
+### P12-T03 - Add LifeArea domain type and update Activity type
+
+- Status: `done`
+- Tags: `packages/domain`, `domain`
+- Depends on: P12-T01
+- Deliverables:
+  - `LifeArea` type in `packages/domain/src/types.ts`: `{ id, userId, name, color?, sortOrder?, createdAt, updatedAt }`
+  - `Activity` type updated: add `lifeAreaId?: string`, keep `category?: string` with `@deprecated` JSDoc
+  - Export `LifeArea` from package index
+- Acceptance criteria:
+  - `pnpm --filter @tldr/domain typecheck` passes
+  - `pnpm --filter @tldr/domain test` passes (existing tests unbroken)
+  - `LifeArea` type is exported and importable from `@tldr/domain`
+  - `Activity.category` has `@deprecated` JSDoc annotation
+  - `Activity.lifeAreaId` is optional string
+
+### P12-T04 - DB migration: life_areas table + activities.life_area_id + backfill
+
+- Status: `done`
+- Tags: `apps/api`, `database`, `supabase`
+- Depends on: P12-T01
+- Deliverables:
+  - Forward-only SQL migration creating `public.life_areas` table:
+    - `id uuid pk default gen_random_uuid()`
+    - `user_id uuid not null references auth.users(id) on delete cascade`
+    - `name text not null` (trimmed, non-empty)
+    - `color text` (palette key, optional)
+    - `sort_order integer`
+    - `created_at timestamptz default now()`, `updated_at timestamptz default now()`
+  - Unique index on `(user_id, lower(trim(name)))` for case-insensitive per-user uniqueness
+  - New column `activities.life_area_id uuid null references public.life_areas(id) on delete set null`
+  - Index on `activities(user_id, life_area_id)`
+  - Backfill logic: for each user, create `life_areas` row per distinct non-empty `category`, assign deterministic color, set `activities.life_area_id` for matching rows
+  - RLS policies on `life_areas` (match existing activity RLS pattern)
+  - Update `updated_at` trigger on `life_areas`
+  - Update seed data to use life areas
+- Acceptance criteria:
+  - Migration applies cleanly via `pnpm --filter @tldr/api db:migrate` (forward-only)
+  - `life_areas` table exists with correct schema and constraints
+  - Unique index prevents duplicate area names per user (case-insensitive)
+  - Existing activities with `category` values have `life_area_id` populated after backfill
+  - Activities without `category` retain `life_area_id = null`
+  - `category` column is NOT dropped (kept for transition)
+  - Seed data creates life area rows and references them from activities
+  - `db:reset` works cleanly on fresh database
+
+### P12-T05 - Implement /life-areas API routes + update activities endpoints
+
+- Status: `done`
+- Tags: `apps/api`, `api`, `supabase`
+- Depends on: P12-T02, P12-T03, P12-T04
+- Deliverables:
+  - New routes file: `apps/api/src/routes/life-areas.ts`
+    - `GET /life-areas` — list life areas for authenticated user (paginated if applicable)
+    - `POST /life-areas` — create-if-not-exists by name (idempotent); returns existing if name matches (case-insensitive, trimmed)
+    - `GET /life-areas/{lifeAreaId}` — get single life area by ID
+  - Updated `apps/api/src/routes/activities.ts`:
+    - Accept `lifeAreaId` on create and patch, write to `life_area_id`
+    - Support `lifeAreaId` query param on list endpoint for filtering
+    - Continue to read/write `category` for backward compatibility
+  - Updated `apps/api/src/lib/mappers.ts`:
+    - Map `life_area_id` → `lifeAreaId` in Activity responses
+    - Optionally embed `lifeArea` object in Activity responses (join from `life_areas`)
+  - Register life-areas routes in app setup
+- Acceptance criteria:
+  - `pnpm --filter @tldr/api typecheck` passes
+  - `pnpm --filter @tldr/api test` passes (existing + new tests)
+  - `GET /life-areas` returns user-scoped life areas
+  - `POST /life-areas` with existing name returns the existing area (idempotent)
+  - `POST /life-areas` with new name creates and returns new area
+  - `GET /life-areas/{id}` returns 404 for non-existent or other-user areas
+  - Activities can be created/updated with `lifeAreaId`
+  - `GET /activities?lifeAreaId=xxx` filters correctly
+  - All endpoints require authentication
+  - Drift check passes: `pnpm --filter @tldr/contracts validate`
+
+### P12-T06 - Migrate mobile to life areas entity + Life Area dashboard screen
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `data`, `life-areas`, `navigation`
+- Depends on: P12-T05
+- Deliverables:
+  - Data hooks:
+    - `useLifeAreas()` hook (TanStack Query) fetching from `GET /life-areas`
+    - `useLifeArea(lifeAreaId)` hook for single area
+    - Update `useActivitiesByLifeArea` to group by `lifeAreaId` + fetched life area metadata instead of category strings
+    - Graceful fallback: `lifeAreaId == null` → "Other"; missing life area → placeholder with fallback color
+  - Create flow update:
+    - In `CreateActivitySheet`, when user types a new area name: call `POST /life-areas` (idempotent) → get `lifeAreaId` → create activity with `lifeAreaId`
+    - Existing "skip" behavior preserved (activity created with null `lifeAreaId`)
+  - Edit flow update:
+    - Replace free-text category editing with a picker: choose existing life area, create new one by name, or set to "None/Other" (null)
+  - New screen: `apps/mobile/app/life-area/[id].tsx`
+    - Hero: area name + color accent
+    - Summary: simple presence framing (last touched across area, "touched this week" subtle)
+    - Sections: activities in area grouped by state (Active / Ideas / Completed / Archived) with existing card components
+    - Entry points: tapping a life area header on Overview / All Activities navigates here
+  - Navigation updates: life area headers become tappable links
+- Acceptance criteria:
+  - Overview and All Activities grouping driven by `lifeAreaId` + `life_areas` metadata (not category strings)
+  - Create flow still allows typing new area names (same UX, now backed by entity)
+  - Edit flow uses picker for existing areas + inline create for new ones
+  - Life Area dashboard screen exists at `app/life-area/[id].tsx` and is navigable
+  - Dashboard shows activities grouped by state with area color accent
+  - Fallback to "Other" for null/missing life area references
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
+### P12-T07 - Update tests and seed data for life areas
+
+- Status: `done`
+- Tags: `apps/api`, `apps/mobile`, `packages/contracts`, `quality`
+- Depends on: P12-T05, P12-T06
+- Deliverables:
+  - API route tests for `/life-areas` (list, create idempotent, get, 404 cases)
+  - API tests for activity create/patch with `lifeAreaId` and list filtering by `lifeAreaId`
+  - Mobile grouping logic tests updated for ID-based grouping model
+  - Contracts validation passing with all new schemas/endpoints
+  - Seed data updated if needed to ensure life areas are exercised across all screen states
+- Acceptance criteria:
+  - `pnpm --filter @tldr/api test` passes with new life area route tests
+  - `pnpm --filter @tldr/contracts validate` passes
+  - `pnpm --filter @tldr/domain typecheck` passes
+  - `pnpm --filter @tldr/domain test` passes
+  - `pnpm -r typecheck` passes
+  - `pnpm -r test` passes
+  - Life area CRUD is covered by at least: list, create, create-idempotent, get, get-404
+  - Activity filtering by `lifeAreaId` is covered
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

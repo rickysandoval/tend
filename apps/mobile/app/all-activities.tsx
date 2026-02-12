@@ -15,12 +15,13 @@
 import { useState, useMemo, useCallback } from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
 import { useRouter, Stack } from "expo-router";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useActivitiesByLifeArea } from "@/hooks/use-life-areas";
-import { groupActivitiesByLifeArea, getLifeAreaColor } from "@/lib/life-areas";
+import { groupActivitiesByLifeArea } from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/activity-helpers";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import type { Activity, ActivityState } from "@/lib/api/types";
@@ -62,7 +63,7 @@ const STATE_LABELS: Record<ActivityState, string> = {
 
 export default function AllActivitiesScreen() {
   const router = useRouter();
-  const { areas, allActivities, isLoading, isError, error, refetch } =
+  const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
     useActivitiesByLifeArea();
 
   const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
@@ -74,8 +75,8 @@ export default function AllActivitiesScreen() {
         ? allActivities
         : allActivities.filter((a) => a.state === activeFilter);
 
-    return groupActivitiesByLifeArea(filtered);
-  }, [allActivities, activeFilter]);
+    return groupActivitiesByLifeArea(filtered, lifeAreas);
+  }, [allActivities, activeFilter, lifeAreas]);
 
   // Count per filter for badge display
   const filterCounts = useMemo(() => {
@@ -95,6 +96,13 @@ export default function AllActivitiesScreen() {
   const handleActivityPress = useCallback(
     (activityId: string) => {
       router.push(`/activity/${activityId}`);
+    },
+    [router]
+  );
+
+  const handleAreaPress = useCallback(
+    (lifeAreaId: string) => {
+      router.push(`/life-area/${lifeAreaId}`);
     },
     [router]
   );
@@ -180,20 +188,36 @@ export default function AllActivitiesScreen() {
           </View>
         ) : (
           filteredAreas.map((area) => (
-            <View key={area.name} style={styles.areaSection}>
-              {/* Area header with accent */}
-              <View style={styles.areaHeader}>
+            <View key={area.id ?? area.name} style={styles.areaSection}>
+              {/* Area header with accent — tappable when area has a backend ID */}
+              <Pressable
+                style={styles.areaHeader}
+                onPress={area.id ? () => handleAreaPress(area.id!) : undefined}
+                disabled={!area.id}
+                accessibilityRole={area.id ? "link" : "none"}
+                accessibilityLabel={area.id ? `View ${area.name} life area` : undefined}
+              >
                 <View
                   style={[
                     styles.areaAccentDot,
                     { backgroundColor: area.color.accent },
                   ]}
                 />
-                <Text style={styles.areaName}>{area.name}</Text>
+                <Text style={[styles.areaName, area.id && styles.areaNameLink]}>
+                  {area.name}
+                </Text>
                 <Text style={styles.areaCount}>
                   {area.activityCount}
                 </Text>
-              </View>
+                {area.id ? (
+                  <FontAwesome
+                    name="chevron-right"
+                    size={10}
+                    color={Colors.light.textMuted}
+                    style={styles.areaChevron}
+                  />
+                ) : null}
+              </Pressable>
 
               {/* Activity cards */}
               {area.activities.map((activity) => (
@@ -315,9 +339,16 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     flex: 1,
   },
+  areaNameLink: {
+    textDecorationLine: "underline",
+    textDecorationStyle: "dotted",
+  },
   areaCount: {
     ...Typography.metadata,
     color: Colors.light.textMuted,
+  },
+  areaChevron: {
+    marginLeft: Spacing.xs,
   },
 
   // ─── Activity Card ────────────────────────────────
