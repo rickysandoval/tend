@@ -1,10 +1,18 @@
-import { describe, it, expect, beforeAll } from "vitest";
-import jwt from "jsonwebtoken";
-import { buildServer } from "../server.js";
-import type { FastifyInstance } from "fastify";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 
 const TEST_JWT_SECRET =
   "super-secret-jwt-token-with-at-least-32-characters-long";
+
+// Pin the JWT secret before config.ts is evaluated so the test is
+// environment-independent (works on Railway where the real secret is set).
+vi.hoisted(() => {
+  process.env.SUPABASE_JWT_SECRET =
+    "super-secret-jwt-token-with-at-least-32-characters-long";
+});
+
+import jwt from "jsonwebtoken";
+import { buildServer } from "../server.js";
+import type { FastifyInstance } from "fastify";
 
 function makeToken(
   payload: Record<string, unknown>,
