@@ -17,9 +17,9 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tend-api.up.railway.app",
-        "EXPO_PUBLIC_SUPABASE_URL": "https://placeholder.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "placeholder"
+        "EXPO_PUBLIC_API_URL": "https://tldrapi-production-715f.up.railway.app",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://stovvbejdxsxewyprrby.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_VK6a0Q72NiYXuoo_qJ2Ncw_nBqKs81k"
       }
     },
     "production": {
