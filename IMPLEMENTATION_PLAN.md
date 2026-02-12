@@ -106,6 +106,34 @@ Acceptance criteria:
 - Core flows have clear, neutral feedback on success/failure.
 - No punitive language or forced flows in primary interactions.
 
+## Phase 13 - Go Live (Tend Android APK)
+
+Scope:
+- Add production authentication (Google Sign-In via Supabase Auth) to the mobile app.
+- Configure Expo for production Android builds (EAS Build, APK sideloading).
+- Set up production infrastructure (remote Supabase, Railway API hosting).
+- Rename app to "Tend" across user-facing surfaces.
+
+Outputs:
+- Login screen with Google Sign-In, session persistence, logout.
+- EAS build config producing installable Android APK.
+- Production API deployed and accessible.
+- Production Supabase with all migrations applied.
+
+Acceptance criteria:
+- APK installs on a real Android device.
+- Google Sign-In flow completes end-to-end.
+- User data persists across app restarts.
+- API auth middleware works with production Supabase JWTs (zero API changes).
+- Dev auth (`useDevAuth`) still works for local development.
+- Security checklist in RUNBOOK.md §14 verified.
+
+Notes:
+- This phase includes human-manual infrastructure tasks (Supabase, Google Cloud Console, Railway) alongside agent code tasks.
+- Agent tasks (P13-T04, P13-T05) use environment variables and can proceed without production credentials.
+- Human tasks (P13-T01–T03, P13-T06) provide the actual production values and run the first build.
+- Reference: `LAUNCH_PLAN.md` for full strategic context, `RUNBOOK.md` §11–14 for production ops.
+
 ## Parallelization Triggers (Later)
 
 Parallel multi-agent mode is allowed after:

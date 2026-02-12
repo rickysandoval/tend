@@ -885,11 +885,165 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Life area CRUD is covered by at least: list, create, create-idempotent, get, get-404
   - Activity filtering by `lifeAreaId` is covered
 
+## Phase 13 — Go Live (Tend Android APK)
+
+> Reference: `LAUNCH_PLAN.md` for full context, `RUNBOOK.md` §11–14 for production ops.
+> This phase has both **human-manual** tasks (infrastructure setup) and **agent** tasks (code changes).
+> Human tasks provide configuration values that agent tasks consume via environment variables.
+> Agent tasks can proceed independently — they reference env vars, not hardcoded values.
+
+### P13-T01 - Provision remote Supabase project + configure Google Auth provider
+
+- Status: `todo`
+- Tags: `infrastructure`, `human-manual`
+- Depends on: none
+- Owner: **Human**
+- Deliverables:
+  - Hosted Supabase project on supabase.com (free tier)
+  - All migrations pushed to remote via `supabase db push`
+  - Google Auth provider enabled in Supabase dashboard
+  - Production values noted: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`
+- Acceptance criteria:
+  - `supabase db push` succeeds and tables are visible in Supabase dashboard
+  - Google provider is enabled in Authentication → Providers
+  - Supabase redirect URL is noted (needed for Google Cloud Console)
+- Steps: See `LAUNCH_PLAN.md` → "Infrastructure Setup" → §1
+
+### P13-T02 - Configure Google OAuth credentials for Sign-In
+
+- Status: `todo`
+- Tags: `infrastructure`, `human-manual`
+- Depends on: P13-T01
+- Owner: **Human**
+- Deliverables:
+  - OAuth 2.0 client created in Google Cloud Console (Web application type)
+  - Supabase auth redirect URI added as authorized redirect
+  - Client ID and secret added to Supabase Google provider config
+  - OAuth consent screen in "Testing" mode with test user emails added
+- Acceptance criteria:
+  - Google Cloud Console shows the OAuth client with correct redirect URI
+  - Supabase Google provider has the client ID and secret saved
+  - Consent screen is in "Testing" mode (up to 100 test users)
+- Steps: See `LAUNCH_PLAN.md` → "Infrastructure Setup" → §1 step 4
+
+### P13-T03 - Deploy API to Railway
+
+- Status: `todo`
+- Tags: `infrastructure`, `human-manual`
+- Depends on: P13-T01
+- Owner: **Human**
+- Deliverables:
+  - Railway project created, connected to GitHub repo
+  - API service configured with correct build/start commands
+  - All required env vars set (see `RUNBOOK.md` §11)
+  - `/health` endpoint responds successfully
+- Acceptance criteria:
+  - `curl https://<railway-url>/health` returns 200
+  - `/dev/auth` returns 404 or is not registered (confirming `NODE_ENV=production`)
+  - Production API URL noted for mobile config
+- Steps: See `LAUNCH_PLAN.md` → "Infrastructure Setup" → §2
+
+### P13-T04 - Configure Expo for production builds + rename to Tend
+
+- Status: `done`
+- Tags: `apps/mobile`, `build`, `infrastructure`
+- Depends on: none (uses env vars, not hardcoded values)
+- Owner: **Agent**
+- Deliverables:
+  - `eas.json` with build profiles: `development`, `preview` (APK for sideloading), `production` (AAB for store, later)
+  - `app.json` updated (or converted to `app.config.js`) with:
+    - App name: "Tend"
+    - Android package name (e.g., `com.tend.app`)
+    - Deep link scheme: `tend`
+    - `extra` block reading `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` from environment
+  - `apps/mobile/lib/api-client.ts` updated to reliably read API URL from `Constants.expoConfig.extra.apiUrl` with localhost fallback for dev
+  - User-facing app name references updated to "Tend"
+- Acceptance criteria:
+  - `eas.json` exists with `preview` profile that builds an APK (`buildType: "apk"` or `distribution: "internal"`)
+  - App config provides `extra.apiUrl`, `extra.supabaseUrl`, `extra.supabaseAnonKey` from env vars
+  - `api-client.ts` uses the configured API URL (not hardcoded localhost in production)
+  - Deep link scheme `tend://` is configured in app config
+  - App displays "Tend" as its name
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
+### P13-T05 - Add Supabase Auth + Google Sign-In to mobile app
+
+- Status: `done`
+- Tags: `apps/mobile`, `auth`, `supabase`
+- Depends on: P13-T04
+- Owner: **Agent**
+- Deliverables:
+  - Dependencies added: `@supabase/supabase-js`, `expo-secure-store`, `expo-auth-session`, `expo-web-browser`
+  - Supabase client module (`apps/mobile/lib/supabase.ts`):
+    - Configured with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from app config
+    - Uses `expo-secure-store` as storage adapter for session persistence
+  - Auth context/provider (`apps/mobile/contexts/auth.tsx` or similar):
+    - Tracks session state (loading, authenticated, unauthenticated)
+    - Restores session from SecureStore on app launch
+    - Listens to Supabase auth state changes
+    - Exposes `session`, `user`, `signIn()`, `signOut()`, `isLoading`
+  - Login screen (`apps/mobile/app/login.tsx` or equivalent):
+    - Calm design matching Tend's visual language
+    - Single "Sign in with Google" button
+    - Uses `expo-auth-session` for browser-based Google OAuth → passes ID token to `supabase.auth.signInWithIdToken()`
+    - Error state with gentle message and retry
+    - Loading state during auth flow
+  - Token integration with API client:
+    - `api-client.ts` reads access token from Supabase session (replaces manual `_authToken` setter)
+    - Token refresh handled automatically by Supabase client
+  - Auth gating in root layout (`app/_layout.tsx`):
+    - No session → show login screen
+    - Valid session → show main app (tabs)
+    - Loading state while checking session → show splash/loading
+  - Logout:
+    - Logout button accessible from the app (e.g., Overview header or temporary profile area)
+    - Calls `supabase.auth.signOut()`, clears session, returns to login screen
+  - Dev auth compatibility:
+    - `useDevAuth` continues to work when `__DEV__` is true (local dev with `POST /dev/auth`)
+    - Production path uses Supabase Auth exclusively
+    - Both flows produce valid JWTs that the API middleware accepts
+- Acceptance criteria:
+  - App shows login screen when no session exists
+  - "Sign in with Google" opens browser-based Google auth flow
+  - After successful sign-in, app shows the main tabs with user's data
+  - Session persists across app restarts (SecureStore)
+  - Logout returns to login screen and clears session
+  - API calls include the Supabase JWT as `Authorization: Bearer <token>`
+  - Dev mode still works with `useDevAuth` (local API + test token)
+  - `pnpm --filter @tldr/mobile typecheck` passes
+  - No changes to API auth middleware, routes, contracts, or domain
+
+### P13-T06 - First EAS Build → APK → install + smoke test
+
+- Status: `todo`
+- Tags: `infrastructure`, `human-manual`
+- Depends on: P13-T01, P13-T02, P13-T03, P13-T04, P13-T05
+- Owner: **Human**
+- Deliverables:
+  - EAS CLI configured and authenticated (`eas login`)
+  - Environment variables set for preview build (`EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`)
+  - `eas build --platform android --profile preview` completes successfully
+  - APK downloaded and installed on Android device
+  - Smoke test passed:
+    - App opens to login screen
+    - Google Sign-In flow completes
+    - Activities load (empty state, since production DB is fresh)
+    - Create an activity → it persists
+    - Kill and reopen app → session persists, data loads
+    - Sign out → returns to login
+- Acceptance criteria:
+  - APK installs and runs on a real Android device
+  - Full auth round-trip works (sign in → use app → sign out)
+  - Data persists across app restarts
+  - Security checklist in `RUNBOOK.md` §14 is verified
+- Steps: See `LAUNCH_PLAN.md` → "Infrastructure Setup" → §3 (manual steps)
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.
 - Update ticket status as soon as work starts/pauses/completes.
 - If blocked, set status to `blocked` and write the blocker clearly.
+- **Human-manual tickets**: Agents should skip these. They are tracked here for sequencing visibility but are executed by the human developer.
 - At completion, attach:
   - files changed
   - tests run

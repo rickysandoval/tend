@@ -1,5 +1,5 @@
 /**
- * Typography scale for the TLDR app.
+ * Typography scale for the Tend app.
  *
  * Four distinct levels creating visible rhythm:
  *   - Hero: Activity names on detail screen, emotional anchor

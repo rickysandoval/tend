@@ -388,3 +388,178 @@ This is the end of Phase 12. All tickets are done. A future cleanup ticket can:
 2. Migrate `ThisWeekCard` and `WhatsNextSection` to use `lifeAreaId`
 3. Add a dedicated Life Area dashboard screen (`/life-area/[id]`)
 
+---
+
+## Handoff Entry — P13-T04: Configure Expo for production builds + rename to Tend
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase13
+- Branch name: main
+- Primary ticket ID(s): `P13-T04`
+- Related docs reviewed: `ARCHITECTURE.md`, `DECISIONS.md` (ADR-0015), `IMPLEMENTATION_PLAN.md`, `TASKS.md`, `LAUNCH_PLAN.md`, `RUNBOOK.md`
+
+### 1) Objective and Scope
+
+- Goal: Configure Expo for production Android builds (EAS Build), rename app to "Tend", wire environment-driven API URL + Supabase config, set up deep link scheme.
+- In-scope: `apps/mobile` build config and client-side URL resolution only.
+- Out-of-scope: API changes, DB changes, Supabase Auth implementation (that's P13-T05).
+
+### 2) Current Status Snapshot
+
+- `P13-T04`: `done`
+
+### 3) Changes Made
+
+- Files changed:
+  - `apps/mobile/eas.json` (new) — EAS Build profiles: `development`, `preview` (APK, internal distribution), `production` (AAB)
+  - `apps/mobile/app.config.js` (new, replaces `app.json`) — Dynamic Expo config with env-driven `extra` block
+  - `apps/mobile/app.json` (deleted) — Replaced by `app.config.js`
+  - `apps/mobile/hooks/use-dev-auth.ts` — Uses config-driven API URL instead of hardcoded `localhost:3001`
+  - `apps/mobile/lib/api-client.ts` — Comment rename only (TLDR → Tend)
+  - `apps/mobile/constants/Typography.ts` — Comment rename (TLDR → Tend)
+  - `apps/mobile/constants/Colors.ts` — Comment rename (TLDR → Tend)
+  - `apps/mobile/constants/Spacing.ts` — Comment rename (TLDR → Tend)
+  - `apps/mobile/constants/index.ts` — Comment rename (TLDR → Tend)
+  - `TASKS.md` — P13-T04 marked `done`
+
+- Why each change was made:
+  - `eas.json`: Provides build profiles for EAS Build. `preview` profile creates an APK for sideloading with production env vars as placeholders (to be replaced with real values at build time).
+  - `app.config.js`: Converts static `app.json` to dynamic config so environment variables (`EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`) are injected at build time. Sets app name to "Tend", scheme to "tend", Android package to `com.tend.app`.
+  - `use-dev-auth.ts`: Dev auth hook now reads API URL from config (consistent with `api-client.ts`) instead of a separate hardcoded constant.
+  - Comment renames: Consistency — all internal references now say "Tend" instead of "TLDR".
+
+- Contract or schema changes:
+  - OpenAPI updated? No
+  - DB migration added? No
+  - Domain invariant changed? No
+
+### 4) Validation Evidence
+
+- Commands run:
+  - `pnpm --filter @tldr/mobile typecheck` → pass
+  - `pnpm -r --if-present typecheck` → pass (all packages)
+  - `pnpm -r --if-present test` → pass (all 77 API tests, domain tests, mobile tests)
+
+### 5) Risks, Blockers, and Assumptions
+
+- Risks: `eas.json` `preview` env vars contain placeholder values. Human must replace with real production values before building.
+- Assumptions: `expo-secure-store` plugin will be added to `app.config.js` in P13-T05 when the package is installed.
+- Blockers: None.
+
+### 6) Next Action
+
+- Recommended next ticket: `P13-T05` — Add Supabase Auth + Google Sign-In to mobile app
+- First concrete step: Install dependencies (`@supabase/supabase-js`, `expo-secure-store`, `expo-auth-session`, `expo-web-browser`), then create Supabase client module at `apps/mobile/lib/supabase.ts`.
+
+---
+
+## Handoff Entry — P13-T05: Add Supabase Auth + Google Sign-In to mobile app
+
+- Date: 2026-02-11
+- Agent/session identifier: cursor-agent-phase13
+- Branch name: main
+- Primary ticket ID(s): `P13-T05`
+- Related docs reviewed: `ARCHITECTURE.md`, `DECISIONS.md` (ADR-0015), `IMPLEMENTATION_PLAN.md`, `TASKS.md`, `LAUNCH_PLAN.md`, `RUNBOOK.md`
+
+### 1) Objective and Scope
+
+- Goal: Add Supabase Auth with Google Sign-In to the mobile app, including session persistence, auth gating, login screen, logout, and dev auth compatibility.
+- In-scope: `apps/mobile` only — new auth modules, login screen, layout auth gating, logout button, dev/prod mode split.
+- Out-of-scope: API auth middleware (already works), contracts/schema (no changes), domain types (no changes).
+
+### 2) Current Status Snapshot
+
+- `P13-T04`: `done`
+- `P13-T05`: `done`
+
+### 3) Changes Made
+
+- Files changed:
+  - `apps/mobile/package.json` — Added dependencies: `@supabase/supabase-js`, `expo-secure-store`, `expo-auth-session`, `expo-web-browser`, `expo-crypto`
+  - `apps/mobile/app.config.js` — Added `expo-secure-store` plugin
+  - `apps/mobile/lib/supabase.ts` (new) — Supabase client singleton with SecureStore adapter (native) and localStorage adapter (web), configured from `app.config.js` extra block
+  - `apps/mobile/contexts/auth.tsx` (new) — Auth context/provider managing Supabase session lifecycle: restore from SecureStore, listen to auth state changes, Google OAuth via `signInWithOAuth` + `expo-web-browser`, signOut, token sync with api-client (production only)
+  - `apps/mobile/app/login.tsx` (new) — Calm login screen matching Tend's design language: app name, tagline, single "Sign in with Google" button, error state with retry, privacy footer
+  - `apps/mobile/app/_layout.tsx` — Rewired auth gating: `AuthProvider` wraps everything, dev mode uses `DevAppContent` (existing `useDevAuth`), production uses `ProdAppContent` (Supabase session → login redirect or main app). Added `Stack.Screen` entries for `login`, `all-activities`, `life-area/[id]`.
+  - `apps/mobile/app/(tabs)/_layout.tsx` — Added sign-out button in Overview header (production only, hidden in dev)
+  - `apps/mobile/hooks/use-dev-auth.ts` — Updated to read API URL from config instead of hardcoded localhost
+  - `TASKS.md` — P13-T05 marked `done`
+
+- Why each change was made:
+  - `supabase.ts`: Provides a single Supabase client instance for the entire app. Uses `expo-secure-store` on native for encrypted session persistence, `localStorage` on web. Reads config from `app.config.js` extra block (env-driven).
+  - `contexts/auth.tsx`: Central auth state management. Restores session on mount, subscribes to auth changes, provides `signIn()` (Google OAuth via browser), `signOut()`. Keeps `api-client.ts` auth token in sync in production. Skips token sync in dev (useDevAuth handles it).
+  - `login.tsx`: Production login screen. Calm design with "Tend" branding and a single Google Sign-In button. Error handling with gentle retry messaging.
+  - `_layout.tsx`: Conditional rendering based on `__DEV__`: dev mode uses `useDevAuth` (unchanged behavior), production mode gates on Supabase session (no session → redirect to login, valid session → tabs).
+  - Tab layout sign-out: Sign-out icon button in Overview header right, only rendered in production mode. Calls `supabase.auth.signOut()`.
+  - `use-dev-auth.ts`: API URL now reads from config (consistent with api-client) instead of a separate hardcoded constant.
+
+- Contract or schema changes:
+  - OpenAPI updated? No
+  - DB migration added? No
+  - Domain invariant changed? No
+
+### 4) Validation Evidence
+
+- Commands run:
+  - `pnpm --filter @tldr/mobile typecheck` → pass
+  - `pnpm -r --if-present typecheck` → pass (all packages)
+  - `pnpm -r --if-present test` → pass (77 API tests + domain + mobile all green)
+
+### 5) Risks, Blockers, and Assumptions
+
+- Risks:
+  - Google OAuth flow requires production Supabase + Google Cloud Console configuration (human-manual tasks P13-T01, P13-T02). Without these, the "Sign in with Google" button will fail in production builds.
+  - `expo-web-browser`'s `openAuthSessionAsync` behavior may vary slightly across Android versions; tested pattern matches Supabase's official recommendation.
+  - Token fragments in the redirect URL (`#access_token=...`) depend on Supabase Auth redirect behavior; this is the standard approach recommended by Supabase docs.
+
+- Assumptions:
+  - Supabase Auth's `signInWithOAuth` + `setSession` pattern produces valid JWTs that the existing API auth middleware accepts (same HS256 signing key, same JWT format). Per ADR-0015, this requires zero API changes.
+  - `makeRedirectUri({ scheme: "tend" })` produces a valid redirect URI that matches the deep link scheme configured in `app.config.js`.
+  - The human will configure the production Supabase Google provider and Google Cloud Console OAuth credentials before the first EAS build (P13-T01, P13-T02).
+
+- Blockers: None for the agent tasks. P13-T06 (first EAS build) depends on human infrastructure tasks P13-T01, P13-T02, P13-T03.
+
+### 6) Next Action
+
+- Recommended next step: Human picks up P13-T01, P13-T02, P13-T03 (infrastructure setup), then P13-T06 (first EAS build + smoke test). All agent work for Phase 13 is complete.
+- The human should:
+  1. Provision remote Supabase project (P13-T01)
+  2. Configure Google OAuth credentials (P13-T02)
+  3. Deploy API to Railway (P13-T03)
+  4. Update `eas.json` preview env vars with real production values
+  5. Run `eas build --platform android --profile preview` (P13-T06)
+  6. Install APK on device and smoke test the full auth flow
+
+### 7) Architecture Decisions
+
+- No new ADRs needed. Implementation follows ADR-0015 (Production Auth via Google Sign-In) exactly.
+- Auth approach: `signInWithOAuth` + `openAuthSessionAsync` (browser-based, Supabase-recommended) rather than `signInWithIdToken` (which would require native Google Sign-In library).
+- Dev/prod split: conditional rendering at `_layout.tsx` level keeps both paths clean and non-interfering. `AuthProvider` wraps both but token sync is guarded by `__DEV__`.
+
+---
+
+## Phase 13 Agent Work Complete
+
+**Phase:** Phase 13 — Go Live (Tend Android APK)
+**Agent tickets completed:** P13-T04, P13-T05
+**Date:** 2026-02-11
+
+### Summary
+
+Both agent tickets for Phase 13 are complete:
+- **P13-T04**: Expo configured for production builds with EAS Build profiles, env-driven config, `tend://` deep link scheme, app renamed to "Tend", Android package `com.tend.app`.
+- **P13-T05**: Supabase Auth integrated with Google Sign-In (browser-based OAuth), session persistence via SecureStore, auth-gated layout, calm login screen, sign-out button, dev auth preserved.
+
+### Remaining Human Tasks
+
+| Ticket | Description | Status |
+|--------|-------------|--------|
+| P13-T01 | Provision remote Supabase + Google Auth provider | `todo` (human) |
+| P13-T02 | Configure Google OAuth credentials | `todo` (human) |
+| P13-T03 | Deploy API to Railway | `todo` (human) |
+| P13-T06 | First EAS Build → APK → smoke test | `todo` (human, depends on T01-T05) |
+
+### End of Phase 13 Agent Work
+
+Per workflow rules, this is an end-of-phase pause for agent work. The remaining tickets (P13-T01, T02, T03, T06) are human-manual infrastructure tasks. The human should follow `LAUNCH_PLAN.md` for step-by-step instructions.
+

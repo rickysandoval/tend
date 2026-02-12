@@ -1,0 +1,50 @@
+/**
+ * Expo app configuration for Tend.
+ *
+ * Environment variables (set via eas.json env or shell):
+ *  - EXPO_PUBLIC_API_URL        — Production API base URL
+ *  - EXPO_PUBLIC_SUPABASE_URL   — Production Supabase URL
+ *  - EXPO_PUBLIC_SUPABASE_ANON_KEY — Supabase anon key (safe for client)
+ *  - EXPO_PUBLIC_USE_SUPABASE_AUTH — Set to "true" to test Supabase auth in dev
+ *
+ * In local dev (no env vars set), falls back to localhost defaults.
+ */
+
+const IS_DEV = process.env.APP_VARIANT === "development";
+
+/** @type {import('expo/config').ExpoConfig} */
+const config = {
+  name: IS_DEV ? "Tend (Dev)" : "Tend",
+  slug: "tend",
+  version: "1.0.0",
+  orientation: "portrait",
+  scheme: "tend",
+  newArchEnabled: true,
+  android: {
+    edgeToEdgeEnabled: true,
+    package: "com.tend.app",
+  },
+  web: {
+    bundler: "metro",
+    output: "static",
+  },
+  plugins: ["expo-router", "expo-secure-store"],
+  experiments: {
+    typedRoutes: true,
+  },
+  extra: {
+    apiUrl:
+      process.env.EXPO_PUBLIC_API_URL || "http://localhost:3001",
+    supabaseUrl:
+      process.env.EXPO_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321",
+    supabaseAnonKey:
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "",
+    useSupabaseAuth:
+      process.env.EXPO_PUBLIC_USE_SUPABASE_AUTH || "",
+    eas: {
+      projectId: process.env.EAS_PROJECT_ID || "",
+    },
+  },
+};
+
+export default { expo: config };

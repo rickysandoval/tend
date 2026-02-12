@@ -1,5 +1,5 @@
 /**
- * Lightweight HTTP client for the TLDR API.
+ * Lightweight HTTP client for the Tend API.
  *
  * Responsibilities:
  *  - Base URL management
@@ -29,12 +29,28 @@ function getApiBaseUrl(): string {
 
 let _authToken: string | null = null;
 
+/** Callback invoked when the API returns 401, signaling the token is stale. */
+let _onUnauthorized: (() => void) | null = null;
+
 export function setAuthToken(token: string | null): void {
   _authToken = token;
 }
 
 export function getAuthToken(): string | null {
   return _authToken;
+}
+
+/**
+ * Register a handler for 401 responses (e.g. trigger session refresh or sign-out).
+ * Returns an unsubscribe function.
+ */
+export function onUnauthorized(handler: () => void): () => void {
+  _onUnauthorized = handler;
+  return () => {
+    if (_onUnauthorized === handler) {
+      _onUnauthorized = null;
+    }
+  };
 }
 
 // --- API Error class ---
@@ -106,6 +122,11 @@ export async function apiFetch<T>(
   const json = await response.json();
 
   if (!response.ok) {
+    // If the API says our token is invalid, notify the auth layer so it can
+    // refresh the session or sign the user out instead of silently failing.
+    if (response.status === 401 && _authToken && _onUnauthorized) {
+      _onUnauthorized();
+    }
     throw new ApiError(response.status, json as ErrorResponse);
   }
 

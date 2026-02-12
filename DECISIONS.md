@@ -234,3 +234,32 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - A future cleanup ticket will drop `category` once mobile is fully migrated and the field is no longer read.
   - Mobile color rendering should prefer `life_areas.color` (stored); fall back to deterministic hashing only when color is null.
   - Name uniqueness is enforced at DB level — API must handle the unique constraint violation gracefully (return existing area on conflict).
+
+## ADR-0015: Production Auth via Google Sign-In (Supabase Auth)
+
+- Status: Accepted
+- Date: 2026-02-11
+- Context:
+  - The app needs authentication before going live on a real device. Without it, all API calls from a production build return 401.
+  - Currently, a dev-only `POST /dev/auth` endpoint returns test JWTs. This is disabled when `NODE_ENV=production`.
+  - The API auth middleware already validates Supabase-issued JWTs (HS256). Any valid Supabase JWT works — the middleware doesn't care how the user authenticated.
+  - The app already has a Google Cloud project for Calendar integration (separate OAuth flow, separate scopes).
+- Decision:
+  - Use Supabase Auth with Google as the identity provider for user sign-in.
+  - Mobile app uses `@supabase/supabase-js` with `expo-secure-store` for session persistence.
+  - Sign-in flow: Google Sign-In (browser-based via `expo-auth-session`) → Google ID token → `supabase.auth.signInWithIdToken()` → Supabase session JWT.
+  - The Supabase session JWT is sent as `Authorization: Bearer <token>` on all API requests — same as today's dev tokens.
+  - API auth middleware requires zero changes (already validates Supabase JWTs).
+  - Dev auth (`useDevAuth` + `POST /dev/auth`) continues to work in `__DEV__` mode for local development.
+  - Deep linking scheme (`tend://`) configured for OAuth callback redirect.
+- Alternatives considered:
+  - Email + password via Supabase Auth: Simpler setup, but weaker security posture (passwords in our trust boundary). Google handles credential storage, 2FA, brute-force protection. Rejected for security reasons.
+  - Custom auth (self-hosted): Rejected — unnecessary complexity for a personal app. Supabase Auth is already in the stack.
+  - Firebase Auth: Rejected — adds a new vendor dependency when Supabase Auth is already available.
+- Consequences:
+  - Google OAuth consent screen must be configured in Google Cloud Console (can be "Testing" mode for personal use + up to 100 test users).
+  - Supabase dashboard must have Google provider enabled with the OAuth client ID/secret.
+  - Two separate Google OAuth flows coexist: identity (Supabase Auth, `openid profile email` scopes) and calendar access (direct OAuth, `calendar.events.readonly` scope). They use the same Google Cloud project but are independent flows.
+  - Mobile app adds dependencies: `@supabase/supabase-js`, `expo-secure-store`, `expo-auth-session`, `expo-web-browser`.
+  - A login screen is added to the mobile app. The app gates on auth state: no session → login screen; valid session → main app.
+  - When friends test, they sign in with their own Google account. Multi-user data isolation already works (all queries are user-scoped).

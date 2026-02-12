@@ -14,6 +14,11 @@ ios/
 android/
 expo-env.d.ts
 
+# Signing / credentials (never commit)
+google-services.json
+*.keystore
+*.jks
+
 # Local UX exploratory testing artifacts
 UX_TEST_REPORT.md
 ux-test-screenshots/

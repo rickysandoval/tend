@@ -1,5 +1,5 @@
 /**
- * Spacing constants for the TLDR app.
+ * Spacing constants for the Tend app.
  *
  * Provides consistent spacing at three levels:
  *   - Base scale: generic spacing primitives (xs through xxxl)

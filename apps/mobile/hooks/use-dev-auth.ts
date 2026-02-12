@@ -3,9 +3,12 @@
  * Returns { ready } — wait for it before rendering data-dependent UI.
  */
 import { useEffect, useState } from "react";
+import Constants from "expo-constants";
 import { setAuthToken } from "@/lib/api-client";
 
-const API_URL = "http://localhost:3001";
+const API_URL =
+  (Constants.expoConfig?.extra as Record<string, string> | undefined)?.apiUrl ||
+  "http://localhost:3001";
 
 export function useDevAuth() {
   const [ready, setReady] = useState(false);

@@ -1,5 +1,5 @@
 /**
- * Color tokens for the TLDR app.
+ * Color tokens for the Tend app.
  *
  * Includes:
  *   - Core palette: text, surface, accent, semantic colors

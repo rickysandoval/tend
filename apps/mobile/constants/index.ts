@@ -1,5 +1,5 @@
 /**
- * Design tokens — single import point for the TLDR design system.
+ * Design tokens — single import point for the Tend design system.
  *
  * Usage:
  *   import { Colors, Typography, Spacing, LifeAreaColors } from '@/constants';
