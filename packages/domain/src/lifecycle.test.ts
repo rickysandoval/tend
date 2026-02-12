@@ -5,7 +5,7 @@ import {
   assertValidObjectiveTransition,
   canTransitionActivityState,
   canTransitionObjectiveStatus
-} from "./lifecycle";
+} from "./lifecycle.js";
 
 describe("activity lifecycle transitions", () => {
   it("allows expected happy-path transitions", () => {

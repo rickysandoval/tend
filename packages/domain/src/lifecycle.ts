@@ -1,4 +1,4 @@
-import type { ActivityState, ObjectiveStatus } from "./types";
+import type { ActivityState, ObjectiveStatus } from "./types.js";
 
 const ACTIVITY_TRANSITIONS: Readonly<Record<ActivityState, ReadonlySet<ActivityState>>> = {
   idea: new Set<ActivityState>(["active", "archived"]),
