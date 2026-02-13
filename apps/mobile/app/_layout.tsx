@@ -77,13 +77,25 @@ function DevAuthGate({ children }: { children: React.ReactNode }) {
 }
 
 // ---------------------------------------------------------------------------
-// Supabase mode: show loading while session is restoring
+// Supabase mode: show loading while session is restoring,
+// and don't render app content until auth state is resolved.
+// This prevents query hooks from firing before auth is established.
 // ---------------------------------------------------------------------------
 
 function SupabaseAuthGate({ children }: { children: React.ReactNode }) {
-  const { isLoading } = useProtectedRoute();
+  const { session, isLoading } = useAuth();
+  const segments = useSegments();
 
+  useProtectedRoute();
+
+  // Still loading — show spinner
   if (isLoading) {
+    return <LoadingScreen />;
+  }
+
+  // No session and not yet on login screen — block rendering while redirect fires
+  const onLoginScreen = segments[0] === "login";
+  if (!session && !onLoginScreen) {
     return <LoadingScreen />;
   }
 

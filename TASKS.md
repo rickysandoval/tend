@@ -894,7 +894,7 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 ### P13-T01 - Provision remote Supabase project + configure Google Auth provider
 
-- Status: `todo`
+- Status: `done`
 - Tags: `infrastructure`, `human-manual`
 - Depends on: none
 - Owner: **Human**
@@ -911,7 +911,7 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 ### P13-T02 - Configure Google OAuth credentials for Sign-In
 
-- Status: `todo`
+- Status: `done`
 - Tags: `infrastructure`, `human-manual`
 - Depends on: P13-T01
 - Owner: **Human**
@@ -928,7 +928,7 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 ### P13-T03 - Deploy API to Railway
 
-- Status: `todo`
+- Status: `done`
 - Tags: `infrastructure`, `human-manual`
 - Depends on: P13-T01
 - Owner: **Human**
@@ -1015,7 +1015,7 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 ### P13-T06 - First EAS Build → APK → install + smoke test
 
-- Status: `todo`
+- Status: `done`
 - Tags: `infrastructure`, `human-manual`
 - Depends on: P13-T01, P13-T02, P13-T03, P13-T04, P13-T05
 - Owner: **Human**

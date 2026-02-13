@@ -554,12 +554,69 @@ Both agent tickets for Phase 13 are complete:
 
 | Ticket | Description | Status |
 |--------|-------------|--------|
-| P13-T01 | Provision remote Supabase + Google Auth provider | `todo` (human) |
-| P13-T02 | Configure Google OAuth credentials | `todo` (human) |
-| P13-T03 | Deploy API to Railway | `todo` (human) |
-| P13-T06 | First EAS Build → APK → smoke test | `todo` (human, depends on T01-T05) |
+| P13-T01 | Provision remote Supabase + Google Auth provider | `done` |
+| P13-T02 | Configure Google OAuth credentials | `done` |
+| P13-T03 | Deploy API to Railway | `done` |
+| P13-T06 | First EAS Build → APK → smoke test | `done` |
 
-### End of Phase 13 Agent Work
+---
 
-Per workflow rules, this is an end-of-phase pause for agent work. The remaining tickets (P13-T01, T02, T03, T06) are human-manual infrastructure tasks. The human should follow `LAUNCH_PLAN.md` for step-by-step instructions.
+## Phase 13 Completion — 2026-02-12
+
+### Summary
+
+Phase 13 (Go Live — Tend Android APK) is **complete**. All 6 tickets are done. The app is live and installable on Android with Google Sign-In auth.
+
+### Infrastructure Deployed
+
+- **API**: Railway at `https://tldrapi-production-715f.up.railway.app`
+- **Database + Auth**: Supabase (remote project `stovvbejdxsxewyprrby`)
+- **Mobile**: EAS Build (preview APK) with `com.rickysan.tend` package
+- **CI**: GitHub Actions workflow (`.github/workflows/ci.yml`) — typecheck + unit tests on push/PR
+
+### Additional Changes Made During Deployment
+
+1. **Domain package build** (`packages/domain`):
+   - Switched from `tsc` to `tsup` for single-file bundled output
+   - Added `.js` extensions to internal imports for Node.js ESM compatibility
+   - Added `outDir`/`rootDir` to tsconfig, `build`/`dev` scripts to package.json
+
+2. **Test separation**:
+   - Route tests renamed to `*.integration.test.ts` (need Supabase)
+   - `test` script excludes integration tests (CI-safe)
+   - `test:integration` script runs full suite (local dev with Supabase)
+
+3. **Auth test fix** (`apps/api/src/middleware/auth.test.ts`):
+   - Used `vi.hoisted` to pin `SUPABASE_JWT_SECRET` env var before config module loads
+   - Tests now pass regardless of environment (local or Railway)
+
+4. **EAS/Expo monorepo fixes**:
+   - Created `apps/mobile/index.js` as explicit expo-router entry point
+   - Moved EAS project config from monorepo root into `apps/mobile`
+   - Updated slug to `tldr` (matches EAS project registration)
+   - Updated Android package to `com.rickysan.tend`
+   - Hardcoded EAS `projectId` in `app.config.js`
+
+5. **Railway build**:
+   - Added `"packageManager": "pnpm@10.22.0"` to root `package.json`
+   - Build command: `pnpm --filter @tldr/domain build && pnpm --filter @tldr/api build && pnpm -r --if-present typecheck && pnpm -r --if-present test`
+
+6. **Security hardening** (from security review):
+   - `.gitignore`: added `google-services.json`, `*.keystore`, `*.jks`
+   - PKCE flow enabled (`flowType: "pkce"`)
+   - SecureStore chunking for iOS 2048-byte limit
+   - Error message sanitization on login screen
+   - 401 interceptor for automatic session refresh/logout
+   - `console.warn` in web localStorage catch blocks
+
+### Smoke Test Results
+
+- App opens to login screen
+- "Sign in with Google" completes full OAuth flow via Supabase
+- User lands on authenticated Overview tab
+- APK installed and running on real Android device
+
+### Next Phase
+
+Phase 13 is complete. The app is live. Next work would be product iteration, bug fixes, or new feature phases as defined in `ROADMAP.md`.
 

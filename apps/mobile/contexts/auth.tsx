@@ -17,11 +17,16 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { Platform } from "react-native";
 import type { Session, User } from "@supabase/supabase-js";
 import * as WebBrowser from "expo-web-browser";
+import * as Linking from "expo-linking";
 import { makeRedirectUri } from "expo-auth-session";
 import { supabase } from "@/lib/supabase";
 import { setAuthToken, onUnauthorized } from "@/lib/api-client";
+
+// Required for web — closes the auth popup when the redirect comes back.
+WebBrowser.maybeCompleteAuthSession();
 
 // ---------------------------------------------------------------------------
 // Types
@@ -127,10 +132,45 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return unsubscribe;
   }, []);
 
+  // ---- Extract auth code from a URL and exchange it for a session ----
+  const exchangeCodeFromUrl = useCallback(async (urlString: string) => {
+    try {
+      const url = new URL(urlString);
+      const code =
+        url.searchParams.get("code") ||
+        new URLSearchParams(url.hash?.substring(1)).get("code");
+
+      if (code) {
+        const { error: exchangeError } =
+          await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeError) {
+          console.error("[auth] Code exchange failed:", exchangeError);
+        }
+      }
+    } catch (err) {
+      console.error("[auth] Failed to extract/exchange code:", err);
+    }
+  }, []);
+
+  // On native, listen for deep links as a fallback in case
+  // openAuthSessionAsync doesn't capture the redirect.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+
+    const subscription = Linking.addEventListener("url", (event) => {
+      if (event.url.includes("code=")) {
+        exchangeCodeFromUrl(event.url);
+      }
+    });
+
+    return () => subscription.remove();
+  }, [exchangeCodeFromUrl]);
+
   // ---- Sign in with Google via Supabase OAuth (PKCE flow) ----
   const signIn = useCallback(async () => {
     try {
-      const redirectUrl = makeRedirectUri({ scheme: "tend" });
+      // On native use custom scheme, on web use current origin.
+      const redirectUrl = makeRedirectUri({ native: "tend://" });
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -150,24 +190,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       );
 
       if (result.type === "success" && result.url) {
-        // With PKCE flow, Supabase returns an authorization code (not tokens)
-        const url = new URL(result.url);
-        const code =
-          url.searchParams.get("code") ||
-          new URLSearchParams(url.hash?.substring(1)).get("code");
-
-        if (code) {
-          // Exchange the code for a session (PKCE verifier is stored internally)
-          const { error: exchangeError } =
-            await supabase.auth.exchangeCodeForSession(code);
-          if (exchangeError) throw exchangeError;
-        }
+        await exchangeCodeFromUrl(result.url);
       }
+      // On native, if result.type is "dismiss", the deep link listener
+      // above will handle the code exchange as a fallback.
     } catch (err) {
       console.error("[auth] Google sign-in failed:", err);
       throw err;
     }
-  }, []);
+  }, [exchangeCodeFromUrl]);
 
   // ---- Sign out ----
   const signOut = useCallback(async () => {

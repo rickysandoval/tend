@@ -15,14 +15,14 @@ const IS_DEV = process.env.APP_VARIANT === "development";
 /** @type {import('expo/config').ExpoConfig} */
 const config = {
   name: IS_DEV ? "Tend (Dev)" : "Tend",
-  slug: "tend",
+  slug: "tldr",
   version: "1.0.0",
   orientation: "portrait",
   scheme: "tend",
   newArchEnabled: true,
   android: {
     edgeToEdgeEnabled: true,
-    package: "com.tend.app",
+    package: "com.rickysan.tend",
   },
   web: {
     bundler: "metro",
@@ -42,7 +42,7 @@ const config = {
     useSupabaseAuth:
       process.env.EXPO_PUBLIC_USE_SUPABASE_AUTH || "",
     eas: {
-      projectId: process.env.EAS_PROJECT_ID || "",
+      projectId: "79556edb-1afe-43c7-9363-856023e0eeea",
     },
   },
 };
