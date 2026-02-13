@@ -19,19 +19,19 @@
     "db:push": "supabase db push"
   },
   "dependencies": {
-    "@fastify/cors": "^11.0.1",
-    "@supabase/supabase-js": "^2.49.4",
+    "@fastify/cors": "^11.2.0",
+    "@supabase/supabase-js": "^2.95.3",
     "@tldr/domain": "workspace:*",
-    "dotenv": "^16.5.0",
-    "fastify": "^5.3.3",
-    "jsonwebtoken": "^9.0.2",
+    "dotenv": "^16.6.1",
+    "fastify": "^5.7.4",
+    "jsonwebtoken": "^9.0.3",
     "jwks-rsa": "^3.2.2"
   },
   "devDependencies": {
-    "@types/jsonwebtoken": "^9.0.9",
-    "@types/node": "^22.15.30",
-    "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.19.11",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
     "vitest": "^3.2.4",
     "yaml": "^2.8.2"
   }

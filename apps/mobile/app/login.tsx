@@ -5,7 +5,7 @@
  * Shown when no active session exists.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -13,16 +13,23 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useAuth } from "@/contexts/auth";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const { signIn, session, isLoading } = useAuth();
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoading && session) {
+      router.replace("/");
+    }
+  }, [isLoading, session, router]);
 
   async function handleSignIn() {
     setLoading(true);

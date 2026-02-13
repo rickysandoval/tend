@@ -65,6 +65,7 @@ export function CreateActivitySheet({
   const touchableActivities = allActivities.filter(
     (a) => a.state === "active" || a.state === "idea"
   );
+  const canLogTouch = touchableActivities.length > 0;
 
   const [step, setStep] = useState<Step>("choose");
   const [selectedState, setSelectedState] = useState<ActivityState>("active");
@@ -214,16 +215,18 @@ export function CreateActivitySheet({
     [name, selectedState, selectedLifeAreaId, createActivity, handleClose, router]
   );
 
-  /**
-   * When a new area name is confirmed (keyboard return or checkmark),
-   * call POST /life-areas (idempotent) then auto-create activity with that area.
-   */
-  const handleNewAreaConfirm = useCallback(() => {
-    const trimmed = newAreaName.trim();
-    if (trimmed) {
+  const createWithNewArea = useCallback(
+    (areaName: string) => {
+      const trimmed = areaName.trim();
+      if (!trimmed) {
+        doCreate();
+        return;
+      }
+
       setShowNewAreaInput(false);
       setNewAreaName("");
-      // Create or find the life area, then create the activity
+
+      // Create or find the life area, then create the activity.
       createLifeArea.mutate(
         { name: trimmed },
         {
@@ -237,13 +240,27 @@ export function CreateActivitySheet({
           },
         }
       );
-    }
-  }, [newAreaName, doCreate, createLifeArea]);
+    },
+    [createLifeArea, doCreate]
+  );
+
+  /**
+   * When a new area name is confirmed (keyboard return or checkmark),
+   * auto-create activity with that area.
+   */
+  const handleNewAreaConfirm = useCallback(() => {
+    createWithNewArea(newAreaName);
+  }, [newAreaName, createWithNewArea]);
 
   /** Explicit create tap (for existing area selection or skip). */
   const handleCreate = useCallback(() => {
+    // If a new area is currently typed, "Start tracking" should also create it.
+    if (newAreaName.trim()) {
+      createWithNewArea(newAreaName);
+      return;
+    }
     doCreate();
-  }, [doCreate]);
+  }, [newAreaName, createWithNewArea, doCreate]);
 
   // ─── Touch Logging Handlers ───────────────────────
 
@@ -314,18 +331,20 @@ export function CreateActivitySheet({
             <View style={styles.stepContainer}>
               <Text style={styles.title}>What would you like to do?</Text>
 
-              <Pressable
-                style={styles.choiceButton}
-                onPress={() => setStep("pick-activity")}
-              >
-                <Text style={styles.choiceEmoji}>✋</Text>
-                <View style={styles.choiceContent}>
-                  <Text style={styles.choiceLabel}>Log a touch</Text>
-                  <Text style={styles.choiceHint}>
-                    Record a moment with an existing activity
-                  </Text>
-                </View>
-              </Pressable>
+              {canLogTouch ? (
+                <Pressable
+                  style={styles.choiceButton}
+                  onPress={() => setStep("pick-activity")}
+                >
+                  <Text style={styles.choiceEmoji}>✋</Text>
+                  <View style={styles.choiceContent}>
+                    <Text style={styles.choiceLabel}>Log a touch</Text>
+                    <Text style={styles.choiceHint}>
+                      Record a moment with an existing activity
+                    </Text>
+                  </View>
+                </Pressable>
+              ) : null}
 
               <Pressable
                 style={styles.choiceButton}
@@ -542,13 +561,14 @@ export function CreateActivitySheet({
               <Pressable
                 style={[
                   styles.createButton,
-                  createActivity.isPending && styles.createButtonDisabled,
+                  (createActivity.isPending || createLifeArea.isPending) &&
+                    styles.createButtonDisabled,
                 ]}
                 onPress={handleCreate}
-                disabled={createActivity.isPending}
+                disabled={createActivity.isPending || createLifeArea.isPending}
               >
                 <Text style={styles.createButtonText}>
-                  {createActivity.isPending
+                  {createActivity.isPending || createLifeArea.isPending
                     ? "Creating…"
                     : selectedState === "active"
                       ? "Start tracking"

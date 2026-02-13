@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Platform,
 } from "react-native";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
@@ -37,6 +38,21 @@ const SOURCE_LABELS: Record<string, string> = {
   fitbit: "Fitbit",
 };
 
+const webInputStyle: any = {
+  width: "100%",
+  minHeight: 42,
+  borderWidth: 0,
+  paddingTop: 10,
+  paddingRight: 12,
+  paddingBottom: 10,
+  paddingLeft: 12,
+  fontSize: 16,
+  color: Colors.light.text,
+  backgroundColor: "transparent",
+  boxSizing: "border-box",
+  outlineStyle: "none",
+};
+
 export function EditTouchpointSheet({
   touchpoint,
   visible,
@@ -47,6 +63,8 @@ export function EditTouchpointSheet({
   const [note, setNote] = useState("");
   const [dateStr, setDateStr] = useState("");
   const [timeStr, setTimeStr] = useState("");
+  const [showIosDatePicker, setShowIosDatePicker] = useState(false);
+  const [showIosTimePicker, setShowIosTimePicker] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Sync state when touchpoint changes
@@ -66,8 +84,55 @@ export function EditTouchpointSheet({
       const hours = String(d.getHours()).padStart(2, "0");
       const minutes = String(d.getMinutes()).padStart(2, "0");
       setTimeStr(`${hours}:${minutes}`);
+      setShowIosDatePicker(false);
+      setShowIosTimePicker(false);
     }
   }, [touchpoint]);
+
+  const currentDateTime = getDateFromParts(dateStr, timeStr) ?? new Date();
+
+  const applyDate = (value: Date) => {
+    setDateStr(formatDate(value));
+    if (validationError) setValidationError(null);
+  };
+
+  const applyTime = (value: Date) => {
+    setTimeStr(formatTime(value));
+    if (validationError) setValidationError(null);
+  };
+
+  const openNativeDatePicker = () => {
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        mode: "date",
+        value: currentDateTime,
+        onChange: (event, selectedDate) => {
+          if (event.type === "set" && selectedDate) {
+            applyDate(selectedDate);
+          }
+        },
+      });
+      return;
+    }
+    setShowIosDatePicker((prev) => !prev);
+  };
+
+  const openNativeTimePicker = () => {
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        mode: "time",
+        value: currentDateTime,
+        is24Hour: true,
+        onChange: (event, selectedDate) => {
+          if (event.type === "set" && selectedDate) {
+            applyTime(selectedDate);
+          }
+        },
+      });
+      return;
+    }
+    setShowIosTimePicker((prev) => !prev);
+  };
 
   const handleSave = () => {
     if (!touchpoint) return;
@@ -133,51 +198,98 @@ export function EditTouchpointSheet({
           {/* Date input */}
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>Date</Text>
-            <TextInput
-              style={styles.input}
-              value={dateStr}
-              onChangeText={(v) => {
-                setDateStr(v);
-                if (validationError) setValidationError(null);
-              }}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={Colors.light.textMuted}
-              keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
-              maxLength={10}
-              editable={!isSaving}
-              {...(Platform.OS === "web"
-                ? ({
-                    // react-native-web supports passing `type` through to <input>
-                    type: "date",
-                    inputMode: "numeric",
-                  } as Record<string, unknown>)
-                : {})}
-            />
+            {Platform.OS === "web" ? (
+              <View style={styles.webInputWrapper}>
+                <input
+                  type="date"
+                  value={dateStr}
+                  onChange={(event) => {
+                    setDateStr(event.currentTarget.value);
+                    if (validationError) setValidationError(null);
+                  }}
+                  disabled={Boolean(isSaving)}
+                  style={webInputStyle}
+                />
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  style={styles.pickerTrigger}
+                  onPress={openNativeDatePicker}
+                  disabled={isSaving}
+                >
+                  <Text style={styles.pickerTriggerText}>{dateStr}</Text>
+                  <FontAwesome
+                    name="calendar"
+                    size={14}
+                    color={Colors.light.textSecondary}
+                  />
+                </Pressable>
+                {Platform.OS === "ios" && showIosDatePicker ? (
+                  <View style={styles.iosPickerContainer}>
+                    <DateTimePicker
+                      mode="date"
+                      value={currentDateTime}
+                      display="spinner"
+                      onChange={(_event, selectedDate) => {
+                        if (selectedDate) {
+                          applyDate(selectedDate);
+                        }
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </>
+            )}
           </View>
 
           {/* Time input */}
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>Time</Text>
-            <TextInput
-              style={styles.input}
-              value={timeStr}
-              onChangeText={(v) => {
-                setTimeStr(v);
-                if (validationError) setValidationError(null);
-              }}
-              placeholder="HH:MM"
-              placeholderTextColor={Colors.light.textMuted}
-              keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"}
-              maxLength={5}
-              editable={!isSaving}
-              {...(Platform.OS === "web"
-                ? ({
-                    // react-native-web supports passing `type` through to <input>
-                    type: "time",
-                    inputMode: "numeric",
-                  } as Record<string, unknown>)
-                : {})}
-            />
+            {Platform.OS === "web" ? (
+              <View style={styles.webInputWrapper}>
+                <input
+                  type="time"
+                  value={timeStr}
+                  onChange={(event) => {
+                    setTimeStr(event.currentTarget.value);
+                    if (validationError) setValidationError(null);
+                  }}
+                  disabled={Boolean(isSaving)}
+                  style={webInputStyle}
+                />
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  style={styles.pickerTrigger}
+                  onPress={openNativeTimePicker}
+                  disabled={isSaving}
+                >
+                  <Text style={styles.pickerTriggerText}>{timeStr}</Text>
+                  <FontAwesome
+                    name="clock-o"
+                    size={14}
+                    color={Colors.light.textSecondary}
+                  />
+                </Pressable>
+                {Platform.OS === "ios" && showIosTimePicker ? (
+                  <View style={styles.iosPickerContainer}>
+                    <DateTimePicker
+                      mode="time"
+                      value={currentDateTime}
+                      display="spinner"
+                      is24Hour
+                      onChange={(_event, selectedDate) => {
+                        if (selectedDate) {
+                          applyTime(selectedDate);
+                        }
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </>
+            )}
             {validationError ? (
               <Text style={styles.validationError}>{validationError}</Text>
             ) : null}
@@ -258,6 +370,26 @@ function buildTimestamp(dateStr: string, timeStr: string): string | undefined {
   return d.toISOString();
 }
 
+function getDateFromParts(dateStr: string, timeStr: string): Date | undefined {
+  const timestamp = buildTimestamp(dateStr, timeStr);
+  if (!timestamp) return undefined;
+  const date = new Date(timestamp);
+  return isNaN(date.getTime()) ? undefined : date;
+}
+
+function formatDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatTime(date: Date): string {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
@@ -320,6 +452,35 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.light.text,
     backgroundColor: Colors.light.background,
+  },
+  pickerTrigger: {
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.light.background,
+    minHeight: 44,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  pickerTriggerText: {
+    ...Typography.body,
+    color: Colors.light.text,
+  },
+  iosPickerContainer: {
+    marginTop: Spacing.sm,
+    borderRadius: Spacing.sm,
+    overflow: "hidden",
+    backgroundColor: Colors.light.background,
+  },
+  webInputWrapper: {
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Spacing.sm,
+    backgroundColor: Colors.light.background,
+    overflow: "hidden",
   },
   noteInput: {
     minHeight: 80,
