@@ -66,12 +66,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Keep api-client token in sync with Supabase session.
-  // AuthProvider is only mounted in Supabase auth mode — in dev-auth mode
-  // the provider is skipped entirely (see _layout.tsx).
-  useEffect(() => {
-    setAuthToken(session?.access_token ?? null);
-  }, [session]);
+  // Helper: update both the api-client token and React state in one call.
+  // Setting the token BEFORE setSession ensures it's available by the time
+  // the re-render mounts tab screens and their queries fire.
+  function updateSession(s: Session | null) {
+    setAuthToken(s?.access_token ?? null);
+    setSession(s);
+  }
 
   // Restore session + subscribe to auth state changes
   useEffect(() => {
@@ -84,7 +85,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         } = await supabase.auth.getSession();
 
         if (mounted) {
-          setSession(restoredSession);
+          updateSession(restoredSession);
         }
       } catch (err) {
         console.error("[auth] Failed to restore session:", err);
@@ -101,7 +102,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
       if (mounted) {
-        setSession(newSession);
+        updateSession(newSession);
       }
     });
 
@@ -120,13 +121,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
           // Refresh failed — session is truly expired, sign the user out
           console.warn("[auth] Token expired and refresh failed, signing out");
           await supabase.auth.signOut();
-          setSession(null);
+          updateSession(null);
         }
         // If refresh succeeded, onAuthStateChange will pick up the new session
       } catch {
         // Last resort — clear everything
-        setSession(null);
-        setAuthToken(null);
+        updateSession(null);
       }
     });
     return unsubscribe;
@@ -207,7 +207,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       console.error("[auth] Sign-out failed:", error);
       throw error;
     }
-    setSession(null);
+    updateSession(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(

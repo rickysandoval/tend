@@ -24,7 +24,8 @@
     "@tldr/domain": "workspace:*",
     "dotenv": "^16.5.0",
     "fastify": "^5.3.3",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "jwks-rsa": "^3.2.2"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.9",
