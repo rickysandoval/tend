@@ -103,39 +103,48 @@ async function secureStoreRemoveChunks(key: string): Promise<void> {
 
 // --- Platform-aware storage adapter ---
 
+const hasLocalStorage =
+  Platform.OS === "web" && typeof localStorage !== "undefined";
+
 const ExpoSecureStoreAdapter = {
   getItem: async (key: string): Promise<string | null> => {
-    if (Platform.OS === "web") {
+    if (hasLocalStorage) {
       try {
         return localStorage.getItem(key);
-      } catch (e) {
-        console.warn("[supabase] localStorage unavailable:", e);
+      } catch {
         return null;
       }
     }
-    return secureStoreGet(key);
+    if (Platform.OS !== "web") {
+      return secureStoreGet(key);
+    }
+    return null;
   },
   setItem: async (key: string, value: string): Promise<void> => {
-    if (Platform.OS === "web") {
+    if (hasLocalStorage) {
       try {
         localStorage.setItem(key, value);
-      } catch (e) {
-        console.warn("[supabase] localStorage write failed:", e);
+      } catch {
+        // Ignore
       }
       return;
     }
-    await secureStoreSet(key, value);
+    if (Platform.OS !== "web") {
+      await secureStoreSet(key, value);
+    }
   },
   removeItem: async (key: string): Promise<void> => {
-    if (Platform.OS === "web") {
+    if (hasLocalStorage) {
       try {
         localStorage.removeItem(key);
       } catch {
-        // Silently fail on web
+        // Ignore
       }
       return;
     }
-    await secureStoreRemove(key);
+    if (Platform.OS !== "web") {
+      await secureStoreRemove(key);
+    }
   },
 };
 

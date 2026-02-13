@@ -568,6 +568,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: Spacing.lg,
     borderTopRightRadius: Spacing.lg,
     maxHeight: "85%",
+    minHeight: 200,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.1,
@@ -575,7 +576,8 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   sheetScroll: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   sheetContent: {
     padding: Spacing.lg,
