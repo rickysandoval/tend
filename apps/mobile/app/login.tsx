@@ -10,6 +10,7 @@ import {
   View,
   Text,
   Pressable,
+  TextInput,
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
@@ -20,9 +21,15 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 
 export default function LoginScreen() {
-  const { signIn, session, isLoading } = useAuth();
+  const { signIn, signInWithPassword, session, isLoading } =
+    useAuth();
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<
+    "google" | "password" | null
+  >(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,8 +39,9 @@ export default function LoginScreen() {
   }, [isLoading, session, router]);
 
   async function handleSignIn() {
-    setLoading(true);
+    setLoadingAction("google");
     setError(null);
+    setInfo(null);
     try {
       await signIn();
     } catch (err) {
@@ -48,7 +56,30 @@ export default function LoginScreen() {
           : "Unable to sign in. Please try again.";
       setError(msg);
     } finally {
-      setLoading(false);
+      setLoadingAction(null);
+    }
+  }
+
+  async function handlePasswordSignIn() {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+    if (!normalizedEmail || !normalizedPassword) {
+      setError("Enter both email and password.");
+      return;
+    }
+
+    setLoadingAction("password");
+    setError(null);
+    setInfo(null);
+    try {
+      await signInWithPassword(normalizedEmail, normalizedPassword);
+    } catch (err) {
+      if (__DEV__) {
+        console.error("[login] Password sign-in error:", err);
+      }
+      setError("Invalid email or password. Please try again.");
+    } finally {
+      setLoadingAction(null);
     }
   }
 
@@ -71,12 +102,12 @@ export default function LoginScreen() {
               style={({ pressed }) => [
                 styles.signInButton,
                 pressed && styles.signInButtonPressed,
-                loading && styles.signInButtonDisabled,
+                loadingAction !== null && styles.signInButtonDisabled,
               ]}
               onPress={handleSignIn}
-              disabled={loading}
+              disabled={loadingAction !== null}
             >
-              {loading ? (
+              {loadingAction === "google" ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <Text style={styles.signInButtonText}>
@@ -85,12 +116,64 @@ export default function LoginScreen() {
               )}
             </Pressable>
 
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <View style={styles.otpContainer}>
+              <TextInput
+                style={styles.textInput}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Email address"
+                placeholderTextColor={Colors.light.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                editable={loadingAction === null}
+              />
+              <TextInput
+                style={styles.textInput}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Password"
+                placeholderTextColor={Colors.light.textMuted}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={loadingAction === null}
+              />
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.secondaryButton,
+                  pressed && styles.signInButtonPressed,
+                  loadingAction !== null && styles.signInButtonDisabled,
+                ]}
+                onPress={handlePasswordSignIn}
+                disabled={loadingAction !== null}
+              >
+                {loadingAction === "password" ? (
+                  <ActivityIndicator size="small" color={Colors.light.tint} />
+                ) : (
+                  <Text style={styles.secondaryButtonText}>
+                    Sign in with email
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+
+            {info && (
+              <View style={styles.errorContainer}>
+                <Text style={styles.infoText}>{info}</Text>
+              </View>
+            )}
+
             {error && (
               <View style={styles.errorContainer}>
                 <Text style={styles.errorText}>{error}</Text>
-                <Pressable onPress={handleSignIn}>
-                  <Text style={styles.retryText}>Try again</Text>
-                </Pressable>
               </View>
             )}
           </View>
@@ -157,20 +240,71 @@ const styles = StyleSheet.create({
     ...Typography.bodyEmphasis,
     color: "#ffffff",
   },
+  dividerRow: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: Spacing.lg,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.light.border,
+  },
+  dividerText: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    marginHorizontal: Spacing.md,
+  },
+  otpContainer: {
+    width: "100%",
+    gap: Spacing.sm,
+  },
+  textInput: {
+    width: "100%",
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Spacing.cardRadius,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    ...Typography.body,
+    color: Colors.light.text,
+    backgroundColor: Colors.light.surface,
+  },
+  secondaryButton: {
+    borderWidth: 1,
+    borderColor: Colors.light.tint,
+    borderRadius: Spacing.cardRadius,
+    paddingVertical: Spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.light.surface,
+  },
+  secondaryButtonText: {
+    ...Typography.bodyEmphasis,
+    color: Colors.light.tint,
+  },
+  resendBtn: {
+    alignItems: "center",
+    paddingVertical: Spacing.xs,
+  },
+  resendText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+  },
   errorContainer: {
     marginTop: Spacing.lg,
     alignItems: "center",
+  },
+  infoText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    textAlign: "center",
   },
   errorText: {
     ...Typography.caption,
     color: Colors.light.danger,
     textAlign: "center",
-    marginBottom: Spacing.sm,
-  },
-  retryText: {
-    ...Typography.caption,
-    color: Colors.light.tint,
-    fontWeight: "600",
   },
   footerText: {
     ...Typography.caption,

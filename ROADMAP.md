@@ -154,3 +154,31 @@
 - **Context:** User feedback: "Mark as complete" doesn't make sense for ongoing hobbies (Guitar, Singing). Phase 8 addresses this by moving lifecycle actions behind the menu (deprioritized). A deeper solution would let users mark activities as "ongoing" vs. "completable."
 - **Direction:** An optional `activityType` field: `ongoing` (no complete action) vs. `completable` (complete action available). Could also affect how the activity is described in reflections.
 - **Why deferred:** Moving actions behind the menu in Phase 8 solves the immediate UX problem. Formalizing activity types adds data model complexity and needs more design thinking.
+
+## Auth Hardening: Email OTP Fallback → Production-Ready
+
+- **Status:** 🪴 Shaped
+- **Context:** A temporary Email OTP fallback was added to unblock sign-in when Google OAuth setup is unavailable. It works for development/beta continuity, but it is not yet production-grade authentication UX/ops.
+- **Direction:**
+  - Deliverability foundation:
+    - Configure dedicated SMTP/domain with SPF, DKIM, and DMARC.
+    - Use branded sender identity and monitor bounce/reputation.
+  - Abuse and reliability controls:
+    - Add resend cooldown and request throttling.
+    - Add anti-automation controls (rate limits/CAPTCHA where needed).
+    - Improve anti-enumeration behavior and audit logging.
+  - UX hardening:
+    - Add explicit code-expiry and resend timers.
+    - Better error/recovery copy for expired, invalid, or delayed codes.
+    - Recovery flows across app restarts and poor connectivity.
+  - Identity model:
+    - Define account linking strategy (Google + Email OTP) to avoid duplicate user identities.
+    - Add migration plan for users who start on OTP and later connect Google.
+  - Quality gates:
+    - Add auth flow tests for OTP send/verify/resend/expiry/error paths.
+    - Add rollout checklist for staged enablement and fallback behavior.
+- **Why deferred:** Current OTP flow is sufficient as a short-term unblock. Production hardening is meaningful scope across auth config, UX, and operational controls and should be scheduled as a dedicated phase slice.
+- **Open questions:**
+  - Keep OTP as a permanent secondary sign-in method or temporary fallback only?
+  - Require email verification before first data write, or allow immediate use after OTP?
+  - Should linking happen silently (same email) or through explicit "link account" UX?

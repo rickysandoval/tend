@@ -38,6 +38,8 @@ interface AuthContextValue {
   isLoading: boolean;
   /** Start Google OAuth sign-in flow */
   signIn: () => Promise<void>;
+  /** Email/password sign-in fallback */
+  signInWithPassword: (email: string, password: string) => Promise<void>;
   /** Sign out and clear session */
   signOut: () => Promise<void>;
 }
@@ -47,6 +49,7 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   isLoading: true,
   signIn: async () => {},
+  signInWithPassword: async () => {},
   signOut: async () => {},
 });
 
@@ -200,6 +203,30 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [exchangeCodeFromUrl]);
 
+  // ---- Email/password fallback (temporary auth path) ----
+  const signInWithPassword = useCallback(async (email: string, password: string) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+
+    if (!normalizedEmail || !normalizedPassword) {
+      throw new Error("Email and password are required");
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: normalizedPassword,
+    });
+
+    if (error) {
+      console.error("[auth] Email/password sign-in failed:", error);
+      throw error;
+    }
+
+    if (data.session) {
+      updateSession(data.session);
+    }
+  }, []);
+
   // ---- Sign out ----
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
@@ -216,9 +243,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       user: session?.user ?? null,
       isLoading,
       signIn,
+      signInWithPassword,
       signOut,
     }),
-    [session, isLoading, signIn, signOut]
+    [session, isLoading, signIn, signInWithPassword, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
