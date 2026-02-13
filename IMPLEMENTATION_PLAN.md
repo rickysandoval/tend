@@ -134,6 +134,40 @@ Notes:
 - Human tasks (P13-T01–T03, P13-T06) provide the actual production values and run the first build.
 - Reference: `LAUNCH_PLAN.md` for full strategic context, `RUNBOOK.md` §11–14 for production ops.
 
+## Phase 14 - Settings + Fitbit Integration + In-App Feedback
+
+Scope:
+- Add the first Settings screen (gear icon from Overview header, stack screen with Integrations + Account sections).
+- Implement Fitbit OAuth integration: connect account, store tokens, map to a target activity, auto-import workouts as touchpoints.
+- Add in-app feedback button: draggable floating button on all screens, writes to a feedback DB table for AI summarization.
+
+Outputs:
+- Settings screen with Integrations section, Account section (sign out), and About section.
+- Fitbit OAuth flow: connect, disconnect, token storage + refresh.
+- Fitbit sync engine: poll recent workouts, deduplicate by external ID, create touchpoints with source "fitbit".
+- Fitbit UI: settings card with activity picker, activity detail badge + sync button, auto-sync on app open.
+- Feedback floating button: draggable, bottom sheet with text input, POST to feedback table.
+- Feedback API: POST /feedback endpoint, DB table with screen context + metadata.
+
+Acceptance criteria:
+- Settings screen accessible from Overview header gear icon.
+- Feedback button visible on all screens, submits successfully to DB.
+- Fitbit OAuth flow completes end-to-end (connect, pick activity, see imported touchpoints).
+- Fitbit workouts appear as touchpoints with "fitbit" source badge.
+- Auto-sync fires silently on app open; manual sync available in settings and on activity detail.
+- Disconnect Fitbit cleanly removes tokens; existing touchpoints preserved.
+- All quality gates pass: typecheck + test across all touched packages.
+
+Notes:
+- P14-T05 is a human-manual task (Fitbit developer app registration). Agent tasks can stub env vars but need real credentials for E2E testing.
+- Feedback ships first (P14-T02–T04) for immediate beta value while Fitbit integration is built.
+- Fitbit multi-activity mapping (routing different workout types to different activities) is a research item for a future phase.
+- Google Calendar connect UI is intentionally deferred from this phase to maintain focus.
+- **Critical DB note**: The `touchpoint_source` Postgres enum must be extended with `ALTER TYPE touchpoint_source ADD VALUE 'fitbit'` in the P14-T06 migration. Without this, inserting Fitbit-sourced touchpoints will fail with a constraint violation. This is additive and forward-only (safe per ADR-0013).
+- **Redirect URI pattern**: Fitbit OAuth uses the same redirect pattern as Google Calendar and Google Sign-In — the mobile deep link (`tend://fitbit-callback`) captures the redirect, and the mobile app sends the auth code to `POST /fitbit/callback`. The Fitbit dev console redirect URI must match the deep link, not the API host.
+- **Architecture decision**: ADR-0016 documents the Fitbit integration strategy (OAuth, token storage, dedup, sync). Reference it for implementation details.
+- **Parallel work opportunity**: P14-T01 (Settings), P14-T02 (Feedback DB), P14-T06 (Fitbit DB), and P14-T07 (Domain updates) have no dependencies on each other and can be worked in parallel if multiple agents are available.
+
 ## Parallelization Triggers (Later)
 
 Parallel multi-agent mode is allowed after:

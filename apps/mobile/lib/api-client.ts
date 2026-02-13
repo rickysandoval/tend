@@ -101,9 +101,11 @@ export async function apiFetch<T>(
 
   // Build headers
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
     Accept: "application/json",
   };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
   if (_authToken) {
     headers["Authorization"] = `Bearer ${_authToken}`;
   }

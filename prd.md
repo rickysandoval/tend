@@ -875,3 +875,157 @@ When determining if an activity is quiet, use `(lastTouchedAt ?? createdAt)` as 
 - `LifeAreaSection` quiet activity counting
 - `WhatsNextSection` and `ThisWeekCard` quiet area logic
 - Any MVA prompt logic that triggers on "quiet" activities
+
+---
+
+## Phase 14 Addendum: Settings + Fitbit Integration + In-App Feedback
+
+> Added: 2026-02-12
+
+Phase 14 adds the first Settings screen, the first third-party fitness integration, and a lightweight beta feedback channel. After this phase, workouts auto-flow into the app without manual logging, and beta testers have a frictionless way to share bugs and UX impressions.
+
+---
+
+### Settings Screen
+
+#### Problem
+The app has no settings or preferences screen. Sign-out lives in a temporary location. Google Calendar connection has API support but no mobile UI. As integrations grow, there's no home for configuration.
+
+#### Solution
+A Settings screen accessible via a gear icon in the Overview header (top-right area, near or replacing any existing header controls). It is a stack screen, not a tab — settings are infrequent and shouldn't compete with Overview and Shelf for tab real estate.
+
+**Sections:**
+- **Integrations** — Fitbit (new), with space for Google Calendar later
+- **Account** — Sign out button, app version display
+- **About** — App version, build number
+
+#### User Stories
+- As a user, I want a single place to manage my connected accounts and app settings so I'm not hunting through different screens.
+
+#### UX Requirements
+- Gear icon in Overview header provides clear, discoverable access
+- Settings screen follows the app's calm visual language (generous spacing, muted typography hierarchy)
+- Each integration shows connection status at a glance (connected/not connected)
+- Sign-out is accessible but not the hero of the screen
+- Empty/default state is welcoming: "No integrations connected yet — connect services to enrich your continuity automatically"
+
+#### Non-Requirements
+- No Google Calendar connect UI in this phase (infrastructure exists but UX is deferred to keep phase focused)
+- No dark mode toggle (tokens exist, wiring deferred)
+- No notification preferences (notifications not implemented)
+- No data export (deferred)
+
+---
+
+### Fitbit Integration: Auto-Import Workouts as Touchpoints
+
+#### Problem
+Users who exercise regularly must manually log touchpoints for physical activities. This is friction that discourages consistent tracking. Fitbit already records workouts with timestamps, duration, and type — data that maps directly to touchpoints. The app should recognize effort that's already been tracked elsewhere.
+
+#### Solution
+Connect a Fitbit account and map it to a single activity. All Fitbit workouts are automatically imported as touchpoints on that activity. Import happens via polling on app open plus a manual "Sync now" button.
+
+**How it works:**
+
+1. **Connect:** In Settings → Integrations → Fitbit, tap "Connect Fitbit." Opens browser-based Fitbit OAuth2 flow. On success, tokens are stored server-side.
+2. **Configure:** After connecting, user picks which activity receives imported workouts via an activity picker. This mapping is stored server-side.
+3. **Auto-import:** When the app opens (or becomes active from background), the mobile client triggers a sync. The API polls Fitbit for recent workouts (last 7 days), deduplicates against already-imported touchpoints, and creates new touchpoints for any new workouts.
+4. **Manual sync:** A "Sync now" button in Settings → Fitbit and on the connected activity's detail screen allows on-demand sync.
+5. **Activity indicator:** The connected activity's detail screen shows a small "Connected to Fitbit" badge and a sync button. Fitbit-sourced touchpoints display with a "fitbit" source badge in the timeline (consistent with existing "manual"/"mva"/"agent" badges).
+6. **Disconnect:** In Settings, "Disconnect Fitbit" removes tokens, clears the activity mapping, and stops all future imports. Existing touchpoints remain (they're real history).
+
+**Touchpoint creation per workout:**
+- `timestamp`: Workout start time from Fitbit
+- `note`: Auto-generated — "{duration} {workout type}" (e.g., "35 min Run", "1h Bike Ride", "20 min Yoga")
+- `source`: `"fitbit"` (new source type)
+- `externalId`: Fitbit workout log ID (for deduplication)
+
+**Import scope:** All Fitbit workout types. No filtering by type — the user chose which activity to map, so everything goes there.
+
+#### User Stories
+- As a user, I want my Fitbit workouts to automatically appear as touchpoints so I don't have to manually log exercise.
+- As a user, I want to see on my activity that it's connected to Fitbit so I know imports are flowing.
+- As a user, I want to trigger a manual sync when I know I just finished a workout and want to see it immediately.
+- As a user, I want to disconnect Fitbit cleanly without losing my existing touchpoint history.
+
+#### UX Requirements
+- Fitbit OAuth flow opens in system browser (consistent with Google Sign-In pattern)
+- Activity picker shows only `active` activities (not ideas, completed, or archived)
+- Connected activity's detail screen shows a subtle "Fitbit connected" indicator — not a hero element, but visible
+- Sync button shows brief loading state, then "Synced" with relative timestamp ("Last synced: just now")
+- Fitbit-sourced touchpoints in the timeline show a "fitbit" source badge (small, consistent with existing badges)
+- Auto-generated notes are human-readable: duration in friendly format + workout type name
+- If Fitbit API is unreachable during sync, fail silently with no error banner (calm — it'll sync next time). Manual sync shows a gentle inline error: "Couldn't reach Fitbit — try again in a moment"
+- Disconnect confirmation is honest: "Disconnect Fitbit? Future workouts won't be imported. Your existing touchpoints will stay."
+
+#### Calm Test
+- **Passes.** Auto-import recognizes effort without demanding logging. The app never says "you haven't worked out" — it only shows presence when you do. If Fitbit is disconnected, no nagging to reconnect. Sync failures are silent on auto, gentle on manual.
+
+#### Non-Requirements
+- No filtering by workout type (all workouts imported)
+- No multiple activity mappings (one Fitbit account → one activity). See open questions.
+- No Fitbit webhook/subscription API (polling only in this phase)
+- No historical backfill beyond 7 days on initial connect (keeps first sync fast; user can manually log older history if they want)
+- No Fitbit data displayed beyond what becomes a touchpoint (no heart rate, calories, etc.)
+
+#### Technical Notes (added by tech lead review)
+- **Redirect URI**: Fitbit OAuth uses the same redirect pattern as Google Calendar — the mobile deep link (`tend://fitbit-callback`) captures the OAuth redirect, and the mobile app sends the authorization code to the API's `POST /fitbit/callback`. This is documented in ADR-0016.
+- **Dedup edge case**: If the user changes their target activity (e.g., from "Exercise" to "Fitness"), previously imported workouts stay on the old activity. Workouts in the sync window may be re-imported to the new activity. This is acceptable for MVP — touchpoints are history, and activity switching is infrequent.
+- **Token storage**: Fitbit tokens are stored with the same security posture as Google Calendar tokens (plaintext in DB, RLS-enabled, service-role access). Documented as known tech debt in ADR-0016.
+
+#### Open Questions
+- **Multi-activity mapping (research).** Could workouts be routed to different activities based on workout type? (e.g., "Running" → Exercise, "Yoga" → Self Care.) This requires investigating the Fitbit API's workout type taxonomy and designing a mapping UI. Marked as a technical research item for a future phase — start with one-to-one mapping and validate the integration pattern first.
+
+---
+
+### In-App Feedback for Beta Testers
+
+#### Problem
+Friends are testing the app and have no way to report bugs or share UX impressions without leaving the app. By the time they switch to a messaging app, context is lost and the feedback never arrives. The app needs a zero-friction feedback channel.
+
+#### Solution
+A draggable floating feedback button visible on all screens. Tapping it opens a simple text input that writes to a `feedback` table. No categories, no ratings, no follow-up — just an open channel.
+
+**The button:**
+- Small circle with a speech bubble icon
+- Default position: bottom-left (opposite the FAB on bottom-right)
+- Draggable to any screen edge — snaps to nearest edge when released
+- Semi-transparent when idle (~40% opacity), full opacity when touched or dragged
+- Visible on all screens including activity detail, settings, etc.
+- Does not interfere with existing FAB, bottom sheets, or tab bar
+
+**The feedback sheet:**
+- Opens as a bottom sheet when the floating button is tapped
+- Multiline text input, placeholder: "What's on your mind?"
+- Send button (disabled when input is empty)
+- Auto-captures behind the scenes (not shown to user): current screen/route, app version, platform (android/ios/web), timestamp, user ID
+- After send: brief "Thanks!" confirmation toast, sheet auto-dismisses, input clears
+- If send fails: gentle inline error "Couldn't send — try again?" with retry
+
+**Backend:**
+- `feedback` table stores all submissions
+- `POST /feedback` endpoint (authenticated, write-only)
+- No read/list/delete endpoints in the app — feedback is queried directly via Supabase dashboard or SQL export for AI summarization
+
+#### User Stories
+- As a beta tester, I want to share feedback the instant I notice something so I don't lose the thought.
+- As the developer, I want structured feedback with screen context so I can understand where issues occurred.
+
+#### UX Requirements
+- Floating button is always accessible but never blocks important UI (draggable solves this)
+- Button position persists for the session (resets on app restart to default bottom-left)
+- Feedback sheet is minimal — no categories, no screenshots, no ratings
+- Auto-captured context is invisible to the user (no "we're collecting your screen info" disclosure needed for a personal beta)
+- Works on all platforms (Android, Web, iOS)
+- Feedback submission is fast — no loading screens, just send and done
+
+#### Calm Test
+- **Passes.** It's there when you need it, invisible when you don't. No prompting, no "how would you rate this experience?" popups, no periodic nudges to give feedback. Just an open door.
+
+#### Non-Requirements
+- No screenshot capture
+- No feedback categories or types (free text only — AI summarization handles categorization)
+- No in-app feedback viewing or management
+- No response/reply mechanism
+- No analytics or feedback metrics in the app
+- No "you haven't given feedback in a while" prompts (obviously)

@@ -1,12 +1,10 @@
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet } from "react-native";
 
 import Colors from "@/constants/Colors";
 import { Spacing } from "@/constants/Spacing";
-import { useAuth } from "@/contexts/auth";
-import { useSupabaseAuth } from "@/app/_layout";
 
 function TabBarIcon(props: {
   name: ComponentProps<typeof FontAwesome>["name"];
@@ -15,25 +13,22 @@ function TabBarIcon(props: {
   return <FontAwesome size={24} style={{ marginBottom: -2 }} {...props} />;
 }
 
-function SignOutButton() {
-  const { signOut } = useAuth();
-
-  // Only show sign-out when using Supabase auth (dev-auth mode doesn't need it)
-  if (!useSupabaseAuth) return null;
+function SettingsButton() {
+  const router = useRouter();
 
   return (
     <Pressable
-      onPress={signOut}
+      onPress={() => router.push("/settings")}
       style={({ pressed }) => [
-        headerStyles.signOutButton,
-        pressed && headerStyles.signOutButtonPressed,
+        headerStyles.headerButton,
+        pressed && headerStyles.headerButtonPressed,
       ]}
-      accessibilityLabel="Sign out"
+      accessibilityLabel="Settings"
       accessibilityRole="button"
     >
       <FontAwesome
-        name="sign-out"
-        size={20}
+        name="gear"
+        size={22}
         color={Colors.light.textSecondary}
       />
     </Pressable>
@@ -63,7 +58,7 @@ export default function TabLayout() {
         options={{
           title: "Overview",
           tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
-          headerRight: () => <SignOutButton />,
+          headerRight: () => <SettingsButton />,
         }}
       />
       <Tabs.Screen
@@ -80,11 +75,11 @@ export default function TabLayout() {
 }
 
 const headerStyles = StyleSheet.create({
-  signOutButton: {
+  headerButton: {
     marginRight: Spacing.lg,
     padding: Spacing.sm,
   },
-  signOutButtonPressed: {
+  headerButtonPressed: {
     opacity: 0.5,
   },
 });

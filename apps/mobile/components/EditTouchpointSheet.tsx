@@ -34,6 +34,7 @@ const SOURCE_LABELS: Record<string, string> = {
   manual: "Manual",
   mva: "MVA",
   agent: "Agent",
+  fitbit: "Fitbit",
 };
 
 export function EditTouchpointSheet({

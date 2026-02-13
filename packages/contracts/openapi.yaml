@@ -13,6 +13,8 @@ tags:
   - name: Touchpoints
   - name: Calendar
   - name: LifeAreas
+  - name: Feedback
+  - name: Fitbit
 
 paths:
   /activities:
@@ -579,6 +581,186 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+  /feedback:
+    post:
+      tags: [Feedback]
+      summary: Submit user feedback
+      description: |
+        Write-only endpoint for beta testers to submit feedback.
+        Server auto-populates user_id from JWT and created_at from DB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedbackRequest'
+      responses:
+        '201':
+          description: Feedback submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /fitbit/consent-url:
+    get:
+      tags: [Fitbit]
+      summary: Get Fitbit OAuth consent URL
+      description: Returns the URL to redirect the user to for Fitbit authorization.
+      parameters:
+        - in: query
+          name: platform
+          schema:
+            type: string
+            enum: [native, web]
+          description: Target runtime platform used to choose the redirect URI. Defaults to native.
+      responses:
+        '200':
+          description: Consent URL generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FitbitConsentUrlResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '503':
+          description: Fitbit integration not configured
+
+  /fitbit/callback:
+    post:
+      tags: [Fitbit]
+      summary: Exchange Fitbit auth code for tokens
+      description: Mobile app sends the authorization code received from the Fitbit OAuth redirect.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state]
+              properties:
+                code:
+                  type: string
+                state:
+                  type: string
+                platform:
+                  type: string
+                  enum: [native, web]
+                  description: Runtime platform used during consent URL generation. Defaults to native.
+      responses:
+        '200':
+          description: Tokens stored successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FitbitStatusResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '503':
+          description: Fitbit integration not configured
+
+  /fitbit/status:
+    get:
+      tags: [Fitbit]
+      summary: Get Fitbit connection status
+      responses:
+        '200':
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FitbitStatusResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /fitbit/disconnect:
+    post:
+      tags: [Fitbit]
+      summary: Disconnect Fitbit
+      description: Removes Fitbit tokens and integration config. Existing touchpoints are preserved.
+      responses:
+        '200':
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connected:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /fitbit/integration:
+    get:
+      tags: [Fitbit]
+      summary: Get Fitbit integration config
+      description: Returns the current target activity and last sync time.
+      responses:
+        '200':
+          description: Integration config
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FitbitIntegrationResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Fitbit not connected
+    put:
+      tags: [Fitbit]
+      summary: Set Fitbit integration target activity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetActivityId]
+              properties:
+                targetActivityId:
+                  type: string
+      responses:
+        '200':
+          description: Integration updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FitbitIntegrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Fitbit not connected
+
+  /fitbit/sync:
+    post:
+      tags: [Fitbit]
+      summary: Trigger Fitbit workout sync
+      description: Fetches recent workouts from Fitbit and imports as touchpoints.
+      responses:
+        '200':
+          description: Sync completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FitbitSyncResponse'
+        '400':
+          description: No integration configured (no target activity set)
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Fitbit not connected
+        '502':
+          description: Fitbit API unreachable
+
 components:
   parameters:
     ActivityId:
@@ -653,7 +835,7 @@ components:
       enum: [open, completed, archived]
     TouchpointSource:
       type: string
-      enum: [manual, mva, agent]
+      enum: [manual, mva, agent, fitbit]
 
     PageMeta:
       type: object
@@ -761,6 +943,9 @@ components:
           type: string
         source:
           $ref: '#/components/schemas/TouchpointSource'
+        externalId:
+          type: string
+          description: External system identifier for deduplication (e.g., Fitbit workout log ID)
 
     ActivityResponse:
       type: object
@@ -886,6 +1071,9 @@ components:
           type: string
         source:
           $ref: '#/components/schemas/TouchpointSource'
+        externalId:
+          type: string
+          description: External system identifier for deduplication (used by sync services)
 
     UpdateTouchpointRequest:
       type: object
@@ -999,3 +1187,75 @@ components:
         color:
           type: string
           description: Optional palette key for the area color
+
+    CreateFeedbackRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Free-text feedback from the user
+        screenContext:
+          type: string
+          description: Current screen/route when feedback was submitted
+        appVersion:
+          type: string
+          description: App version string
+        platform:
+          type: string
+          description: Platform identifier (android, ios, web)
+
+    FeedbackResponse:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    FitbitConsentUrlResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    FitbitStatusResponse:
+      type: object
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+        fitbitUserId:
+          type: string
+        lastSyncedAt:
+          type: string
+          format: date-time
+        targetActivityId:
+          type: string
+
+    FitbitIntegrationResponse:
+      type: object
+      required: [targetActivityId]
+      properties:
+        targetActivityId:
+          type: string
+        lastSyncedAt:
+          type: string
+          format: date-time
+
+    FitbitSyncResponse:
+      type: object
+      required: [synced, alreadyImported, lastSyncedAt]
+      properties:
+        synced:
+          type: integer
+          description: Number of new touchpoints created
+        alreadyImported:
+          type: integer
+          description: Number of workouts that were already imported
+        lastSyncedAt:
+          type: string
+          format: date-time

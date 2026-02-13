@@ -263,3 +263,34 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Mobile app adds dependencies: `@supabase/supabase-js`, `expo-secure-store`, `expo-auth-session`, `expo-web-browser`.
   - A login screen is added to the mobile app. The app gates on auth state: no session → login screen; valid session → main app.
   - When friends test, they sign in with their own Google account. Multi-user data isolation already works (all queries are user-scoped).
+
+## ADR-0016: Fitbit Integration — OAuth, Token Storage, Sync, and Dedup Strategy
+
+- Status: Accepted
+- Date: 2026-02-12
+- Context:
+  - Users who exercise regularly are manually logging workout touchpoints. Fitbit already tracks this data.
+  - The app has an established pattern for third-party OAuth (Google Calendar, ADR-0012) that should be reused.
+  - The touchpoints table uses a Postgres enum (`touchpoint_source`) for the `source` column. Adding a new source requires an ALTER TYPE migration.
+  - Touchpoints are append-only for existence (ADR-0009) but allow edits to `note` and `timestamp`.
+- Decision:
+  - **OAuth pattern**: Mirror the Google Calendar integration architecture (ADR-0012). Use raw `fetch` to Fitbit's OAuth2 and API endpoints (no Fitbit SDK). Separate service module (`fitbit.ts`) + route file (`fitbit.ts`). Same endpoint naming convention (`/fitbit/consent-url`, `/fitbit/callback`, `/fitbit/status`, `/fitbit/disconnect`).
+  - **Token storage**: Per-user tokens in `fitbit_tokens` table, same structure as `google_calendar_tokens`. Plaintext storage (consistent with existing Calendar tokens). RLS enabled for defense in depth. Token refresh handled transparently before API calls.
+  - **Redirect flow**: Mobile app captures the OAuth redirect via deep link (`tend://fitbit-callback`), extracts the auth code, and sends it to `POST /fitbit/callback`. This matches the existing Calendar pattern where the API endpoint receives the code from the client, not from a browser redirect.
+  - **Integration config**: `fitbit_integrations` table with `user_id`, `target_activity_id`, `last_synced_at`. One-to-one mapping: one Fitbit account → one target activity. Multi-activity routing (based on workout type) deferred to future phase.
+  - **Deduplication**: Add nullable `external_id text` column to `touchpoints`. Partial unique index on `(activity_id, external_id) WHERE external_id IS NOT NULL`. Fitbit touchpoints get `external_id = fitbit_log_id`. Existing touchpoints (null external_id) are unaffected.
+  - **Sync strategy**: Polling on app open (max once per 15 minutes) + manual "Sync now" button. Sync window: `last_synced_at - 1 day` for ongoing syncs (overlap buffer), 7 days for first sync. Silent failures on auto-sync, inline errors on manual sync.
+  - **Enum extension**: ALTER TYPE `touchpoint_source` ADD VALUE `'fitbit'` in the same migration that creates the Fitbit tables. This is additive and forward-only.
+  - **Domain updates**: `TouchpointSource` union type adds `"fitbit"`. `Touchpoint` interface adds optional `externalId`. Both the domain type and the API route's `validSources` array must be updated.
+  - **Config pattern**: `config.fitbit.{clientId, clientSecret, redirectUri}` from env vars, with `isFitbitConfigured()` guard — matching the Google Calendar config pattern.
+- Alternatives considered:
+  - **Fitbit webhook/subscription API** (push instead of poll): More efficient but adds operational complexity (public webhook endpoint, subscription management, delivery guarantees). Rejected for MVP — polling on app open is simple, reliable, and well within rate limits.
+  - **Fitbit SDK (`fitbit-node` or similar)**: Rejected — consistent with ADR-0012's decision to use raw fetch for portability and lighter dependencies.
+  - **Encrypted token storage**: Would improve security posture but adds key management complexity. Accepted as known tech debt — both Google Calendar and Fitbit tokens are stored as plaintext. Database access is already restricted (service role key, RLS). Acceptable risk for a personal app with < 10 users.
+  - **Separate `external_id` table** (many-to-many touchpoints-to-external-sources): Over-engineered for one integration. A nullable column on touchpoints is simpler and sufficient.
+- Consequences:
+  - Three separate OAuth flows now coexist: identity (Supabase Auth), calendar (Google direct), fitness (Fitbit direct). Each is independent with its own token storage.
+  - The `touchpoint_source` enum now has 4 values. Adding more external sources in the future requires another ALTER TYPE migration.
+  - Deduplication is scoped to `(activity_id, external_id)`. If a user changes their target activity, previously-imported workouts on the old activity won't prevent re-import to the new activity. This is acceptable for MVP (infrequent operation, touchpoints are history).
+  - Token storage debt applies to both Google and Fitbit tokens. If the app scales beyond personal use, encrypted storage should be prioritized.
+  - `externalId` is immutable post-creation on touchpoints (same as `source` and `activityId`). The PATCH endpoint enforces this at the application layer.

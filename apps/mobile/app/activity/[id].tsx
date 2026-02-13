@@ -9,6 +9,7 @@ import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
 import { useLifeAreas } from "@/hooks/use-life-areas";
 import { useActivityDetail } from "@/hooks/use-activity-detail";
+import { useFitbitStatus, useFitbitSync } from "@/hooks/use-fitbit";
 import { useCreateObjective, useUpdateObjective } from "@/hooks/use-objectives";
 import { useCreateTouchpoint, useUpdateTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
@@ -42,6 +43,8 @@ export default function ActivityDetailScreen() {
   const updateTouchpointMutation = useUpdateTouchpoint();
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas = lifeAreaQuery.data?.data ?? [];
+  const fitbitStatus = useFitbitStatus();
+  const fitbitSync = useFitbitSync();
 
   // Admin bottom sheet state
   const [showAdminSheet, setShowAdminSheet] = useState(false);
@@ -231,6 +234,37 @@ export default function ActivityDetailScreen() {
           </View>
 
           <Text style={styles.heroTiming}>{lastTouchedText}</Text>
+
+          {/* Fitbit connection badge — only shown when this activity is the Fitbit target */}
+          {fitbitStatus.data?.connected &&
+            fitbitStatus.data?.targetActivityId === activity.id && (
+              <View style={styles.fitbitRow}>
+                <View style={styles.fitbitBadge}>
+                  <Text style={styles.fitbitBadgeText}>Fitbit connected</Text>
+                </View>
+                <Pressable
+                  onPress={() => fitbitSync.mutate()}
+                  disabled={fitbitSync.isPending}
+                  style={styles.fitbitSyncButton}
+                  hitSlop={8}
+                >
+                  <FontAwesome
+                    name="refresh"
+                    size={12}
+                    color={
+                      fitbitSync.isPending
+                        ? Colors.light.textMuted
+                        : Colors.light.tint
+                    }
+                  />
+                </Pressable>
+                {fitbitStatus.data?.lastSyncedAt && (
+                  <Text style={styles.fitbitSyncTime}>
+                    {formatRelativeSync(fitbitStatus.data.lastSyncedAt)}
+                  </Text>
+                )}
+              </View>
+            )}
         </View>
 
         {/* ════════════════════════════════════════════
@@ -276,6 +310,17 @@ export default function ActivityDetailScreen() {
       </ScrollView>
     </>
   );
+}
+
+function formatRelativeSync(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
 }
 
 const styles = StyleSheet.create({
@@ -366,5 +411,30 @@ const styles = StyleSheet.create({
   headerMenuButton: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
+  },
+
+  // ─── Fitbit Badge ─────────────────────────────────
+  fitbitRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  fitbitBadge: {
+    backgroundColor: "#e0f2fe",
+    borderRadius: Spacing.badgeRadius,
+    paddingHorizontal: Spacing.badgePaddingH,
+    paddingVertical: 2,
+  },
+  fitbitBadgeText: {
+    ...Typography.metadata,
+    color: "#0284c7",
+  },
+  fitbitSyncButton: {
+    padding: 4,
+  },
+  fitbitSyncTime: {
+    ...Typography.metadata,
+    color: Colors.light.textMuted,
   },
 });

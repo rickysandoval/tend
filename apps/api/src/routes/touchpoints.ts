@@ -47,18 +47,18 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // ── Create touchpoint ────────────────────
-  app.post<{ Body: { activityId: string; timestamp: string; source: string; note?: string } }>(
+  app.post<{ Body: { activityId: string; timestamp: string; source: string; note?: string; externalId?: string } }>(
     "/touchpoints",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId, timestamp, source, note } = request.body;
+      const { activityId, timestamp, source, note, externalId } = request.body;
 
       if (!activityId || !timestamp || !source) {
         return reply.status(400).send(badRequest("activityId, timestamp, and source are required."));
       }
 
-      const validSources: TouchpointSource[] = ["manual", "mva", "agent"];
+      const validSources: TouchpointSource[] = ["manual", "mva", "agent", "fitbit"];
       if (!validSources.includes(source as TouchpointSource)) {
         return reply.status(400).send(badRequest(`Invalid source: ${source}`));
       }
@@ -70,6 +70,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         source,
       };
       if (note !== undefined) insertData.note = note;
+      if (externalId !== undefined) insertData.external_id = externalId;
 
       const { data, error } = await supabaseAdmin
         .from("touchpoints")
@@ -119,7 +120,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   // ── Update touchpoint (note & timestamp only) ──
   app.patch<{
     Params: { touchpointId: string };
-    Body: { timestamp?: string; note?: string; source?: unknown; activityId?: unknown };
+    Body: { timestamp?: string; note?: string; source?: unknown; activityId?: unknown; externalId?: unknown };
   }>(
     "/touchpoints/:touchpointId",
     { preHandler: [requireAuth] },
@@ -138,6 +139,11 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         return reply
           .status(400)
           .send(badRequest("activityId is immutable and cannot be changed."));
+      }
+      if ("externalId" in body) {
+        return reply
+          .status(400)
+          .send(badRequest("externalId is immutable and cannot be changed."));
       }
 
       // Build update payload — only note and timestamp

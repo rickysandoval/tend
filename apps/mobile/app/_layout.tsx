@@ -7,6 +7,8 @@ import Constants from "expo-constants";
 import { AppQueryProvider } from "@/hooks/query-client";
 import { useDevAuth } from "@/hooks/use-dev-auth";
 import { AuthProvider, useAuth } from "@/contexts/auth";
+import { FeedbackButton } from "@/components/FeedbackButton";
+import { useFitbitAutoSync } from "@/hooks/use-fitbit-auto-sync";
 import Colors from "@/constants/Colors";
 
 export { ErrorBoundary } from "expo-router";
@@ -116,6 +118,15 @@ function LoadingScreen() {
 }
 
 // ---------------------------------------------------------------------------
+// Fitbit auto-sync — silent background sync on app open/foreground
+// ---------------------------------------------------------------------------
+
+function FitbitAutoSyncEffect() {
+  useFitbitAutoSync();
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Root layout
 // ---------------------------------------------------------------------------
 
@@ -144,7 +155,13 @@ export default function RootLayout() {
             name="life-area/[id]"
             options={{ title: "Life Area" }}
           />
+          <Stack.Screen
+            name="settings"
+            options={{ title: "Settings" }}
+          />
         </Stack>
+        <FeedbackButton />
+        <FitbitAutoSyncEffect />
       </AuthGate>
     </AppQueryProvider>
   );

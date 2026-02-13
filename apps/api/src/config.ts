@@ -5,6 +5,9 @@ export const config = {
   host: process.env.HOST ?? "0.0.0.0",
 
   supabase: {
+    // NOTE (release hardening): local fallbacks keep dev bootstrap simple.
+    // Before a real production release, require explicit env vars in production
+    // (especially serviceRoleKey + jwtSecret) and fail fast on missing values.
     url: process.env.SUPABASE_URL ?? "http://127.0.0.1:54321",
     anonKey: process.env.SUPABASE_ANON_KEY ?? "",
     serviceRoleKey:
@@ -16,6 +19,8 @@ export const config = {
   },
 
   cors: {
+    // NOTE (release hardening): `*` is acceptable for local iteration.
+    // Before production release, set CORS_ORIGIN to an explicit allowlist.
     origin: process.env.CORS_ORIGIN ?? "*",
   },
 
@@ -28,9 +33,32 @@ export const config = {
     clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
     redirectUri: process.env.GOOGLE_REDIRECT_URI ?? "http://localhost:3001/calendar/callback",
   },
+  /**
+   * Fitbit OAuth2 configuration for workout integration.
+   * All fields are optional — Fitbit features degrade gracefully when unconfigured.
+   */
+  fitbit: {
+    clientId: process.env.FITBIT_CLIENT_ID ?? "",
+    clientSecret: process.env.FITBIT_CLIENT_SECRET ?? "",
+    // Backward compatible single URI (legacy)
+    redirectUri: process.env.FITBIT_REDIRECT_URI ?? "tend://fitbit-callback",
+    // Preferred dual-platform URIs
+    redirectUriNative:
+      process.env.FITBIT_REDIRECT_URI_NATIVE ??
+      process.env.FITBIT_REDIRECT_URI ??
+      "tend://fitbit-callback",
+    redirectUriWeb:
+      process.env.FITBIT_REDIRECT_URI_WEB ??
+      "http://localhost:8081/fitbit-callback",
+  },
 } as const;
 
 /** Whether Google Calendar integration is configured (credentials present). */
 export function isGoogleCalendarConfigured(): boolean {
   return !!(config.google.clientId && config.google.clientSecret);
+}
+
+/** Whether Fitbit integration is configured (credentials present). */
+export function isFitbitConfigured(): boolean {
+  return !!(config.fitbit.clientId && config.fitbit.clientSecret);
 }

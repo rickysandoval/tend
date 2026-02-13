@@ -1038,6 +1038,421 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Security checklist in `RUNBOOK.md` §14 is verified
 - Steps: See `LAUNCH_PLAN.md` → "Infrastructure Setup" → §3 (manual steps)
 
+## Phase 14 - Settings + Fitbit Integration + In-App Feedback
+
+> Phase goal: Add the first Settings screen, auto-import Fitbit workouts as touchpoints, and give beta testers a zero-friction feedback channel.
+>
+> Dependency note: Settings screen is shared infrastructure for Fitbit. Feedback is independent and should ship first (immediate beta value). Fitbit is a larger vertical slice with a human-manual prerequisite (Fitbit developer app registration).
+
+### P14-T01 - Settings screen scaffold + navigation
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `navigation`
+- Depends on: none
+- Owner: **Agent**
+- Deliverables:
+  - New stack screen at `apps/mobile/app/settings.tsx`
+  - Gear icon button in Overview header (top-right) that navigates to Settings
+  - Settings screen layout with sections:
+    - **Integrations** section header (empty state: "No integrations connected yet")
+    - **Account** section with Sign Out button (relocate from current location)
+    - **About** section with app version display
+  - Back navigation to Overview
+  - Follows existing design tokens and calm visual language
+- Acceptance criteria:
+  - Gear icon visible on Overview screen header
+  - Tapping gear navigates to Settings screen
+  - Sign Out works from Settings (same behavior as current location)
+  - Back button returns to Overview
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
+### P14-T02 - Feedback: DB table + migration
+
+- Status: `done`
+- Tags: `apps/api`, `database`, `migration`
+- Depends on: none
+- Owner: **Agent**
+- Deliverables:
+  - New migration creating `public.feedback` table:
+    - `id uuid pk default gen_random_uuid()`
+    - `user_id uuid not null references auth.users(id) on delete cascade`
+    - `message text not null` (check constraint: trimmed, non-empty)
+    - `screen_context text` (nullable — which screen the user was on)
+    - `app_version text` (nullable)
+    - `platform text` (nullable — android/ios/web)
+    - `created_at timestamptz not null default now()`
+  - Index on `(user_id, created_at)` for efficient querying
+  - RLS enabled with user isolation policy (same pattern as all other tables — defense in depth even though API uses service role key)
+  - `updated_at` trigger is NOT needed (feedback rows are write-once, never updated)
+- Acceptance criteria:
+  - Migration applies cleanly with `pnpm --filter @tldr/api db:migrate`
+  - Table exists and accepts inserts via service role
+  - RLS policy exists: `feedback_user_isolation` for `all` using `auth.uid() = user_id`
+  - `pnpm --filter @tldr/api typecheck` passes
+
+### P14-T03 - Feedback: OpenAPI contract + POST endpoint
+
+- Status: `done`
+- Tags: `packages/contracts`, `apps/api`, `api`
+- Depends on: P14-T02
+- Owner: **Agent**
+- Deliverables:
+  - OpenAPI spec updated with:
+    - `POST /feedback` endpoint (authenticated, 201 response)
+    - Request body schema: `{ message: string }` (required)
+    - Server auto-populates: `user_id` from JWT, `created_at` from DB
+    - Client sends optional metadata: `screen_context`, `app_version`, `platform`
+  - Fastify route handler:
+    - Validates JWT (existing auth middleware)
+    - Inserts feedback row
+    - Returns 201 with `{ id, createdAt }`
+    - No read/list/delete endpoints
+  - Integration test for POST /feedback (happy path + empty message rejection)
+- Acceptance criteria:
+  - `pnpm --filter @tldr/contracts validate` passes
+  - `pnpm --filter @tldr/api typecheck` passes
+  - `pnpm --filter @tldr/api test` passes
+  - POST /feedback creates a row in the feedback table
+  - Empty/whitespace-only messages are rejected with 400
+
+### P14-T04 - Feedback: Draggable floating button + sheet (mobile)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `feature`
+- Depends on: P14-T03
+- Owner: **Agent**
+- Deliverables:
+  - `FeedbackButton` component:
+    - Small circle with speech bubble icon
+    - Default position: bottom-left (above tab bar, opposite FAB)
+    - Draggable via pan gesture (React Native Gesture Handler or Animated API)
+    - Snaps to nearest screen edge on release
+    - Semi-transparent when idle (~40% opacity), full opacity on touch
+    - Position persists for session (resets to default on app restart)
+    - Rendered in root layout so it appears on all screens
+    - Z-index below bottom sheets but above regular content
+  - `FeedbackSheet` component (bottom sheet):
+    - Multiline text input, placeholder: "What's on your mind?"
+    - Send button (disabled when input empty)
+    - Auto-captures: current route (from Expo Router), app version (from app config), platform (from `Platform.OS`)
+    - On success: "Thanks!" toast, sheet dismisses, input clears
+    - On failure: inline error "Couldn't send — try again?"
+  - `useSubmitFeedback` mutation hook (TanStack Query):
+    - Calls POST /feedback
+    - No cache invalidation needed (no read queries)
+  - API client method for `POST /feedback`
+- Acceptance criteria:
+  - Floating button visible on Overview, Shelf, Activity Detail, and Settings screens
+  - Button is draggable and snaps to screen edges
+  - Tapping opens feedback sheet
+  - Submitting sends feedback to API and shows confirmation
+  - Empty input cannot be submitted
+  - Button does not interfere with FAB, tab bar, or bottom sheets
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
+### P14-T05 - Fitbit: Register developer application (human-manual)
+
+- Status: `todo`
+- Tags: `infrastructure`, `human-manual`
+- Depends on: none
+- Owner: **Human**
+- Deliverables:
+  - Fitbit developer application registered at https://dev.fitbit.com/
+  - OAuth 2.0 Application Type: "Server" (for Authorization Code Grant flow)
+  - **Redirect URI**: Set to the mobile deep link `tend://fitbit-callback` (same pattern as Google Sign-In — the mobile app captures the redirect and sends the auth code to the API's `POST /fitbit/callback`). For local dev, use `exp://127.0.0.1:8081/--/fitbit-callback` or the Expo dev deep link equivalent.
+  - Scopes requested: `activity` (for workout/exercise logs)
+  - Credentials obtained: `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`
+  - Also set `FITBIT_REDIRECT_URI` (the deep link URI matching the Fitbit developer console) in env
+  - Environment variables added to:
+    - Local `.env` for API development
+    - Production environment (Railway or equivalent)
+  - Document any Fitbit API rate limits or restrictions discovered during registration
+- Acceptance criteria:
+  - Fitbit OAuth client ID and secret are available in API environment
+  - Redirect URI matches the mobile deep link scheme (NOT the API host — the mobile app intercepts the redirect)
+  - `activity` scope is enabled for the application
+- Notes:
+  - Fitbit uses OAuth 2.0 Authorization Code Grant (similar to Google Calendar flow)
+  - **Important**: The redirect flow is: browser → Fitbit consent → redirect to `tend://fitbit-callback?code=...` → mobile app extracts code → mobile sends code to `POST /fitbit/callback` on the API. This matches the Google Calendar pattern where `POST /calendar/callback` receives the code from the mobile app, not from a browser redirect.
+  - Rate limits: Fitbit allows 150 API requests per user per hour — polling recent workouts on app open is well within this
+  - Research item: Document the Fitbit activity type taxonomy for future multi-activity mapping consideration
+
+### P14-T06 - Fitbit: DB tables + migration (tokens + integration config)
+
+- Status: `done`
+- Tags: `apps/api`, `database`, `migration`
+- Depends on: none
+- Owner: **Agent**
+- Deliverables:
+  - New migration creating:
+    - **ALTER TYPE `touchpoint_source` ADD VALUE `'fitbit'`** — extends the existing Postgres enum so touchpoints can have `source = 'fitbit'`. This must appear before any INSERT that uses the new value. Note: `ALTER TYPE ... ADD VALUE` can run inside a transaction in Postgres 12+, which Supabase uses, so a standard migration file works.
+    - `public.fitbit_tokens` table:
+      - `user_id uuid pk references auth.users(id) on delete cascade`
+      - `access_token text not null`
+      - `refresh_token text not null`
+      - `fitbit_user_id text not null` (Fitbit's user identifier)
+      - `scope text not null`
+      - `token_type text not null default 'Bearer'`
+      - `expiry_date timestamptz not null`
+      - `created_at timestamptz not null default now()`
+      - `updated_at timestamptz not null default now()`
+    - `public.fitbit_integrations` table:
+      - `user_id uuid pk references auth.users(id) on delete cascade`
+      - `target_activity_id uuid not null references public.activities(id) on delete cascade`
+      - `last_synced_at timestamptz` (nullable — null means never synced)
+      - `created_at timestamptz not null default now()`
+      - `updated_at timestamptz not null default now()`
+    - Add nullable `external_id text` column to `public.touchpoints` table
+    - Add partial unique index on `touchpoints(activity_id, external_id)` WHERE `external_id IS NOT NULL` (dedup)
+  - `updated_at` triggers for both new tables (same pattern as existing tables)
+  - RLS enabled on both new tables with user isolation policies (same pattern as `google_calendar_tokens` and all other tables — defense in depth)
+  - **No** `updated_at` trigger on `touchpoints.external_id` — it's immutable post-creation
+- Acceptance criteria:
+  - Migration applies cleanly with `pnpm --filter @tldr/api db:migrate`
+  - `SELECT 'fitbit'::touchpoint_source` succeeds (enum value exists)
+  - Tables exist and accept inserts via service role
+  - RLS policies exist on both `fitbit_tokens` and `fitbit_integrations`
+  - Partial unique index on touchpoints prevents duplicate external_id per activity
+  - Existing touchpoints (with null external_id) are unaffected by the index
+  - `pnpm --filter @tldr/api typecheck` passes
+
+### P14-T07 - Fitbit: Domain updates + API mapper/route adjustments (touchpoint source + externalId)
+
+- Status: `done`
+- Tags: `packages/domain`, `domain`, `apps/api`
+- Depends on: none
+- Owner: **Agent**
+- Deliverables:
+  - **Domain type changes** (`packages/domain/src/types.ts`):
+    - Update `TouchpointSource` union type to include `"fitbit"`: `"manual" | "mva" | "agent" | "fitbit"`
+    - Add optional `externalId?: string` to the `Touchpoint` interface
+  - **Domain helper** (`packages/domain/src/fitbit.ts` or similar):
+    - `formatFitbitWorkoutNote(durationMinutes: number, activityType: string): string`
+    - Returns human-readable format: "35 min Run", "1h 15 min Bike Ride", "20 min Yoga"
+    - Duration formatting: minutes for < 60, "Xh Ym" for >= 60
+    - Export from package index
+  - **Domain tests** for new source type validation and note formatting
+  - **API mapper update** (`apps/api/src/lib/mappers.ts`):
+    - Add `external_id: string | null` to `TouchpointRow` interface
+    - Update `mapTouchpoint` to map `external_id` → `externalId` (omit if null, same pattern as `note`)
+  - **API route update** (`apps/api/src/routes/touchpoints.ts`):
+    - Add `"fitbit"` to the hardcoded `validSources` array (line 61) so the API accepts `source: "fitbit"` on POST /touchpoints
+    - Accept optional `externalId` on POST /touchpoints (passed to `insert` as `external_id`)
+    - Add `externalId` to the PATCH rejection list (immutable post-creation, same as `source` and `activityId`)
+  - **Fitbit config** (`apps/api/src/config.ts`):
+    - Add `fitbit` section: `clientId`, `clientSecret`, `redirectUri` from env vars (`FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`, `FITBIT_REDIRECT_URI`)
+    - Add `isFitbitConfigured()` helper (same pattern as `isGoogleCalendarConfigured()`)
+- Acceptance criteria:
+  - `"fitbit"` is a valid touchpoint source in domain types
+  - `formatFitbitWorkoutNote` produces correct output for various durations and types
+  - Existing touchpoint validation still works for manual/mva/agent sources
+  - `mapTouchpoint` includes `externalId` when present
+  - POST /touchpoints accepts `source: "fitbit"` and optional `externalId`
+  - PATCH /touchpoints rejects `externalId` changes with 400
+  - `isFitbitConfigured()` returns true only when both client ID and secret are set
+  - `pnpm --filter @tldr/domain typecheck` passes
+  - `pnpm --filter @tldr/domain test` passes
+  - `pnpm --filter @tldr/api typecheck` passes
+
+### P14-T08 - Fitbit: OpenAPI contract updates
+
+- Status: `done`
+- Tags: `packages/contracts`, `openapi`
+- Depends on: P14-T07
+- Owner: **Agent**
+- Deliverables:
+  - OpenAPI spec updated with:
+    - `TouchpointSource` enum updated: add `"fitbit"` → `[manual, mva, agent, fitbit]`
+    - `Touchpoint` schema: add optional `externalId` field (`type: string`, nullable, read-only in response)
+    - `CreateTouchpointRequest` schema: add optional `externalId` field (`type: string`) — used by the sync service when creating Fitbit-sourced touchpoints
+    - New `Fitbit` tag for grouping
+    - New endpoints:
+      - `GET /fitbit/consent-url` — Returns Fitbit OAuth consent URL (same pattern as `GET /calendar/consent-url`)
+      - `POST /fitbit/callback` — Exchange auth code for tokens (same pattern as `POST /calendar/callback`)
+      - `GET /fitbit/status` — Connection status: `{ connected, fitbitUserId?, lastSyncedAt?, targetActivityId? }`
+      - `POST /fitbit/disconnect` — Remove Fitbit connection and integration config
+      - `POST /fitbit/sync` — Trigger manual sync, returns `{ synced, alreadyImported, lastSyncedAt }`
+      - `GET /fitbit/integration` — Get current integration config (target activity ID, last synced)
+      - `PUT /fitbit/integration` — Set/update target activity ID, request body: `{ targetActivityId: string }`
+    - Response schemas for each endpoint
+    - Error responses: 401 (unauth), 400 (missing config/invalid activity), 404 (Fitbit not connected), 503 (Fitbit credentials not configured)
+  - Contract validation passes
+- Acceptance criteria:
+  - `pnpm --filter @tldr/contracts validate` passes
+  - All new endpoints documented with request/response schemas and at least one example each
+  - `TouchpointSource` enum includes `"fitbit"` across all schemas that reference it
+  - `Touchpoint` response schema includes optional `externalId`
+  - `CreateTouchpointRequest` includes optional `externalId`
+  - Fitbit endpoint patterns are consistent with existing Calendar endpoint patterns
+
+### P14-T09 - Fitbit: OAuth API routes (consent, callback, status, disconnect)
+
+- Status: `done`
+- Tags: `apps/api`, `api`, `integration`
+- Depends on: P14-T06, P14-T07, P14-T08
+- Owner: **Agent**
+- Deliverables:
+  - Fitbit OAuth service module (`apps/api/src/lib/fitbit.ts` — mirroring `apps/api/src/lib/google-calendar.ts`):
+    - `buildFitbitConsentUrl()`: Generates Fitbit OAuth2 authorization URL with `activity` scope, using `config.fitbit.redirectUri`
+    - `exchangeFitbitCodeForTokens(userId, code)`: Exchange auth code for tokens, upsert into `fitbit_tokens`
+    - `getFitbitStatus(userId)`: Returns `{ connected, fitbitUserId?, lastSyncedAt?, targetActivityId? }`
+    - `disconnectFitbit(userId)`: Deletes `fitbit_tokens` + `fitbit_integrations` rows
+    - `getValidFitbitAccessToken(userId)`: Gets valid access token, refreshes if expired (same pattern as Google Calendar's `getValidAccessToken`)
+  - Fitbit route file (`apps/api/src/routes/fitbit.ts` — mirroring `apps/api/src/routes/calendar.ts`):
+    - `GET /fitbit/consent-url`: Uses `isFitbitConfigured()` guard → 503 if unconfigured
+    - `POST /fitbit/callback`: Exchanges code → stores tokens
+    - `GET /fitbit/status`: Returns connection state
+    - `POST /fitbit/disconnect`: Removes all Fitbit data for user
+  - Register fitbit routes in `apps/api/src/server.ts` (`registerRoutes`)
+  - Graceful degradation: If `FITBIT_CLIENT_ID` / `FITBIT_CLIENT_SECRET` not configured, consent-url returns 503, other endpoints return appropriate errors
+  - Integration tests for OAuth flow (mock Fitbit token endpoint)
+- Acceptance criteria:
+  - Consent URL generates valid Fitbit OAuth redirect with `activity` scope
+  - Callback stores tokens correctly in `fitbit_tokens`
+  - Status returns accurate connection state (including joined data from `fitbit_integrations`)
+  - Disconnect removes all Fitbit data for user (both tables)
+  - Missing env vars result in 503 (not 500)
+  - Routes registered and accessible
+  - `pnpm --filter @tldr/api typecheck` passes
+  - `pnpm --filter @tldr/api test` passes
+
+### P14-T10 - Fitbit: Integration config API routes
+
+- Status: `done`
+- Tags: `apps/api`, `api`
+- Depends on: P14-T09
+- Owner: **Agent**
+- Deliverables:
+  - `GET /fitbit/integration`: Returns current integration config (target activity ID, last synced)
+  - `PUT /fitbit/integration`: Sets or updates the target activity ID
+    - Validates that the activity exists, belongs to the user, and is in `active` state
+    - Upserts into `fitbit_integrations`
+  - Returns 404 if Fitbit is not connected
+- Acceptance criteria:
+  - Can set and update target activity
+  - Invalid activity ID returns 400
+  - Non-existent Fitbit connection returns 404
+  - `pnpm --filter @tldr/api typecheck` passes
+  - `pnpm --filter @tldr/api test` passes
+
+### P14-T11 - Fitbit: Sync logic (poll workouts, deduplicate, create touchpoints)
+
+- Status: `done`
+- Tags: `apps/api`, `api`, `integration`, `domain`
+- Depends on: P14-T10
+- Owner: **Agent**
+- Deliverables:
+  - Fitbit sync service/module (`apps/api/src/lib/fitbit-sync.ts` or similar):
+    - Fetches recent workouts from Fitbit API (`GET /1/user/-/activities/list.json` with `afterDate` parameter)
+    - **Sync window logic**: Use `last_synced_at - 1 day` as `afterDate` when `last_synced_at` exists (overlap buffer catches late-posted workouts); fall back to 7 days for initial sync when `last_synced_at` is null
+    - For each workout: checks if `external_id` (Fitbit log ID) already exists as a touchpoint on the target activity
+    - Creates new touchpoints for workouts not yet imported:
+      - `timestamp`: workout start time
+      - `note`: formatted via `formatFitbitWorkoutNote()` from `@tldr/domain` (e.g., "35 min Run")
+      - `source`: `"fitbit"`
+      - `external_id`: Fitbit activity log ID (string)
+    - Updates `last_synced_at` on `fitbit_integrations`
+    - Updates `last_touched_at` on the target activity if new touchpoints were created (same pattern as `POST /touchpoints` route)
+    - Handles token refresh transparently (if access token expired, refresh and retry once)
+    - **Graceful disconnection**: If Fitbit returns 401 after refresh attempt (user revoked access on fitbit.com), log and return an error result — do NOT auto-disconnect (let the user decide)
+  - `POST /fitbit/sync` route:
+    - Triggers sync for the authenticated user
+    - Returns `{ synced: number, alreadyImported: number, lastSyncedAt: string }`
+    - Returns 400 if no integration configured (no target activity set)
+    - Returns 404 if Fitbit not connected
+    - Returns 502 if Fitbit API is unreachable or returns errors (after retry)
+  - Integration tests (mock Fitbit workout API responses):
+    - Happy path: new workouts are imported
+    - Dedup: already-imported workouts are skipped
+    - Token refresh: expired token triggers refresh and retries
+    - Empty response: no workouts to import → returns `{ synced: 0, alreadyImported: 0 }`
+- Acceptance criteria:
+  - New Fitbit workouts create touchpoints with correct data
+  - Already-imported workouts are skipped (dedup by external_id)
+  - Token refresh works when access token is expired
+  - Sync result accurately reports counts
+  - `last_touched_at` on activity is updated when new touchpoints are created
+  - Uses smart sync window (not always 7 days)
+  - `pnpm --filter @tldr/api typecheck` passes
+  - `pnpm --filter @tldr/api test` passes
+- Notes:
+  - **Known edge case**: If the user changes the target activity from A to B, old Fitbit touchpoints remain on A. If the same workout's external_id doesn't exist on B, it will be re-imported to B. This is acceptable for MVP (one-to-one mapping, infrequent activity changes). Document in handoff.
+  - Fitbit rate limit is 150 req/user/hour. Each sync uses 1-2 requests (workout fetch + optional token refresh). Well within limits even with aggressive manual syncing.
+
+### P14-T12 - Fitbit: Settings UI — connection card + activity picker (mobile)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `feature`
+- Depends on: P14-T01, P14-T11
+- Owner: **Agent**
+- Deliverables:
+  - Fitbit integration card in Settings → Integrations section:
+    - **Disconnected state:** "Fitbit" label + "Connect" button. Tapping opens Fitbit OAuth in system browser.
+    - **Connected state:** "Fitbit" label + green "Connected" badge + Fitbit user ID or "Connected" + "Disconnect" button
+    - Activity picker (shown when connected):
+      - Label: "Import workouts to:"
+      - Dropdown/picker showing user's `active` activities
+      - Currently selected activity highlighted
+      - Changing selection calls `PUT /fitbit/integration`
+    - Sync status: "Last synced: [relative time]" + "Sync now" button
+    - "Sync now" triggers `POST /fitbit/sync`, shows brief loading state, updates "Last synced"
+    - Disconnect button with confirmation: "Disconnect Fitbit? Future workouts won't be imported. Your existing touchpoints will stay."
+  - API client methods for all Fitbit endpoints
+  - TanStack Query hooks: `useFitbitStatus`, `useFitbitIntegration`, `useFitbitSync`, `useConnectFitbit`, `useDisconnectFitbit`, `useUpdateFitbitIntegration`
+  - Deep link handling for Fitbit OAuth callback (similar to Google auth pattern)
+- Acceptance criteria:
+  - Can connect Fitbit from Settings (OAuth flow completes)
+  - Can select target activity from picker
+  - "Sync now" triggers sync and shows result
+  - Can disconnect Fitbit with confirmation
+  - Connection status updates correctly after connect/disconnect
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
+### P14-T13 - Fitbit: Activity detail — connection badge + sync button (mobile)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `feature`
+- Depends on: P14-T12
+- Owner: **Agent**
+- Deliverables:
+  - On the Activity Detail screen, when the activity is the Fitbit integration target:
+    - Small "Fitbit connected" badge in the hero zone (below life area badge, subtle)
+    - Badge uses a muted Fitbit-brand color or the app's existing integration styling
+    - Small sync icon/button next to the badge: tap triggers `POST /fitbit/sync`
+    - Brief loading state on sync, then "Synced" confirmation
+    - "Last synced: [relative time]" shown near the badge
+  - Fitbit-sourced touchpoints in the timeline show a "fitbit" source badge (consistent with existing manual/mva/agent styling)
+  - When the activity is NOT the Fitbit target, no badge or sync button shown
+  - Query: `useFitbitIntegration` hook (already built in P14-T12) provides target activity ID for comparison
+- Acceptance criteria:
+  - Fitbit badge visible only on the connected activity's detail screen
+  - Sync button triggers sync and shows feedback
+  - Fitbit touchpoints display "fitbit" source badge in timeline
+  - Non-connected activities show no Fitbit UI
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
+### P14-T14 - Fitbit: Auto-sync on app open (mobile)
+
+- Status: `done`
+- Tags: `apps/mobile`, `feature`
+- Depends on: P14-T12
+- Owner: **Agent**
+- Deliverables:
+  - App-level effect (in root layout or auth provider) that:
+    - Checks if Fitbit is connected and integration is configured
+    - On app open / foreground resume, triggers `POST /fitbit/sync` silently
+    - Fires at most once per app session (or at most once per 15 minutes to avoid excessive polling)
+    - Failures are completely silent (no error banners, no toasts — it'll sync next time)
+    - Invalidates relevant TanStack Query caches after sync (touchpoints for the target activity)
+  - Uses `AppState` listener for foreground detection
+- Acceptance criteria:
+  - Fitbit sync fires automatically when app opens (if connected + configured)
+  - No visible UI during auto-sync (silent background operation)
+  - Sync failures are swallowed silently
+  - New touchpoints appear in the target activity's timeline after auto-sync
+  - Does not fire more than once per 15-minute window
+  - `pnpm --filter @tldr/mobile typecheck` passes
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

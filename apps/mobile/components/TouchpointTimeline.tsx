@@ -27,6 +27,7 @@ const SOURCE_LABELS: Record<string, string> = {
   manual: "Manual",
   mva: "MVA",
   agent: "Agent",
+  fitbit: "Fitbit",
 };
 
 function formatTimestamp(iso: string): string {

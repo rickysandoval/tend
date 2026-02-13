@@ -620,3 +620,143 @@ Phase 13 (Go Live — Tend Android APK) is **complete**. All 6 tickets are done.
 
 Phase 13 is complete. The app is live. Next work would be product iteration, bug fixes, or new feature phases as defined in `ROADMAP.md`.
 
+---
+
+## Phase 14 Handoff — Settings, Feedback & Fitbit Integration
+
+### P14-T01 — Settings screen scaffold
+
+- **Scope**: New `/settings` screen with Integrations, Account, and About sections. Gear icon replaces sign-out button in Overview header.
+- **Status**: Done
+- **Files changed**: `apps/mobile/app/settings.tsx` (new), `apps/mobile/app/_layout.tsx`, `apps/mobile/app/(tabs)/_layout.tsx`
+- **Validation**: `pnpm --filter @tldr/mobile typecheck` — pass
+- **Notes**: Expo Router typed routes required regeneration after adding new route.
+
+### P14-T02 — Feedback: DB table + migration
+
+- **Scope**: `public.feedback` table with RLS, user isolation policy, index.
+- **Status**: Done
+- **Files changed**: `apps/api/supabase/migrations/20260213000000_add_feedback.sql` (new)
+- **Validation**: Migration is additive, forward-only.
+
+### P14-T03 — Feedback: OpenAPI contract + POST endpoint
+
+- **Scope**: `POST /feedback` endpoint — contract-first in OpenAPI, then Fastify route + integration tests.
+- **Status**: Done
+- **Files changed**: `packages/contracts/openapi.yaml`, `apps/api/src/routes/feedback.ts` (new), `apps/api/src/routes/feedback.integration.test.ts` (new), `apps/api/src/server.ts`
+- **Validation**: All typechecks + tests + drift check pass.
+
+### P14-T04 — Feedback: Draggable floating button + sheet (mobile)
+
+- **Scope**: Global `FeedbackButton` (draggable, edge-snapping) with modal sheet, TanStack Query mutation, auto-captures route/version/platform.
+- **Status**: Done
+- **Files changed**: `apps/mobile/components/FeedbackButton.tsx` (new), `apps/mobile/lib/api/feedback.ts` (new), `apps/mobile/hooks/use-feedback.ts` (new), `apps/mobile/app/_layout.tsx`
+- **Validation**: `pnpm --filter @tldr/mobile typecheck` — pass.
+
+### P14-T05 — Fitbit: Register developer application (SKIPPED)
+
+- **Status**: Skipped (human-manual). Agent stubbed env vars; owner will fill in real credentials.
+
+### P14-T06 — Fitbit: DB tables + migration
+
+- **Scope**: `fitbit_tokens`, `fitbit_integrations` tables; `ALTER TYPE touchpoint_source ADD VALUE 'fitbit'`; `external_id` column on touchpoints with partial unique index; RLS + triggers.
+- **Status**: Done
+- **Files changed**: `apps/api/supabase/migrations/20260213010000_add_fitbit_integration.sql` (new)
+- **Validation**: Migration is additive, forward-only per ADR-0013.
+
+### P14-T07 — Fitbit: Domain updates + API mapper/route adjustments
+
+- **Scope**: `TouchpointSource` union includes `"fitbit"`, `Touchpoint` includes `externalId`, `formatFitbitWorkoutNote` helper, mapper + route updates for `external_id` and `validSources`.
+- **Status**: Done
+- **Files changed**: `packages/domain/src/types.ts`, `packages/domain/src/fitbit.ts` (new), `packages/domain/src/fitbit.test.ts` (new), `packages/domain/src/index.ts`, `apps/api/src/lib/mappers.ts`, `apps/api/src/routes/touchpoints.ts`, `apps/api/src/config.ts`
+- **Validation**: All typechecks + tests pass after domain rebuild.
+
+### P14-T08 — Fitbit: OpenAPI contract updates
+
+- **Scope**: 7 new Fitbit endpoints in OpenAPI spec, `Fitbit` tag, updated `TouchpointSource` enum + `externalId` fields.
+- **Status**: Done
+- **Files changed**: `packages/contracts/openapi.yaml`
+- **Validation**: `swagger-cli validate` — pass.
+
+### P14-T09 — Fitbit: OAuth API routes
+
+- **Scope**: `GET /fitbit/consent-url`, `POST /fitbit/callback`, `GET /fitbit/status`, `POST /fitbit/disconnect`. Service module in `fitbit.ts` with token exchange/refresh.
+- **Status**: Done
+- **Files changed**: `apps/api/src/lib/fitbit.ts` (new), `apps/api/src/routes/fitbit.ts` (new), `apps/api/src/routes/fitbit.integration.test.ts` (new), `apps/api/src/server.ts`
+- **Validation**: All typechecks + tests + drift check pass. Stubs added for T10/T11 endpoints to satisfy drift.
+
+### P14-T10 — Fitbit: Integration config API routes
+
+- **Scope**: `GET /fitbit/integration`, `PUT /fitbit/integration` — full implementation replacing stubs.
+- **Status**: Done
+- **Files changed**: `apps/api/src/routes/fitbit.ts`
+- **Validation**: All typechecks + tests pass.
+
+### P14-T11 — Fitbit: Sync logic
+
+- **Scope**: `syncFitbitWorkouts` — fetches workout logs from Fitbit API, deduplicates via `external_id`, creates touchpoints, updates `last_synced_at`. `POST /fitbit/sync` route calls it.
+- **Status**: Done
+- **Files changed**: `apps/api/src/lib/fitbit-sync.ts` (new), `apps/api/src/routes/fitbit.ts`
+- **Validation**: All typechecks + tests pass.
+
+### P14-T12 — Fitbit: Settings UI
+
+- **Scope**: `FitbitSettingsCard` component with OAuth connect flow (`WebBrowser.openAuthSessionAsync`), activity picker (chips), sync status, disconnect confirmation. API client + TanStack Query hooks.
+- **Status**: Done
+- **Files changed**: `apps/mobile/lib/api/fitbit.ts` (new), `apps/mobile/hooks/use-fitbit.ts` (new), `apps/mobile/components/FitbitSettingsCard.tsx` (new), `apps/mobile/app/settings.tsx`
+- **Validation**: `pnpm --filter @tldr/mobile typecheck` — pass.
+
+### P14-T13 — Fitbit: Activity detail — connection badge + sync button
+
+- **Scope**: Fitbit "connected" badge in activity detail hero zone when the activity is the Fitbit target. Manual sync button + last-synced timestamp. Source label "Fitbit" in touchpoint timeline and edit sheet.
+- **Status**: Done
+- **Files changed**: `apps/mobile/app/activity/[id].tsx`, `apps/mobile/components/TouchpointTimeline.tsx`, `apps/mobile/components/EditTouchpointSheet.tsx`
+- **Validation**: `pnpm --filter @tldr/mobile typecheck` — pass.
+
+### P14-T14 — Fitbit: Auto-sync on app open
+
+- **Scope**: `useFitbitAutoSync` hook — fires on app open/foreground, throttled to 15-minute intervals. Checks Fitbit connection status, triggers sync silently, invalidates touchpoint/activity caches. Failures are completely swallowed (no error UI).
+- **Status**: Done
+- **Files changed**: `apps/mobile/hooks/use-fitbit-auto-sync.ts` (new), `apps/mobile/app/_layout.tsx`
+- **Validation**: `pnpm -r typecheck` — all pass. `pnpm -r test` — all pass (68 tests across 7 files).
+
+---
+
+### Phase 14 Summary
+
+**Phase 14 is complete.** All 13 engineering tickets are `done` (P14-T05 was human-manual, skipped).
+
+#### What shipped:
+
+1. **Settings screen** — New `/settings` screen with Integrations, Account, and About sections. Gear icon in header replaces sign-out button.
+
+2. **In-app feedback** — Full vertical slice:
+   - DB: `public.feedback` table with RLS
+   - API: `POST /feedback` with validation + integration tests
+   - Mobile: Draggable floating feedback button with modal sheet, auto-captures route/version/platform
+
+3. **Fitbit integration** — Full vertical slice:
+   - DB: `fitbit_tokens`, `fitbit_integrations` tables; `touchpoint_source` enum extended; `external_id` column + dedup index on touchpoints
+   - Domain: `formatFitbitWorkoutNote` helper, `TouchpointSource` includes `"fitbit"`, `Touchpoint` includes `externalId`
+   - Contracts: 7 new Fitbit endpoints in OpenAPI spec
+   - API: OAuth flow (consent URL → callback → token exchange/refresh), integration config CRUD, workout sync with deduplication
+   - Mobile: Settings card with OAuth connect, activity picker, sync status/button, disconnect. Activity detail badge + inline sync. Auto-sync on app open (15-min throttle).
+
+#### Quality gates:
+- `pnpm -r typecheck` — all 5 packages pass
+- `pnpm -r test` — 68 tests across 7 files, all pass
+- `pnpm --filter @tldr/contracts validate` — OpenAPI spec valid
+- API drift check — all 32 endpoints accounted for
+
+#### Remaining for full Fitbit operation:
+- P14-T05: Owner must register Fitbit developer application and set `FITBIT_CLIENT_ID` / `FITBIT_CLIENT_SECRET` / `FITBIT_REDIRECT_URI` env vars
+- Run `pnpm --filter @tldr/api db:migrate` to apply the two new migrations (feedback + fitbit)
+
+#### Next action:
+Phase 14 complete — **pausing for human review** per workflow rules.
+
+#### Release hardening note (future):
+- Tighten `apps/api/src/config.ts` for production startup:
+  - Require explicit `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` in production (no fallback defaults).
+  - Require explicit `CORS_ORIGIN` allowlist in production (avoid `*`).
+

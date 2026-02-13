@@ -388,6 +388,7 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 - **Activity reordering** — No manual sort order.
 - **Weekly reflection journal (Tier 3)** — Deeper journaling, deferred pending life-area reflection validation.
 - **Agent/AI integration** — API is designed for it (`source: "agent"` exists), no agent client built.
+- **OAuth token encryption at rest** — Google Calendar and Fitbit tokens are stored as plaintext in Postgres. Acceptable at personal scale (few users, read-only scopes, Supabase RLS + service role isolation). Should be encrypted (application-level AES-256-GCM or `pgcrypto`) before opening to a wider user base or adding write-access scopes.
 
 ---
 

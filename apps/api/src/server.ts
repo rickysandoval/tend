@@ -10,6 +10,8 @@ import { touchpointRoutes } from "./routes/touchpoints.js";
 import { lifeAreaRoutes } from "./routes/life-areas.js";
 import { devAuthRoutes } from "./routes/dev-auth.js";
 import { calendarRoutes } from "./routes/calendar.js";
+import { feedbackRoutes } from "./routes/feedback.js";
+import { fitbitRoutes } from "./routes/fitbit.js";
 
 /**
  * Register all plugins and routes on a Fastify instance.
@@ -29,6 +31,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(lifeAreaRoutes);
   await app.register(devAuthRoutes);
   await app.register(calendarRoutes);
+  await app.register(feedbackRoutes);
+  await app.register(fitbitRoutes);
 }
 
 export async function buildServer() {
