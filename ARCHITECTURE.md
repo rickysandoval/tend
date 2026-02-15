@@ -2,6 +2,8 @@
 
 This document defines implementation constraints for the Personal Continuity app so contributors and agents make consistent, maintainable choices.
 
+**Quick reference (Full workflow):** Domain in `packages/domain`; contracts in `packages/contracts` (OpenAPI first); API in `apps/api` (thin glue); UI in `apps/mobile`. No business logic in route handlers or UI. Vertical slices: contract → domain → API → UI. See `AGENT_WORKFLOW_TIERS.md` for focused-read rules.
+
 ## Product and Platform Scope
 
 - Frontend: React Native + Expo + TypeScript

@@ -2,6 +2,8 @@
 
 This board is phase-first for clarity, with package ownership tags to keep future parallelization safe.
 
+**Full workflow focused read:** Read Status legend; find the **current phase** (first phase with a `todo`) and read that phase in full; read next phase header + first 1–2 tickets. For done phases, read only phase header and ticket IDs—skip deliverables/acceptance criteria. See `AGENT_WORKFLOW_TIERS.md`.
+
 ## Status Legend
 
 - `todo`: not started

@@ -4,6 +4,8 @@ This runbook defines the default commands and checks for working on this repo wi
 
 Use this as the operational source of truth for "how to start, verify, release, and resume."
 
+**Quick reference (Full workflow):** `pnpm install` → `pnpm dev`; verify with `pnpm lint`, `pnpm typecheck`, `pnpm test`. DB: `db:migrate` for routine changes, `db:reset` for recovery only. See §3–§4 for scripts and local workflow; §5–§6 only if your task touches DB or OpenAPI.
+
 ## 1) Prerequisites
 
 - Node.js: LTS (recommend 20.x)

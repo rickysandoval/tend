@@ -4,15 +4,11 @@ You are an autonomous coding agent working on a Personal Continuity app MVP. Fol
 
 ## Before Starting Any Work
 
-1. Read these files to understand current state:
-   - `TASKS.md` — find the next `todo` ticket (sequential order, respect dependencies)
-   - `AGENT_HANDOFF.md` — read the latest handoff entry for context
-   - `ARCHITECTURE.md` — implementation constraints and anti-patterns
-   - `IMPLEMENTATION_PLAN.md` — phase structure and delivery gates
-   - `DECISIONS.md` — past architecture decisions (check before making new ones)
-   - `RUNBOOK.md` — how to start/verify/reset local services
-
-2. Confirm which ticket you're working on before writing any code.
+1. **Choose workflow tier** (see `AGENT_WORKFLOW_TIERS.md`). Use **Light** for single-package, no-DB/no-contract, clearly scoped tasks; use **Full** for multi-package, DB/OpenAPI, phase boundaries, or when unsure.
+2. **Load context by tier:**
+   - **Light:** Read only `TASKS.md` and the latest handoff entry in `AGENT_HANDOFF.md`. Skip ARCHITECTURE, IMPLEMENTATION_PLAN, DECISIONS, RUNBOOK unless the task needs them (e.g. API/schema change).
+   - **Full:** Read `TASKS.md`, `AGENT_HANDOFF.md`, `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md`, `DECISIONS.md`, `RUNBOOK.md`.
+3. Confirm which ticket you're working on before writing any code.
 
 ## Execution Rules
 
@@ -67,8 +63,9 @@ All checks must pass before marking a ticket `done`.
 
 1. **Update `TASKS.md`**: Set the ticket status to `done`.
 2. **Update `DECISIONS.md`**: If you made an architecture-affecting choice, add an ADR entry.
-3. **Write a handoff entry** at the bottom of `AGENT_HANDOFF.md` using the structured template.
-   - Include: scope, status, files changed, validation evidence, next action.
+3. **Write a handoff entry** at the bottom of `AGENT_HANDOFF.md`:
+   - **Light tier:** Use the short template in `AGENT_WORKFLOW_TIERS.md` (ticket, summary, files, validation, next step).
+   - **Full tier:** Use the full structured template in `AGENT_HANDOFF.md` (sections 1–9, resume prompt).
 4. **Identify the next ticket** and note it clearly in the handoff.
 
 ## Bug Fix Test Evaluation
