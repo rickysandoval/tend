@@ -1455,6 +1455,56 @@ This board is phase-first for clarity, with package ownership tags to keep futur
   - Does not fire more than once per 15-minute window
   - `pnpm --filter @tldr/mobile typecheck` passes
 
+## Phase 15 - Life Area Visualization
+
+Scope: Implement the "Where you've been lately" visualization per `docs/life-area-visualization-spec.md` and `docs/life-area-visualization-implementation-plan.md`. One card on Overview with non-overlapping, size-weighted circles (one per life area), tap to navigate. No new API; layout and rendering as in ADR-0019.
+
+### P15-T01 - Life area weight computation (from Overview data)
+
+- Status: `done`
+- Tags: `apps/mobile`, `lib`, `life-area-viz`
+- Depends on: none (uses existing `useActiveActivitiesByLifeArea` and `LifeAreaGroup`)
+- Deliverables:
+  - Function to compute per-life-area weight from `LifeAreaGroup[]` (e.g. in `apps/mobile/lib/weight-from-life-areas.ts` or extend `life-areas` lib). Formula: monotonic in recency (e.g. `max(0, 8 - daysSinceLastTouch)` or inverse decay). Minimum weight for "quiet" areas so they still get a small radius.
+  - Unit tests for weight output (no UI).
+- Acceptance criteria:
+  - Weights are deterministic and monotonic in "more recent → larger."
+  - No new API or contract changes. `pnpm --filter @tldr/mobile typecheck` and tests pass.
+
+### P15-T02 - Circle packing layout (pure function)
+
+- Status: `done`
+- Tags: `apps/mobile`, `lib`, `life-area-viz`
+- Depends on: P15-T01
+- Deliverables:
+  - `apps/mobile/lib/circle-packing.ts`: `packCircles(radii: number[], options?: { maxRadius, padding })` returning `{ x, y, r }[]` centered and scaled to fit. No overlap; largest circle placed first, then each next tangent to two existing or boundary.
+  - Unit tests: no overlapping circles, output bounded, centroid at origin (or documented center).
+- Acceptance criteria:
+  - Layout is pure and testable. `pnpm --filter @tldr/mobile typecheck` and tests pass.
+
+### P15-T03 - LifeAreaVisualization component (SVG circles + tap + empty state)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `life-area-viz`
+- Depends on: P15-T02
+- Deliverables:
+  - Add `react-native-svg` to mobile app.
+  - New component `LifeAreaVisualization`: accepts items `{ id, name, color, x, y, r }[]`, renders SVG circles with life area colors; tap → `onSelect(id)`; title "Where you've been lately", optional subtitle; empty state "Touch activities to see them here" when no items.
+  - Use existing `resolveLifeAreaColor` / LifeAreaGroup color; no numbers on shapes.
+- Acceptance criteria:
+  - Component renders circles without overlap; tap navigates (caller provides handler). Empty state shows when items length is 0. `pnpm --filter @tldr/mobile typecheck` passes.
+
+### P15-T04 - Overview integration (card + data wiring)
+
+- Status: `done`
+- Tags: `apps/mobile`, `overview`, `life-area-viz`
+- Depends on: P15-T03
+- Deliverables:
+  - On Overview (`apps/mobile/app/(tabs)/index.tsx`), add a card (e.g. after "This Week" / "What's Next?", before life area sections) containing `LifeAreaVisualization`.
+  - Wire: `useActiveActivitiesByLifeArea()` → compute weights (P15-T01) → pack circles (P15-T02) → pass to component. Tap → `router.push(\`/life-area/${id}\`)`. Handle single-area and no-data cases.
+- Acceptance criteria:
+  - Card visible on Overview; circles reflect recent activity; tap goes to life area detail; empty state when no areas or no touches. `pnpm --filter @tldr/mobile typecheck` passes.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

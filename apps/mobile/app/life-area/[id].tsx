@@ -42,10 +42,10 @@ const STATE_SECTIONS: StateSection[] = [
 ];
 
 const STATE_BADGE_COLORS: Record<ActivityState, string> = {
-  active: Colors.light.tint,
-  idea: Colors.light.textSecondary,
-  completed: Colors.light.success,
-  archived: Colors.light.textMuted,
+  active: Colors.light.statusActive,
+  idea: Colors.light.statusIdea,
+  completed: Colors.light.statusCompleted,
+  archived: Colors.light.statusArchived,
 };
 
 /** Number of recent touchpoints to show in the summary. */
@@ -216,7 +216,12 @@ export default function LifeAreaDetailScreen() {
                   accessibilityLabel={`View ${activityName}`}
                 >
                   <View style={styles.dotColumn}>
-                    <View style={[styles.timelineDot, { backgroundColor: color.accent }]} />
+                    <View
+                      style={[
+                        styles.timelineDot,
+                        { backgroundColor: color.accent },
+                      ]}
+                    />
                     <View style={styles.timelineLine} />
                   </View>
                   <View style={styles.entryContent}>
@@ -261,14 +266,15 @@ export default function LifeAreaDetailScreen() {
                   <View style={styles.stateSectionHeader}>
                     <View
                       style={[
-                        styles.stateDot,
+                        styles.stateChip,
                         { backgroundColor: STATE_BADGE_COLORS[state] },
                       ]}
-                    />
-                    <Text style={styles.stateSectionTitle}>{label}</Text>
-                    <Text style={styles.stateSectionCount}>
-                      {stateActivities.length}
-                    </Text>
+                    >
+                      <Text style={styles.stateChipText}>{label}</Text>
+                      <Text style={styles.stateChipCount}>
+                        {stateActivities.length}
+                      </Text>
+                    </View>
                   </View>
 
                   {stateActivities.map((activity) => (
@@ -276,7 +282,6 @@ export default function LifeAreaDetailScreen() {
                       key={activity.id}
                       activity={activity}
                       accentColor={color}
-                      showCategory={false}
                     />
                   ))}
                 </View>
@@ -415,19 +420,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.sectionHeaderGap,
   },
-  stateDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: Spacing.sm,
+  stateChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.badgePaddingH,
+    paddingVertical: Spacing.badgePaddingV,
+    borderRadius: Spacing.badgeRadius,
+    gap: Spacing.xs,
   },
-  stateSectionTitle: {
-    ...Typography.sectionHeader,
-    color: Colors.light.text,
-    flex: 1,
-  },
-  stateSectionCount: {
+  stateChipText: {
     ...Typography.metadata,
-    color: Colors.light.textMuted,
+    color: "#ffffff",
+    fontWeight: "600",
+  },
+  stateChipCount: {
+    ...Typography.metadata,
+    color: "rgba(255, 255, 255, 0.9)",
+    fontWeight: "600",
   },
 });

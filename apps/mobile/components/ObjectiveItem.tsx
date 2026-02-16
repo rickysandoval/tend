@@ -116,8 +116,8 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   checkboxCompleted: {
-    borderColor: Colors.light.tint,
-    backgroundColor: Colors.light.tint,
+    borderColor: Colors.light.success,
+    backgroundColor: Colors.light.success,
   },
   checkboxArchived: {
     borderColor: Colors.light.textMuted,

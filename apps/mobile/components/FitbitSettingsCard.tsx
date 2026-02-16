@@ -409,16 +409,16 @@ const styles = StyleSheet.create({
   },
   selectedActivityPill: {
     alignSelf: "flex-start",
-    backgroundColor: "#eff6ff",
+    backgroundColor: Colors.light.surfaceRaised,
     borderRadius: Spacing.badgeRadius,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderWidth: 1,
-    borderColor: Colors.light.tint,
+    borderColor: Colors.light.border,
   },
   selectedActivityText: {
     ...Typography.caption,
-    color: Colors.light.tint,
+    color: Colors.light.text,
     fontWeight: "600",
   },
   chooseActivityButton: {
@@ -521,16 +521,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surfaceRaised,
   },
   modalRowSelected: {
-    backgroundColor: "#eff6ff",
+    backgroundColor: Colors.light.surfaceRaised,
     borderWidth: 1,
-    borderColor: Colors.light.tint,
+    borderColor: Colors.light.border,
   },
   modalRowText: {
     ...Typography.caption,
     color: Colors.light.text,
   },
   modalRowTextSelected: {
-    color: Colors.light.tint,
+    color: Colors.light.text,
     fontWeight: "600",
   },
   modalActions: {

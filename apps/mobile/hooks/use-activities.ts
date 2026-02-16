@@ -153,7 +153,6 @@ export function useCreateActivity() {
         id: `optimistic-${Date.now()}`,
         userId: "",
         name: variables.name,
-        category: variables.category,
         lifeAreaId: variables.lifeAreaId,
         state: variables.state,
         lastTouchedAt: undefined,
@@ -256,7 +255,6 @@ export function useUpdateActivity() {
       // Sanitize body: convert null to undefined for Activity-compatible spreading
       const optimisticBody: Partial<Activity> = {};
       if (variables.body.name !== undefined) optimisticBody.name = variables.body.name;
-      if (variables.body.category !== undefined) optimisticBody.category = variables.body.category;
       if (variables.body.lifeAreaId !== undefined) {
         optimisticBody.lifeAreaId = variables.body.lifeAreaId ?? undefined;
       }

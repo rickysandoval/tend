@@ -330,3 +330,21 @@ Use this file to capture architecture-affecting decisions that may impact implem
 - Consequences:
   - Limits are documented in both OpenAPI and domain; API must stay in sync. Adding a new user-editable string requires contract + domain + route updates.
   - Mobile can optionally use the same validators for client-side UX (e.g. character count) by depending on `@tldr/domain`.
+
+## ADR-0019: Life Area Visualization — Roll Our Own Layout + react-native-svg
+
+- Status: Accepted
+- Date: 2026-02-15
+- Context:
+  - The Life Area Visualization spec requires non-overlapping, size-weighted shapes (one per life area) that pack into a bounded, centered region. We need a layout algorithm and a rendering approach that work in React Native (Android/iOS/Web).
+- Decision:
+  - **Layout:** Implement circle packing ourselves in the mobile app (e.g. `apps/mobile/lib/circle-packing.ts`). Pure function: input radii (or weights → radii), output centered `{ x, y, r }[]` with no overlap and bounded footprint. No d3 or heavy chart library.
+  - **Rendering:** Use **react-native-svg** to draw circles (and later, if needed, organic blob paths). No chart library (Victory, etc.); they target bar/line/pie, not custom packed compositions.
+  - **Data:** Weights derived client-side from existing Overview data (life area groups + `lastTouchedAt`); no new API for v1.
+- Alternatives considered:
+  - **Chart library (Victory, react-native-chart-kit):** Rejected — built for standard chart types, not custom packed blobs.
+  - **d3-force / d3-hierarchy:** Rejected for v1 — DOM-centric, heavy; we only need position computation, which we can do with a small pure function.
+  - **Small circle-packing npm package:** Acceptable later if we want to swap; we still own weight→radius and centering. For v1 we keep control and avoid extra deps.
+- Consequences:
+  - One new dependency: react-native-svg (standard in RN ecosystem, works on all targets).
+  - Layout logic is testable in isolation. Organic blobs can be added later by replacing circle drawing with SVG paths while reusing the same layout positions if desired.

@@ -23,6 +23,8 @@ interface TouchpointTimelineProps {
   onLongPress?: (touchpoint: Touchpoint) => void;
   /** Called when user requests edit (web affordance, etc.) */
   onEdit?: (touchpoint: Touchpoint) => void;
+  /** Optional dot color (e.g. life area accent); falls back to app tint when omitted */
+  dotColor?: string;
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -54,10 +56,12 @@ function TouchpointEntry({
   touchpoint,
   onLongPress,
   onEdit,
+  dotColor,
 }: {
   touchpoint: Touchpoint;
   onLongPress?: (touchpoint: Touchpoint) => void;
   onEdit?: (touchpoint: Touchpoint) => void;
+  dotColor?: string;
 }) {
   const canWebEdit = Platform.OS === "web" && Boolean(onEdit);
   const [rowHovered, setRowHovered] = useState(false);
@@ -93,7 +97,12 @@ function TouchpointEntry({
       {() => (
         <>
           <View style={styles.dotColumn}>
-            <View style={styles.dot} />
+            <View
+              style={[
+                styles.dot,
+                { backgroundColor: dotColor ?? Colors.light.tint },
+              ]}
+            />
             <View style={styles.line} />
           </View>
           <View style={styles.entryContent}>
@@ -147,6 +156,7 @@ export function TouchpointTimeline({
   touchpoints,
   onLongPress,
   onEdit,
+  dotColor,
 }: TouchpointTimelineProps) {
   if (touchpoints.length === 0) {
     return (
@@ -164,6 +174,7 @@ export function TouchpointTimeline({
           touchpoint={tp}
           onLongPress={onLongPress}
           onEdit={onEdit}
+          dotColor={dotColor}
         />
       ))}
     </View>
@@ -187,7 +198,6 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: Colors.light.tint,
     marginTop: 5,
   },
   line: {

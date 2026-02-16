@@ -350,16 +350,12 @@ Valid transitions:
 
 ## Design Tokens
 
-**Palette (light mode — the only mode implemented):**
-- Text: `#111827` (gray-900)
-- Text Secondary: `#6b7280` (gray-500)
-- Text Muted: `#9ca3af` (gray-400)
-- Background: `#fafafa` (gray-50)
-- Surface: `#ffffff`
-- Tint/Accent: `#2563eb` (blue-600)
-- Border: `#e5e7eb` (gray-200)
-- Success: `#059669` (emerald-600)
-- Warning: `#d97706` (amber-600)
+**Palette (light mode — follows 60-30-10 structure):**
+- Primary (dominant): text, surface, background — `#111827`, `#ffffff`, `#f8f8f6`
+- Secondary (structure): border — `#e5e7eb`
+- Accent (interactive): `#4F46E5` (indigo-600) — buttons, links, tab bar, FAB
+- Semantic: statusActive `#5B7B6A`, success `#059669`, warning `#d97706`
+- Life area colors: contextual only — section headers, activity card left border. Not used for dots, chips, or summaries.
 
 Dark mode tokens exist in code but are not used anywhere.
 
@@ -373,7 +369,7 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 ### Remaining Gaps (see ROADMAP.md for full details)
 - **Life area management UI** — No standalone screen to rename, recolor, reorder, or delete life areas. Changes happen implicitly through activity create/edit flows. The life area detail page shows activities but has no edit/admin capabilities for the area itself.
 - **Drop `activities.category`** — Deprecated field still in schema; can be removed once all clients use `lifeAreaId` exclusively.
-- **`ThisWeekCard` / `WhatsNextSection` migration** — Still use `activity.category` for some logic; should migrate to `lifeAreaId` + fetched life area entities.
+- ~~**`ThisWeekCard` / `WhatsNextSection` migration**~~ — Migrated to `lifeAreaId` + `lifeAreas` for consistent color mapping.
 - **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; generic prompts built, per-activity not yet.
 - **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.
 - **Settings/Preferences screen** — No way to configure anything.

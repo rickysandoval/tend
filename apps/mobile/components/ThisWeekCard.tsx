@@ -1,26 +1,27 @@
 /**
  * "This Week" reflection card — life-area-aware.
  *
- * Speaks in life area terms when categories are available:
+ * Speaks in life area terms when life areas are assigned:
  *   - Active areas: "This week you connected with Music and Projects"
  *   - Quiet areas: "Self Care has been quiet — ready when you are"
  *   - Single-activity areas use the activity name instead of area name
  *
- * Fallback: when no categories are assigned, uses activity-level language.
- * Always visible at the top of the Overview screen (contextual, not dismissable).
+ * Uses lifeAreaId + lifeAreas for consistent color mapping across the app.
+ * Fallback: when no life areas are assigned, uses activity-level language.
  */
 
 import { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 
-import Colors from "@/constants/Colors";
+import Colors, { LifeAreaColors } from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { getLifeAreaColor } from "@/lib/life-areas";
-import type { Activity } from "@/lib/api/types";
+import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
+import type { Activity, LifeArea } from "@/lib/api/types";
 
 interface ThisWeekCardProps {
   activities: Activity[];
+  lifeAreas?: LifeArea[];
 }
 
 /** Check if an activity was actually touched in the last 7 days. */
@@ -37,49 +38,53 @@ interface AreaWeekSummary {
   touchedThisWeek: boolean;
   /** Activity count in area */
   count: number;
-  /** The accent color for this area */
+  /** Life area accent color for this area */
   accentColor: string;
 }
 
 /**
- * Group activities by category and summarize each area's week status.
+ * Group activities by life area and summarize each area's week status.
+ * Uses lifeAreaId for consistent color mapping.
  */
 function summarizeWeekByArea(
   activities: Activity[],
+  lifeAreas: LifeArea[],
   now: Date = new Date()
-): { areas: AreaWeekSummary[]; hasCategories: boolean } {
+): { areas: AreaWeekSummary[]; hasLifeAreas: boolean } {
   const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  const areaById = new Map(lifeAreas.map((la) => [la.id, la]));
 
-  // Check if any activities have categories
-  const hasCategories = activities.some((a) => a.category?.trim());
+  const hasLifeAreas = activities.some((a) => a.lifeAreaId);
 
-  if (!hasCategories) {
-    return { areas: [], hasCategories: false };
+  if (!hasLifeAreas) {
+    return { areas: [], hasLifeAreas: false };
   }
 
-  // Group by category
-  const areaMap = new Map<
-    string,
+  const groupMap = new Map<
+    string | null,
     { activities: Activity[]; touched: boolean }
   >();
 
   for (const a of activities) {
-    const areaName = a.category?.trim() || "Other";
-    const existing = areaMap.get(areaName);
+    const key = a.lifeAreaId ?? null;
+    const existing = groupMap.get(key);
     const touched = wasTouchedThisWeek(a, sevenDaysAgo);
 
     if (existing) {
       existing.activities.push(a);
       if (touched) existing.touched = true;
     } else {
-      areaMap.set(areaName, { activities: [a], touched });
+      groupMap.set(key, { activities: [a], touched });
     }
   }
 
   const areas: AreaWeekSummary[] = [];
-  for (const [name, data] of areaMap) {
-    const color = getLifeAreaColor(name);
-    // Single-activity areas use the activity name
+  for (const [lifeAreaId, data] of groupMap) {
+    const lifeArea = lifeAreaId ? areaById.get(lifeAreaId) : undefined;
+    const name = lifeArea?.name ?? UNCATEGORIZED_AREA_NAME;
+    const color = lifeAreaId
+      ? resolveLifeAreaColor(lifeArea)
+      : LifeAreaColors[0];
     const displayName =
       data.activities.length === 1 ? data.activities[0].name : name;
 
@@ -91,13 +96,61 @@ function summarizeWeekByArea(
     });
   }
 
-  return { areas, hasCategories: true };
+  return { areas, hasLifeAreas: true };
 }
 
 /**
- * Format a list of strings into natural language.
- * "Guitar, Writing, and Spanish"
+ * Render a list of area names with their colors in natural language.
+ * "Projects, Health/Self Care, and Music"
  */
+function AreaNameList({
+  areas,
+  style,
+}: {
+  areas: AreaWeekSummary[];
+  style?: object;
+}) {
+  if (areas.length === 0) return null;
+  if (areas.length === 1) {
+    return (
+      <Text style={[styles.areaNames, style, { color: areas[0].accentColor }]}>
+        {areas[0].displayName}
+      </Text>
+    );
+  }
+  if (areas.length === 2) {
+    return (
+      <>
+        <Text style={[styles.areaNames, style, { color: areas[0].accentColor }]}>
+          {areas[0].displayName}
+        </Text>
+        {" and "}
+        <Text style={[styles.areaNames, style, { color: areas[1].accentColor }]}>
+          {areas[1].displayName}
+        </Text>
+      </>
+    );
+  }
+  const last = areas[areas.length - 1];
+  const rest = areas.slice(0, -1);
+  return (
+    <>
+      {rest.map((a, i) => (
+        <Text key={a.displayName}>
+          <Text style={[styles.areaNames, style, { color: a.accentColor }]}>
+            {a.displayName}
+          </Text>
+          {i < rest.length - 1 ? ", " : ", and "}
+        </Text>
+      ))}
+      <Text style={[styles.areaNames, style, { color: last.accentColor }]}>
+        {last.displayName}
+      </Text>
+    </>
+  );
+}
+
+/** Simple comma-separated list when no life area colors (fallback). */
 function formatNameList(names: string[]): string {
   if (names.length === 0) return "";
   if (names.length === 1) return names[0];
@@ -105,17 +158,20 @@ function formatNameList(names: string[]): string {
   return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
 }
 
-export function ThisWeekCard({ activities }: ThisWeekCardProps) {
-  const { areas, hasCategories } = useMemo(
-    () => summarizeWeekByArea(activities),
-    [activities]
+export function ThisWeekCard({
+  activities,
+  lifeAreas = [],
+}: ThisWeekCardProps) {
+  const { areas, hasLifeAreas } = useMemo(
+    () => summarizeWeekByArea(activities, lifeAreas),
+    [activities, lifeAreas]
   );
 
   // Don't show the card when there are no activities at all
   if (activities.length === 0) return null;
 
-  // Fallback: no categories assigned — use activity-level language
-  if (!hasCategories) {
+  // Fallback: no life areas assigned — use activity-level language
+  if (!hasLifeAreas) {
     return <ThisWeekFallback activities={activities} />;
   }
 
@@ -133,18 +189,14 @@ export function ThisWeekCard({ activities }: ThisWeekCardProps) {
         </Text>
       ) : (
         <Text style={styles.activeMessage}>
-          You connected with{" "}
-          <Text style={styles.areaNames}>
-            {formatNameList(activeAreas.map((a) => a.displayName))}
-          </Text>
-          .
+          You connected with <AreaNameList areas={activeAreas} />.
         </Text>
       )}
 
       {/* Gentle mention of quiet areas */}
       {quietAreas.length > 0 && !isQuietWeek ? (
         <Text style={styles.quietMention}>
-          {formatNameList(quietAreas.map((a) => a.displayName))}{" "}
+          <AreaNameList areas={quietAreas} style={{ fontStyle: "italic" }} />{" "}
           {quietAreas.length === 1 ? "has" : "have"} been quiet — ready when
           you are.
         </Text>

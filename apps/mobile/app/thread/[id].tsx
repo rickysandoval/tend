@@ -34,7 +34,14 @@ import { ArchivedObjectivesSheet } from "@/components/ArchivedObjectivesSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import { AddTouchpointForm } from "@/components/AddTouchpointForm";
-import type { ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
+import type { ActivityState, ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
+
+const STATE_BADGE_COLORS: Record<ActivityState, string> = {
+  active: Colors.light.statusActive,
+  idea: Colors.light.statusIdea,
+  completed: Colors.light.statusCompleted,
+  archived: Colors.light.statusArchived,
+};
 
 /**
  * Thread Detail screen — 3-layer visual hierarchy + header admin menu.
@@ -359,7 +366,16 @@ export default function ThreadDetailScreen() {
             ) : null}
 
             {/* State badge */}
-            <View style={[styles.stateBadge, isOverdue && styles.stateBadgeOverdue]}>
+            <View
+              style={[
+                styles.stateBadge,
+                {
+                  backgroundColor:
+                    STATE_BADGE_COLORS[activity.state ?? "active"],
+                },
+                isOverdue && styles.stateBadgeOverdue,
+              ]}
+            >
               <Text style={styles.stateBadgeText}>{stateLabel}</Text>
             </View>
           </View>
@@ -452,6 +468,7 @@ export default function ThreadDetailScreen() {
               touchpoints={touchpoints}
               onLongPress={handleTouchpointLongPress}
               onEdit={setEditingTouchpoint}
+              dotColor={lifeAreaColor?.accent}
             />
           </View>
         </View>
@@ -518,7 +535,6 @@ const styles = StyleSheet.create({
     color: Colors.light.textSecondary,
   },
   stateBadge: {
-    backgroundColor: Colors.light.tint,
     paddingHorizontal: Spacing.badgePaddingH,
     paddingVertical: Spacing.badgePaddingV,
     borderRadius: Spacing.badgeRadius,
@@ -588,14 +604,14 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   fitbitBadge: {
-    backgroundColor: "#e0f2fe",
+    backgroundColor: Colors.light.surfaceRaised,
     borderRadius: Spacing.badgeRadius,
     paddingHorizontal: Spacing.badgePaddingH,
     paddingVertical: 2,
   },
   fitbitBadgeText: {
     ...Typography.metadata,
-    color: "#0284c7",
+    color: Colors.light.textSecondary,
   },
   fitbitSyncButton: {
     padding: 4,

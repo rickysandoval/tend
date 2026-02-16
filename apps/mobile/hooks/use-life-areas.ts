@@ -16,7 +16,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useActivities, useActiveActivities } from "./use-activities";
+import { useActivities, useActiveActivities, useShelfActivities } from "./use-activities";
 import {
   groupActivitiesByLifeArea,
   type LifeAreaGroup,
@@ -116,6 +116,36 @@ export function useActivitiesByLifeArea() {
  */
 export function useActiveActivitiesByLifeArea() {
   const activityQuery = useActiveActivities();
+  const lifeAreaQuery = useLifeAreas();
+  const activities: Activity[] = activityQuery.data?.data ?? [];
+  const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
+
+  const areas = useMemo(
+    () => groupActivitiesByLifeArea(activities, lifeAreas),
+    [activities, lifeAreas]
+  );
+
+  return {
+    areas,
+    allActivities: activities,
+    lifeAreas,
+    isLoading: activityQuery.isLoading || lifeAreaQuery.isLoading,
+    isError: activityQuery.isError || lifeAreaQuery.isError,
+    error: activityQuery.error || lifeAreaQuery.error,
+    refetch: () => {
+      activityQuery.refetch();
+      lifeAreaQuery.refetch();
+    },
+  };
+}
+
+/**
+ * Hook: group SHELF/IDEA activities by life area.
+ *
+ * Used on the Shelf screen to show life-area-grouped layout.
+ */
+export function useShelfActivitiesByLifeArea() {
+  const activityQuery = useShelfActivities();
   const lifeAreaQuery = useLifeAreas();
   const activities: Activity[] = activityQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];

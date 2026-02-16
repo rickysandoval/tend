@@ -185,7 +185,6 @@ export function LifeAreaSection({
               <ActivityCard
                 key={activity.id}
                 activity={activity}
-                showCategory={false}
                 dimmed={inactive && isDismissed}
               />
             );
@@ -239,10 +238,7 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     flexShrink: 1,
   },
-  areaNameLink: {
-    textDecorationLine: "underline",
-    textDecorationStyle: "dotted",
-  },
+  areaNameLink: {},
   recencyLabel: {
     ...Typography.caption,
     color: Colors.light.textMuted,

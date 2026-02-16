@@ -1,26 +1,28 @@
 /**
  * "What's Next?" gentle intentions section — life-area-aware.
  *
- * Groups untouched activities by their life area:
- *   - "Music · 2w ago"
- *   - Single-activity areas: "Guitar · 12d ago"
+ * Shows activities that are (A) past their nudge time (gentleIntervalDays) or
+ * (B) untouched for 30+ days. Single-activity areas render one tappable chip
+ * (e.g. "Friends · 1w ago"); multi-activity areas show header + pills.
  *
- * Hidden when all areas have been touched this week (celebration by absence).
- * Fallback: when no categories exist, shows flat activity chips (original behavior).
+ * Uses lifeAreaId + lifeAreas for consistent color mapping across the app.
+ * Fallback: when no life areas exist, shows flat activity chips.
  */
 
 import { useMemo, useCallback } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 
-import Colors from "@/constants/Colors";
+import Colors, { LifeAreaColors } from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { getLifeAreaColor } from "@/lib/life-areas";
-import type { Activity } from "@/lib/api/types";
+import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
+import { isGentlyInactive } from "@/lib/activity-helpers";
+import type { Activity, LifeArea } from "@/lib/api/types";
 
 interface WhatsNextSectionProps {
   activities: Activity[];
+  lifeAreas?: LifeArea[];
 }
 
 interface QuietArea {
@@ -29,8 +31,6 @@ interface QuietArea {
   accentColor: string;
   /** For single-activity areas, use activity name as display name */
   isSingleActivity: boolean;
-  /** Neutral recency label for display (e.g. "2d ago") */
-  recencyLabel: string;
 }
 
 function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): string {
@@ -45,65 +45,75 @@ function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): s
   return `${Math.floor(diffDays / 365)}y ago`;
 }
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Show if (A) has nudges and is past nudge time, or (B) untouched 30+ days. */
+function isQuietForWhatsNext(activity: Activity, now: Date): boolean {
+  if (isGentlyInactive(activity, now)) return true;
+  const baseline = activity.lastTouchedAt ?? activity.createdAt;
+  return now.getTime() - new Date(baseline).getTime() > THIRTY_DAYS_MS;
+}
+
 /**
- * Group untouched-this-week activities by life area.
+ * Group quiet activities by life area.
+ * Quiet = (A) gently inactive (past nudge interval) or (B) untouched 30+ days.
+ * Uses lifeAreaId for consistent color mapping.
  */
 function getQuietAreas(
   activities: Activity[],
+  lifeAreas: LifeArea[],
   now: Date = new Date()
-): { quietAreas: QuietArea[]; hasCategories: boolean } {
-  const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
-  const hasCategories = activities.some((a) => a.category?.trim());
+): { quietAreas: QuietArea[]; hasLifeAreas: boolean } {
+  const hasLifeAreas = activities.some((a) => a.lifeAreaId);
+  const areaById = new Map(lifeAreas.map((la) => [la.id, la]));
 
-  // Get untouched activities — use (lastTouchedAt ?? createdAt) as baseline
-  const untouched = activities.filter((a) => {
-    const baseline = a.lastTouchedAt ?? a.createdAt;
-    return new Date(baseline).getTime() < sevenDaysAgo;
-  });
+  const untouched = activities.filter((a) => isQuietForWhatsNext(a, now));
 
-  if (untouched.length === 0 || !hasCategories) {
+  if (untouched.length === 0 || !hasLifeAreas) {
     return {
       quietAreas: [],
-      hasCategories,
+      hasLifeAreas,
     };
   }
 
-  // Group by category
-  const areaMap = new Map<string, Activity[]>();
+  const groupMap = new Map<string | null, Activity[]>();
   for (const a of untouched) {
-    const areaName = a.category?.trim() || "Other";
-    const existing = areaMap.get(areaName);
+    const key = a.lifeAreaId ?? null;
+    const existing = groupMap.get(key);
     if (existing) {
       existing.push(a);
     } else {
-      areaMap.set(areaName, [a]);
+      groupMap.set(key, [a]);
     }
   }
 
   const quietAreas: QuietArea[] = [];
-  for (const [name, areaActivities] of areaMap) {
-    const color = getLifeAreaColor(name);
-    const mostRecentBaseline = areaActivities
-      .map((a) => new Date(a.lastTouchedAt ?? a.createdAt).getTime())
-      .reduce((max, t) => Math.max(max, t), 0);
+  for (const [lifeAreaId, areaActivities] of groupMap) {
+    const lifeArea = lifeAreaId ? areaById.get(lifeAreaId) : undefined;
+    const areaName = lifeArea?.name ?? UNCATEGORIZED_AREA_NAME;
+    const color = lifeAreaId
+      ? resolveLifeAreaColor(lifeArea)
+      : LifeAreaColors[0];
     quietAreas.push({
-      areaName: name,
+      areaName,
       activities: areaActivities,
       accentColor: color.accent,
       isSingleActivity: areaActivities.length === 1,
-      recencyLabel: formatRecencyShort(new Date(mostRecentBaseline), now),
     });
   }
 
-  return { quietAreas, hasCategories: true };
+  return { quietAreas, hasLifeAreas: true };
 }
 
-export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
+export function WhatsNextSection({
+  activities,
+  lifeAreas = [],
+}: WhatsNextSectionProps) {
   const router = useRouter();
 
-  const { quietAreas, hasCategories } = useMemo(
-    () => getQuietAreas(activities),
-    [activities]
+  const { quietAreas, hasLifeAreas } = useMemo(
+    () => getQuietAreas(activities, lifeAreas),
+    [activities, lifeAreas]
   );
 
   const handlePress = useCallback(
@@ -116,8 +126,8 @@ export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
   // Hidden when no activities
   if (activities.length === 0) return null;
 
-  // Fallback: no categories — use flat activity chips
-  if (!hasCategories) {
+  // Fallback: no life areas — use flat activity chips
+  if (!hasLifeAreas) {
     return (
       <WhatsNextFallback activities={activities} onPress={handlePress} />
     );
@@ -125,6 +135,8 @@ export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
 
   // Hidden when all areas have been touched this week
   if (quietAreas.length === 0) return null;
+
+  const now = new Date();
 
   return (
     <View style={styles.container} dataSet={{ component: "WhatsNextSection" }}>
@@ -135,41 +147,66 @@ export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
       {quietAreas.map((area) => (
         <View key={area.areaName} style={styles.areaGroup}>
           {area.isSingleActivity ? (
-            <Text style={styles.areaHint}>
-              <Text style={[styles.areaNameText, { color: area.accentColor }]}>
-                {area.activities[0].name}
-              </Text>{" "}
-              · {area.recencyLabel}
-            </Text>
-          ) : (
-            <Text style={styles.areaHint}>
-              <Text style={[styles.areaNameText, { color: area.accentColor }]}>
-                {area.areaName}
-              </Text>{" "}
-              · {area.recencyLabel}
-            </Text>
-          )}
-
-          <View style={styles.chipContainer}>
-            {area.activities.map((activity) => (
-              <Pressable
-                key={activity.id}
-                style={({ pressed }) => [
-                  styles.chip,
-                  { borderColor: area.accentColor + "40" },
-                  pressed && [
-                    styles.chipPressed,
-                    { borderColor: area.accentColor },
-                  ],
-                ]}
-                onPress={() => handlePress(activity.id)}
-              >
-                <Text style={styles.chipText} numberOfLines={1}>
-                  {activity.name}
+            <Pressable
+              style={({ pressed }) => [
+                styles.chip,
+                styles.singleChip,
+                { borderColor: area.accentColor + "40" },
+                pressed && [
+                  styles.chipPressed,
+                  { borderColor: area.accentColor },
+                ],
+              ]}
+              onPress={() => handlePress(area.activities[0].id)}
+            >
+              <Text style={styles.chipText} numberOfLines={1}>
+                <Text style={[styles.areaNameText, { color: area.accentColor }]}>
+                  {area.activities[0].name}
                 </Text>
-              </Pressable>
-            ))}
-          </View>
+                {" · "}
+                {formatRecencyShort(
+                  area.activities[0].lastTouchedAt ?? area.activities[0].createdAt,
+                  now
+                )}
+              </Text>
+            </Pressable>
+          ) : (
+            <>
+              <Text style={styles.areaHint}>
+                <Text style={[styles.areaNameText, { color: area.accentColor }]}>
+                  {area.areaName}
+                </Text>
+              </Text>
+
+              <View style={styles.chipContainer}>
+                {area.activities.map((activity) => (
+                  <Pressable
+                    key={activity.id}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      { borderColor: area.accentColor + "40" },
+                      pressed && [
+                        styles.chipPressed,
+                        { borderColor: area.accentColor },
+                      ],
+                    ]}
+                    onPress={() => handlePress(activity.id)}
+                  >
+                    <Text style={styles.chipText} numberOfLines={1}>
+                      <Text style={[styles.areaNameText, { color: area.accentColor }]}>
+                        {activity.name}
+                      </Text>
+                      {" · "}
+                      {formatRecencyShort(
+                        activity.lastTouchedAt ?? activity.createdAt,
+                        now
+                      )}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
         </View>
       ))}
     </View>
@@ -187,12 +224,7 @@ function WhatsNextFallback({
   onPress: (id: string) => void;
 }) {
   const now = new Date();
-  const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
-
-  const untouched = activities.filter((a) => {
-    const baseline = a.lastTouchedAt ?? a.createdAt;
-    return new Date(baseline).getTime() < sevenDaysAgo;
-  });
+  const untouched = activities.filter((a) => isQuietForWhatsNext(a, now));
 
   if (untouched.length === 0) return null;
 
@@ -213,6 +245,11 @@ function WhatsNextFallback({
           >
             <Text style={styles.chipText} numberOfLines={1}>
               {activity.name}
+              {" · "}
+              {formatRecencyShort(
+                activity.lastTouchedAt ?? activity.createdAt,
+                now
+              )}
             </Text>
           </Pressable>
         ))}
@@ -251,6 +288,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
   },
+  singleChip: {
+    alignSelf: "flex-start",
+  },
   chip: {
     backgroundColor: Colors.light.surface,
     borderWidth: 1,
@@ -261,7 +301,6 @@ const styles = StyleSheet.create({
   },
   chipPressed: {
     backgroundColor: Colors.light.background,
-    borderColor: Colors.light.tint,
   },
   chipText: {
     ...Typography.caption,

@@ -1,34 +1,51 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useState, useCallback } from "react";
+import { useRouter } from "expo-router";
 
 import Colors from "@/constants/Colors";
+import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useShelfActivities } from "@/hooks/use-activities";
-import { ShelfActivityCard } from "@/components/ShelfActivityCard";
+import { useShelfActivitiesByLifeArea } from "@/hooks/use-life-areas";
+import { ShelfLifeAreaSection } from "@/components/ShelfLifeAreaSection";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { CreateActivityFAB } from "@/components/CreateActivityFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
- * Shelf / Ideas screen — shows shelved/idea activities.
+ * Shelf / Ideas screen — shows shelved/idea activities grouped by life area.
  *
  * Users can:
- *  - View shelved/idea activities
+ *  - View shelved/idea activities by life area
  *  - Navigate to detail to add notes
  *  - Promote a shelf item to active
  *  - Log a quick touchpoint without activating
- *
- * Data is fetched via useShelfActivities (state=idea).
  */
 export default function ShelfScreen() {
-  const { data, isLoading, isError, error, refetch } = useShelfActivities();
+  const router = useRouter();
+  const { areas, isLoading, isError, error, refetch } =
+    useShelfActivitiesByLifeArea();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
 
   const handleMutationError = useCallback((message: string) => {
     setMutationError(message);
   }, []);
 
-  const activities = data?.data ?? [];
+  const handleToggleArea = useCallback((areaKey: string) => {
+    setExpandedAreas((prev) => {
+      const next = new Set(prev);
+      if (next.has(areaKey)) next.delete(areaKey);
+      else next.add(areaKey);
+      return next;
+    });
+  }, []);
+
+  const handleNavigateToLifeArea = useCallback(
+    (lifeAreaId: string) => {
+      router.push(`/life-area/${lifeAreaId}`);
+    },
+    [router]
+  );
 
   if (isLoading) {
     return (
@@ -71,19 +88,22 @@ export default function ShelfScreen() {
         </Text>
 
         <View style={styles.section}>
-          {activities.length > 0 ? (
-            activities.map((activity) => (
-              <ShelfActivityCard
-                key={activity.id}
-                activity={activity}
+          {areas.length > 0 ? (
+            areas.map((area) => (
+              <ShelfLifeAreaSection
+                key={area.id ?? area.name}
+                area={area}
+                expanded={expandedAreas.has(area.id ?? area.name)}
+                onToggle={() => handleToggleArea(area.id ?? area.name)}
                 onMutationError={handleMutationError}
+                onNavigate={handleNavigateToLifeArea}
               />
             ))
           ) : (
-          <EmptyView
-            title="No ideas yet"
-            hint="Tap + to capture one whenever inspiration strikes"
-          />
+            <EmptyView
+              title="No ideas yet"
+              hint="Tap + to capture one whenever inspiration strikes"
+            />
           )}
         </View>
       </ScrollView>
@@ -107,17 +127,16 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.screenBottomPadding,
   },
   heading: {
-    fontSize: 28,
-    fontWeight: "700",
+    ...Typography.title,
     color: Colors.light.text,
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
   },
   subtext: {
-    fontSize: 15,
+    ...Typography.body,
     color: Colors.light.textSecondary,
-    marginBottom: 28,
+    marginBottom: Spacing.xl,
   },
   section: {
-    marginBottom: 28,
+    marginBottom: Spacing.xl,
   },
 });

@@ -7,7 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
@@ -22,7 +22,10 @@ import { UpcomingEvents } from "@/components/UpcomingEvents";
 import { ThisWeekCard } from "@/components/ThisWeekCard";
 import { WhatsNextSection } from "@/components/WhatsNextSection";
 import { LifeAreaSection } from "@/components/LifeAreaSection";
+import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { CreateActivityFAB } from "@/components/CreateActivityFAB";
+import { lifeAreaGroupsToWeights } from "@/lib/weight-from-life-areas";
+import { packCircles } from "@/lib/circle-packing";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
@@ -41,7 +44,7 @@ import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
  */
 export default function OverviewScreen() {
   const router = useRouter();
-  const { areas, allActivities, isLoading, isError, error, refetch } =
+  const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
     useActiveActivitiesByLifeArea();
   const createTouchpoint = useCreateTouchpoint();
   const calendarQuery = useCalendarEvents();
@@ -91,6 +94,34 @@ export default function OverviewScreen() {
     },
     [router]
   );
+
+  const lifeAreaVizItems = useMemo(() => {
+    if (areas.length === 0) return [];
+    const weights = lifeAreaGroupsToWeights(areas);
+    const minR = 0.15;
+    const maxR = 0.85;
+    const minW = 0.9;
+    const maxW = 8;
+    const radii = weights.map((w) => {
+      const clamped = Math.max(minW, Math.min(maxW, w.weight));
+      return minR + ((clamped - minW) / (maxW - minW)) * (maxR - minR);
+    });
+    const packed = packCircles(radii, {
+      maxRadius: 1.5,
+      padding: 0.01,
+      repulsionIterations: 12,
+    });
+    // Gentle radius inflation: circles just kiss/slightly overlap
+    const overlapFactor = .99;
+    return weights.map((w, i) => ({
+      id: w.id,
+      name: w.name,
+      color: w.color,
+      x: packed[i].x,
+      y: packed[i].y,
+      r: packed[i].r * overlapFactor,
+    }));
+  }, [areas]);
 
   if (isLoading) {
     return (
@@ -143,10 +174,18 @@ export default function OverviewScreen() {
         />
 
         {/* "This Week" reflection card — always visible, contextual */}
-        <ThisWeekCard activities={allActivities} />
+        <ThisWeekCard activities={allActivities} lifeAreas={lifeAreas} />
 
         {/* "What's Next?" gentle suggestions for untouched activities */}
-        <WhatsNextSection activities={allActivities} />
+        <WhatsNextSection activities={allActivities} lifeAreas={lifeAreas} />
+
+        {/* "Where you've been lately" — life area visualization */}
+        <LifeAreaVisualization
+          items={lifeAreaVizItems}
+          onSelect={(id) => {
+            if (id != null) router.push(`/life-area/${id}`);
+          }}
+        />
 
         {/* Welcome state for first-time users with no activities */}
         {allActivities.length === 0 ? (

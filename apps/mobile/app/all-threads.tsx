@@ -46,10 +46,10 @@ const FILTER_CHIPS: FilterChip[] = [
 // ─── State Badge Styles ──────────────────────────────
 
 const STATE_BADGE_COLORS: Record<ActivityState, string> = {
-  active: Colors.light.tint,
-  idea: Colors.light.textSecondary,
-  completed: Colors.light.success,
-  archived: Colors.light.textMuted,
+  active: Colors.light.statusActive,
+  idea: Colors.light.statusIdea,
+  completed: Colors.light.statusCompleted,
+  archived: Colors.light.statusArchived,
 };
 
 const STATE_LABELS: Record<ActivityState, string> = {
@@ -136,12 +136,13 @@ export default function AllThreadsScreen() {
         contentContainerStyle={styles.content}
       >
         {/* ─── Filter Chips ──────────────────────────── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterRow}
-          contentContainerStyle={styles.filterRowContent}
-        >
+        <View style={styles.filterSection}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterRowContent}
+          >
           {FILTER_CHIPS.map((chip) => {
             const isActive = activeFilter === chip.value;
             const count = filterCounts[chip.value];
@@ -172,7 +173,8 @@ export default function AllThreadsScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+        </View>
 
         {/* ─── Results ───────────────────────────────── */}
         {filteredAreas.length === 0 ? (
@@ -187,7 +189,8 @@ export default function AllThreadsScreen() {
             />
           </View>
         ) : (
-          filteredAreas.map((area) => (
+          <View style={styles.resultsContainer}>
+          {filteredAreas.map((area) => (
             <View key={area.id ?? area.name} style={styles.areaSection}>
               {/* Area header with accent — tappable when area has a backend ID */}
               <Pressable
@@ -258,7 +261,8 @@ export default function AllThreadsScreen() {
                 ))}
               </View>
             </View>
-          ))
+          ))}
+          </View>
         )}
       </ScrollView>
     </>
@@ -271,21 +275,25 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
   },
   content: {
-    paddingHorizontal: Spacing.screenPadding,
-    paddingTop: Spacing.md,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     paddingBottom: Spacing.screenBottomPadding,
   },
 
   // ─── Filter Chips ─────────────────────────────────
-  filterRow: {
-    flexGrow: 0,
+  filterSection: {
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.borderLight,
     backgroundColor: Colors.light.surface,
+    marginBottom: Spacing.lg,
+  },
+  filterScroll: {
+    flexGrow: 0,
   },
   filterRowContent: {
     paddingHorizontal: Spacing.screenPadding,
     paddingVertical: Spacing.md,
+    paddingRight: Spacing.screenPadding + Spacing.lg,
     gap: Spacing.sm,
   },
   filterChip: {
@@ -322,6 +330,11 @@ const styles = StyleSheet.create({
   // ─── Empty State ──────────────────────────────────
   emptyContainer: {
     paddingTop: Spacing.xxxl,
+    paddingHorizontal: Spacing.screenPadding,
+  },
+
+  resultsContainer: {
+    paddingHorizontal: Spacing.screenPadding,
   },
 
   // ─── Area Section (match Overview LifeAreaSection spacing) ─────
@@ -349,10 +362,7 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     flex: 1,
   },
-  areaNameLink: {
-    textDecorationLine: "underline",
-    textDecorationStyle: "dotted",
-  },
+  areaNameLink: {},
   areaCount: {
     ...Typography.metadata,
     color: Colors.light.textMuted,

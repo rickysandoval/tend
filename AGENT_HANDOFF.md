@@ -337,3 +337,53 @@ Phase 14 complete — **pausing for human review** per workflow rules.
   - Require explicit `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` in production (no fallback defaults).
   - Require explicit `CORS_ORIGIN` allowlist in production (avoid `*`).
 
+---
+
+## Handoff — 2026-02-15 (Product direction: WhatsNextSection)
+
+- **Scope:** `apps/mobile/components/WhatsNextSection.tsx` — two UX refinements.
+- **No ticket yet** — treat as backlog polish; Light tier is fine.
+
+### 1. Filter logic
+
+Current: shows anything untouched for 7 days, ignores `gentleIntervalDays`.
+
+**New rule:** show an activity only if:
+- **(A)** It has nudges (`gentleIntervalDays` set) and is past its nudge time, **or**
+- **(B)** It hasn’t been touched in 30+ days (regardless of nudges).
+
+Use `isGentlyInactive` from `apps/mobile/lib/activity-helpers.ts` for (A). Add a separate 30-day fallback for (B). Activities with "No nudges" that were touched 2 weeks ago should NOT appear.
+
+### 2. Redundancy (single-activity areas)
+
+Current: header "Friends · 1w ago" + pill "Friends" = redundant.
+
+**Change:** For areas with exactly one activity, render a single tappable chip with name + recency inline (e.g. `"Friends · 1w ago"`). No separate header row. Multi-activity areas keep header + multiple pills.
+
+### 3. Recency on chips, not header
+
+**Change:** Always put the "xd ago" / recency on each chip (e.g. `"Exercise · 3d ago"`), not on the life area header. Header is just the area name; recency is per-activity since each has its own `lastTouchedAt`.
+
+- Files: `WhatsNextSection.tsx`, optionally `activity-helpers.ts` if you extract/ reuse logic.
+- Validation: `pnpm --filter @tldr/mobile typecheck` and manual check on Overview.
+
+---
+
+## Handoff — 2026-02-15 (Tech Lead: Life Area Visualization implementation plan)
+
+- **Ticket:** Phase 15 — P15-T01 through P15-T04 (Life Area Visualization).
+- **Summary:** Implementation plan and task breakdown for the "Where you've been lately" visualization are done. **Tooling:** Roll our own circle packing layout (pure JS in `apps/mobile/lib`) + **react-native-svg** for rendering; no chart library, no d3. Data from existing Overview (life area groups + `lastTouchedAt`); no new API. See `docs/life-area-visualization-spec.md` and `docs/life-area-visualization-implementation-plan.md`.
+- **Files touched:** `docs/life-area-visualization-implementation-plan.md` (new), `DECISIONS.md` (ADR-0019), `TASKS.md` (Phase 15 + P15-T01–P15-T04), `AGENT_HANDOFF.md` (this entry).
+- **Validation:** N/A (planning only).
+- **Next step:** Engineering agent can start with **P15-T01** (weight computation), then P15-T02 (circle packing), P15-T03 (LifeAreaVisualization component + react-native-svg), P15-T04 (Overview integration). Execute in order; run mobile typecheck and tests after each task.
+
+---
+
+## Handoff — 2026-02-15 (Phase 15 — Life Area Visualization complete)
+
+- **Tickets:** P15-T01, P15-T02, P15-T03, P15-T04 (all `done`).
+- **Summary:** Implemented "Where you've been lately" per spec and implementation plan. Weight computation from `LifeAreaGroup[]` (recency + inverse-decay, MIN_WEIGHT for quiet areas), pure circle packing in `circle-packing.ts`, `LifeAreaVisualization` with react-native-svg (circles, tap → onSelect, empty state), Overview card wired after WhatsNextSection with weights → pack → component; tap navigates to `/life-area/${id}` (skips when id is null).
+- **Files:** `apps/mobile/lib/weight-from-life-areas.ts`, `apps/mobile/lib/weight-from-life-areas.test.ts`, `apps/mobile/lib/circle-packing.ts`, `apps/mobile/lib/circle-packing.test.ts`, `apps/mobile/components/LifeAreaVisualization.tsx`, `apps/mobile/app/(tabs)/index.tsx`; added dep `react-native-svg` in `apps/mobile/package.json`.
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` and `pnpm --filter @tldr/mobile test` — 70 tests pass.
+- **Next step:** Phase 15 complete. No follow-up tickets in TASKS for this phase; optional: tune weight formula or radius range, add animation on data change (spec deferred).
+

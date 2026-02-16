@@ -1,19 +1,45 @@
 /**
  * Color tokens for the Tend app.
  *
- * Includes:
- *   - Core palette: text, surface, accent, semantic colors
- *   - Life area palette: 8 muted accent colors for activity grouping
- *     Each color has an `accent` (badges, borders, headers) and
- *     a `tint` (subtle card backgrounds, section highlights).
- *     Colors are warm and muted — "watercolor, not neon."
+ * Structure follows UI color palette best practices: primary (dominant canvas),
+ * secondary (supporting), and accent (interactive) — the accent must contrast
+ * with primary/secondary so actions stand out. See:
+ * https://www.interaction-design.org/literature/article/ui-color-palette
+ *
+ * ─── PALETTE HIERARCHY ─────────────────────────────────────────────────────
+ *
+ * PRIMARY (60%) — dominant canvas, most of the UI
+ *   background, surface, surfaceRaised, text, textSecondary, textMuted
+ *
+ * SECONDARY (30%) — supporting elements, structure
+ *   border, borderLight
+ *
+ * ACCENT (10%) — interactive elements only; must contrast with primary
+ *   tint — buttons, links, tab bar, FAB, selected chips, focus rings
+ *
+ * SEMANTIC — status and feedback (non-interactive badges, alerts)
+ *   statusActive, success, warning, danger
+ *
+ * LIFE AREA COLORS — contextual only: section headers, activity card left border.
+ *   Do NOT use for: timeline dots, status dots, chips, summaries.
  *
  * Usage:
  *   import { Colors, LifeAreaColors } from '@/constants';
  */
 
-const tintColorLight = "#2563eb"; // blue-600
-const tintColorDark = "#93c5fd"; // blue-300
+// Accent — interactive elements; must contrast with primary neutrals
+const accentLight = "#4F46E5"; // indigo-600 — warmer than pure blue
+const accentDark = "#818CF8"; // indigo-400 — for future dark mode
+
+// Status badge colors — distinct hues for quick scanning
+const statusActiveLight = "#4E7BA5";   // ocean blue — in progress
+const statusActiveDark = "#7BA3C7";
+const statusIdeaLight = "#B08248";     // amber — incubating
+const statusIdeaDark = "#C9A060";
+const statusCompletedLight = "#059669"; // emerald — done
+const statusCompletedDark = "#34d399";
+const statusArchivedLight = "#64748B";  // slate — put away
+const statusArchivedDark = "#94a3b8";
 
 /**
  * Core color palette (light and dark themes).
@@ -21,17 +47,25 @@ const tintColorDark = "#93c5fd"; // blue-300
  */
 const Colors = {
   light: {
+    // Primary (dominant)
     text: "#111827", // gray-900
     textSecondary: "#6b7280", // gray-500
     textMuted: "#9ca3af", // gray-400
     background: "#f8f8f6", // warm gray-50
     surface: "#ffffff",
-    surfaceRaised: "#f3f4f6", // gray-100 — elevated surfaces, collapsed sections
-    tint: tintColorLight,
-    tabIconDefault: "#9ca3af",
-    tabIconSelected: tintColorLight,
+    surfaceRaised: "#f3f4f6", // gray-100 — elevated surfaces
+    // Secondary (structure)
     border: "#e5e7eb", // gray-200
     borderLight: "#f0f0ee", // very subtle separator
+    // Accent (interactive only)
+    tint: accentLight,
+    tabIconDefault: "#9ca3af",
+    tabIconSelected: accentLight,
+    // Semantic / status badges
+    statusActive: statusActiveLight,
+    statusIdea: statusIdeaLight,
+    statusCompleted: statusCompletedLight,
+    statusArchived: statusArchivedLight,
     success: "#059669", // emerald-600
     warning: "#d97706", // amber-600
     danger: "#dc2626", // red-600
@@ -43,11 +77,15 @@ const Colors = {
     background: "#111827", // gray-900
     surface: "#1f2937", // gray-800
     surfaceRaised: "#374151", // gray-700
-    tint: tintColorDark,
-    tabIconDefault: "#6b7280",
-    tabIconSelected: tintColorDark,
     border: "#374151", // gray-700
     borderLight: "#1f2937", // gray-800
+    tint: accentDark,
+    tabIconDefault: "#6b7280",
+    tabIconSelected: accentDark,
+    statusActive: statusActiveDark,
+    statusIdea: statusIdeaDark,
+    statusCompleted: statusCompletedDark,
+    statusArchived: statusArchivedDark,
     success: "#34d399", // emerald-400
     warning: "#fbbf24", // amber-400
     danger: "#f87171", // red-400
@@ -57,22 +95,25 @@ const Colors = {
 /**
  * Life area color palette — 8 harmonious muted accents.
  *
- * Each color provides:
- *   `accent`  — medium tone for badges, headers, borders (accessible with white text)
- *   `tint`    — very light wash for card backgrounds, section highlights
+ * Chosen for maximum differentiation on small UI (e.g. thin left bars).
+ * Avoids similar greens (sage vs teal) and purples (lavender vs plum).
  *
- * Colors chosen for warmth and harmony. Think watercolor, not neon.
- * Accent colors maintain ≥3:1 contrast ratio with white for large text / decorative use.
+ * USE ONLY FOR: section headers, activity card left border, life area badges.
+ * DO NOT USE FOR: timeline dots, status dots, chips, summaries — use app palette.
+ *
+ * Each color provides:
+ *   `accent`  — medium tone for headers, borders (accessible with white text)
+ *   `tint`    — very light wash for card backgrounds, section highlights
  */
 export const LifeAreaColors = [
-  { name: "sage", accent: "#5B7B6A", tint: "#EDF3EF" }, // green — nature, health
-  { name: "rose", accent: "#B5727E", tint: "#F5EDEF" }, // pink — relationships, self-care
-  { name: "ocean", accent: "#5B7FA0", tint: "#EDF1F5" }, // blue — learning, depth
-  { name: "amber", accent: "#B08850", tint: "#F5F0E8" }, // golden — creativity, warmth
-  { name: "lavender", accent: "#8B7BB5", tint: "#F0EDF5" }, // purple — spirituality, reflection
-  { name: "terra", accent: "#B06A4F", tint: "#F5EDEA" }, // earth — physical, grounded
-  { name: "teal", accent: "#4F8A87", tint: "#EDF3F2" }, // teal — growth, balance
-  { name: "plum", accent: "#9B6B8A", tint: "#F3EDF0" }, // mauve — arts, expression
+  { name: "sage", accent: "#5A7D5A", tint: "#EBF3EB" }, // olive-green — distinct from teal
+  { name: "rose", accent: "#B86B7A", tint: "#F5EDEF" }, // dusty rose
+  { name: "ocean", accent: "#4E7BA5", tint: "#EDF2F7" }, // blue
+  { name: "amber", accent: "#B08248", tint: "#F5F0E6" }, // golden
+  { name: "lavender", accent: "#7A6BB8", tint: "#F0EDF7" }, // violet — distinct from plum
+  { name: "terra", accent: "#B85A3D", tint: "#F5EDEB" }, // rust/coral
+  { name: "teal", accent: "#3E8B8B", tint: "#EBF3F3" }, // cyan-teal — distinct from sage
+  { name: "plum", accent: "#9B5A7A", tint: "#F3EDF0" }, // magenta-mauve — distinct from lavender
 ] as const;
 
 /** Type for a single life area color entry */

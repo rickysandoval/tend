@@ -5,6 +5,7 @@ import { Pressable, StyleSheet } from "react-native";
 
 import Colors from "@/constants/Colors";
 import { Spacing } from "@/constants/Spacing";
+import { TendTitle } from "@/components/TendTitle";
 
 function TabBarIcon(props: {
   name: ComponentProps<typeof FontAwesome>["name"];
@@ -57,7 +58,9 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "Overview",
+          headerTitle: () => <TendTitle />,
           tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
+          tabBarLabel: "Overview",
           headerRight: () => <SettingsButton />,
         }}
       />
@@ -65,9 +68,11 @@ export default function TabLayout() {
         name="shelf"
         options={{
           title: "Shelf / Ideas",
+          headerTitle: () => <TendTitle />,
           tabBarIcon: ({ color }) => (
             <TabBarIcon name="lightbulb-o" color={color} />
           ),
+          tabBarLabel: "Shelf",
         }}
       />
     </Tabs>
