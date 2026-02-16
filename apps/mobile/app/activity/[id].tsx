@@ -1,5 +1,13 @@
 import { useState, useCallback } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 import { useLocalSearchParams, Stack } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
@@ -54,6 +62,9 @@ export default function ActivityDetailScreen() {
   // Edit touchpoint sheet state
   const [editingTouchpoint, setEditingTouchpoint] = useState<Touchpoint | null>(null);
 
+  // Objectives: add form hidden by default, revealed via "Add" next to section title
+  const [showObjectiveAddForm, setShowObjectiveAddForm] = useState(false);
+
   const handleTouchpointLongPress = useCallback((tp: Touchpoint) => {
     setEditingTouchpoint(tp);
   }, []);
@@ -85,10 +96,13 @@ export default function ActivityDetailScreen() {
   };
 
   const handleAddObjective = (label: string) => {
-    createObjective.mutate({
-      activityId,
-      label,
-    });
+    createObjective.mutate(
+      {
+        activityId,
+        label,
+      },
+      { onSuccess: () => setShowObjectiveAddForm(false) }
+    );
   };
 
   const handleAddTouchpoint = (note: string | undefined) => {
@@ -183,10 +197,16 @@ export default function ActivityDetailScreen() {
         isSaving={updateTouchpointMutation.isPending}
       />
 
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* Mutation error banner */}
         {mutationError ? (
           <MutationErrorBanner
@@ -283,14 +303,27 @@ export default function ActivityDetailScreen() {
             Objectives & Touchpoint timeline — explorable
             ════════════════════════════════════════════ */}
         <View style={styles.depthZone}>
-          {/* Objectives section */}
+          {/* Objectives section — add form behind "Add" button to reduce prominence */}
           <View style={styles.depthSection}>
-            <Text style={styles.depthSectionTitle}>Current Objectives</Text>
+            <View style={styles.depthSectionTitleRow}>
+              <Text style={styles.depthSectionTitle}>Current Objectives</Text>
+              <Pressable
+                onPress={() => setShowObjectiveAddForm((prev) => !prev)}
+                style={styles.sectionAddButton}
+                accessibilityRole="button"
+                accessibilityLabel={showObjectiveAddForm ? "Cancel add objective" : "Add objective"}
+              >
+                <Text style={styles.sectionAddButtonText}>
+                  {showObjectiveAddForm ? "Cancel" : "Add"}
+                </Text>
+              </Pressable>
+            </View>
             <FocusList
               objectives={objectives}
               onTransition={handleObjectiveTransition}
               onAdd={handleAddObjective}
               isMutating={isMutating}
+              showAddForm={showObjectiveAddForm}
             />
           </View>
 
@@ -307,7 +340,8 @@ export default function ActivityDetailScreen() {
           </View>
         </View>
 
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </>
   );
 }
@@ -324,6 +358,9 @@ function formatRelativeSync(dateStr: string): string {
 }
 
 const styles = StyleSheet.create({
+  keyboardAvoid: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
@@ -401,10 +438,24 @@ const styles = StyleSheet.create({
   depthSection: {
     marginBottom: Spacing.sectionGap,
   },
+  depthSectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: Spacing.sectionHeaderGap,
+  },
   depthSectionTitle: {
     ...Typography.sectionHeader,
     color: Colors.light.text,
-    marginBottom: Spacing.sectionHeaderGap,
+  },
+  sectionAddButton: {
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+  },
+  sectionAddButtonText: {
+    ...Typography.caption,
+    color: Colors.light.tint,
+    fontWeight: "600",
   },
 
   // ─── Header ────────────────────────────────────────

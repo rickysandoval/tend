@@ -23,6 +23,7 @@ const config = {
   android: {
     edgeToEdgeEnabled: true,
     package: "com.rickysan.tend",
+    softwareKeyboardLayoutMode: "resize",
   },
   web: {
     bundler: "metro",

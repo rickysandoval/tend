@@ -13,6 +13,9 @@ import {
   TextInput,
   StyleSheet,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { useAuth } from "@/contexts/auth";
@@ -86,7 +89,15 @@ export default function LoginScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.content}>
           {/* App identity */}
           <View style={styles.header}>
@@ -183,7 +194,8 @@ export default function LoginScreen() {
             Your data stays private.{"\n"}Only you can see your activities.
           </Text>
         </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </>
   );
 }
@@ -193,9 +205,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  content: {
-    flex: 1,
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
+    paddingVertical: Spacing.xl,
+  },
+  content: {
     alignItems: "center",
     paddingHorizontal: Spacing.screenPadding,
   },

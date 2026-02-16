@@ -22,7 +22,7 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useActivitiesByLifeArea } from "@/hooks/use-life-areas";
 import { groupActivitiesByLifeArea } from "@/lib/life-areas";
-import { formatLastTouched } from "@/lib/activity-helpers";
+import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/activity-helpers";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import type { Activity, ActivityState } from "@/lib/api/types";
 
@@ -219,39 +219,44 @@ export default function AllActivitiesScreen() {
                 ) : null}
               </Pressable>
 
-              {/* Activity cards */}
-              {area.activities.map((activity) => (
-                <Pressable
-                  key={activity.id}
-                  style={({ pressed }) => [
-                    styles.activityCard,
-                    { borderLeftColor: area.color.accent },
-                    pressed && styles.activityCardPressed,
-                  ]}
-                  onPress={() => handleActivityPress(activity.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`View ${activity.name}`}
-                >
-                  <View style={styles.cardTopRow}>
-                    <Text style={styles.activityName} numberOfLines={1}>
-                      {activity.name}
-                    </Text>
-                    <View
-                      style={[
-                        styles.stateBadge,
-                        { backgroundColor: STATE_BADGE_COLORS[activity.state] },
-                      ]}
-                    >
-                      <Text style={styles.stateBadgeText}>
-                        {STATE_LABELS[activity.state]}
+              {/* Activity cards (wrapped to match Overview cardList padding) */}
+              <View style={styles.areaCardList}>
+                {area.activities.map((activity) => (
+                  <Pressable
+                    key={activity.id}
+                    style={({ pressed }) => [
+                      styles.activityCard,
+                      { borderLeftColor: area.color.accent },
+                      pressed && styles.activityCardPressed,
+                    ]}
+                    onPress={() => handleActivityPress(activity.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${activity.name}`}
+                  >
+                    <View style={styles.cardTopRow}>
+                      <Text style={styles.activityName} numberOfLines={1}>
+                        {activity.name}
                       </Text>
+                      <View
+                        style={[
+                          styles.stateBadge,
+                          { backgroundColor: STATE_BADGE_COLORS[activity.state] },
+                        ]}
+                      >
+                        <Text style={styles.stateBadgeText}>
+                          {STATE_LABELS[activity.state]}
+                        </Text>
+                      </View>
                     </View>
-                  </View>
-                  <Text style={styles.lastTouched}>
-                    {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Text style={styles.lastTouched}>
+                      {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
+                    </Text>
+                    <Text style={styles.nudgeLabel}>
+                      {formatGentleIntervalLabel(activity.gentleIntervalDays)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ))
         )}
@@ -266,6 +271,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
   },
   content: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.md,
     paddingBottom: Spacing.screenBottomPadding,
   },
 
@@ -315,18 +322,21 @@ const styles = StyleSheet.create({
   // ─── Empty State ──────────────────────────────────
   emptyContainer: {
     paddingTop: Spacing.xxxl,
-    paddingHorizontal: Spacing.screenPadding,
   },
 
-  // ─── Area Section ─────────────────────────────────
+  // ─── Area Section (match Overview LifeAreaSection spacing) ─────
   areaSection: {
-    paddingHorizontal: Spacing.screenPadding,
-    marginTop: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   areaHeader: {
     flexDirection: "row",
     alignItems: "center",
+    paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.sectionHeaderGap,
+  },
+  areaCardList: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
   },
   areaAccentDot: {
     width: 10,
@@ -389,5 +399,10 @@ const styles = StyleSheet.create({
   lastTouched: {
     ...Typography.caption,
     color: Colors.light.textMuted,
+  },
+  nudgeLabel: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    marginTop: 2,
   },
 });

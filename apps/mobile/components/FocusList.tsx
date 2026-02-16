@@ -26,6 +26,8 @@ interface FocusListProps {
   onTransition: (id: string, toStatus: ObjectiveStatus) => void;
   onAdd: (label: string) => void;
   isMutating?: boolean;
+  /** When false, the add-objective input is hidden (e.g. revealed via an "Add" button next to the section title). Default true. */
+  showAddForm?: boolean;
 }
 
 export function FocusList({
@@ -33,6 +35,7 @@ export function FocusList({
   onTransition,
   onAdd,
   isMutating,
+  showAddForm = true,
 }: FocusListProps) {
   const [newLabel, setNewLabel] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
@@ -72,30 +75,34 @@ export function FocusList({
         <Text style={styles.emptyHint}>All objectives acknowledged</Text>
       )}
 
-      {/* Add form */}
-      <View style={styles.addRow}>
-        <TextInput
-          style={styles.addInput}
-          placeholder="Add an objective…"
-          placeholderTextColor={Colors.light.textMuted}
-          value={newLabel}
-          onChangeText={(v) => {
-            setNewLabel(v);
-            if (addError) setAddError(null);
-          }}
-          onSubmitEditing={handleAdd}
-          returnKeyType="done"
-          editable={!isMutating}
-        />
-        <Pressable
-          style={[styles.addBtn, !newLabel.trim() && styles.addBtnDisabled]}
-          onPress={handleAdd}
-          disabled={isMutating}
-        >
-          <Text style={styles.addBtnText}>Add</Text>
-        </Pressable>
-      </View>
-      {addError ? <Text style={styles.addErrorText}>{addError}</Text> : null}
+      {/* Add form (optional: hidden when showAddForm is false) */}
+      {showAddForm ? (
+        <>
+          <View style={styles.addRow}>
+            <TextInput
+              style={styles.addInput}
+              placeholder="Add an objective…"
+              placeholderTextColor={Colors.light.textMuted}
+              value={newLabel}
+              onChangeText={(v) => {
+                setNewLabel(v);
+                if (addError) setAddError(null);
+              }}
+              onSubmitEditing={handleAdd}
+              returnKeyType="done"
+              editable={!isMutating}
+            />
+            <Pressable
+              style={[styles.addBtn, !newLabel.trim() && styles.addBtnDisabled]}
+              onPress={handleAdd}
+              disabled={isMutating}
+            >
+              <Text style={styles.addBtnText}>Add</Text>
+            </Pressable>
+          </View>
+          {addError ? <Text style={styles.addErrorText}>{addError}</Text> : null}
+        </>
+      ) : null}
 
       {/* Completed section (collapsible) */}
       {objectives.completed.length > 0 ? (

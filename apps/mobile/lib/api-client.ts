@@ -13,6 +13,7 @@
 
 import Constants from "expo-constants";
 import type { ErrorResponse } from "./api/types";
+import { resolveLocalhostUrl } from "./dev-host";
 
 // Default to local dev API; override via app.json extra or env
 const DEFAULT_API_URL = "http://localhost:3001";
@@ -23,6 +24,11 @@ function getApiBaseUrl(): string {
     return extra.apiUrl as string;
   }
   return DEFAULT_API_URL;
+}
+
+/** Base URL resolved for device (localhost → dev machine LAN IP in Expo Go). */
+export function getResolvedApiBaseUrl(): string {
+  return resolveLocalhostUrl(getApiBaseUrl());
 }
 
 // --- Auth token management ---
@@ -82,7 +88,7 @@ export async function apiFetch<T>(
   options: RequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body, params } = options;
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = getResolvedApiBaseUrl();
 
   // Build URL with query params
   let url = `${baseUrl}${path}`;

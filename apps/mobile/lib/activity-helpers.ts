@@ -95,3 +95,15 @@ export function formatLastTouched(
   const months = Math.floor(diffDays / 30);
   return months === 1 ? "1 month ago" : `${months} months ago`;
 }
+
+/**
+ * Human-readable label for nudge/reminder interval (gentle interval).
+ * Matches the labels used in Edit Activity / reminder settings.
+ */
+export function formatGentleIntervalLabel(days: number | undefined): string {
+  if (days === undefined || days === null) return "No nudges";
+  if (days <= 3) return "Every few days";
+  if (days <= 7) return "Weekly";
+  if (days <= 14) return "Twice a month";
+  return "Monthly";
+}

@@ -1029,3 +1029,86 @@ A draggable floating feedback button visible on all screens. Tapping it opens a 
 - No response/reply mechanism
 - No analytics or feedback metrics in the app
 - No "you haven't given feedback in a while" prompts (obviously)
+
+---
+
+## Objectives UX Refinement
+
+> Added: 2026-02-15
+
+The current objectives UI uses three sections (open, acknowledged, archived) with per-objective Archive buttons and hint text ("Done — tap to reopen", "Archived — tap to reopen"). This feels cluttered and doesn't communicate accomplishment when checking something off. This refinement makes the completion moment satisfying, simplifies the structure, and reduces visual noise.
+
+### Problem
+
+- The open → acknowledged → archived relationship feels vague and doesn't convey accomplishment
+- Per-objective Archive buttons and hint text clutter the UI
+- Archived objectives take up space when they're rarely needed
+- No way to edit or delete objectives (only status transitions)
+
+### Solution
+
+1. **Remove clutter:** No per-objective Archive button. No hint text ("Done — tap to reopen" or "Archived — tap to reopen") on any objective.
+
+2. **Tap = complete:** When an open objective is tapped, it transitions to completed state with: green left accent, grey background, text crossed through. Tap again (on a completed objective) reopens it.
+
+3. **Single list, sorted:** Open and completed objectives share one section. Open objectives first, completed at bottom. No separate "Acknowledged" section.
+
+4. **Batch "Archive completed":** When there are completed objectives, show a subtle link/button below the list: "Archive completed". Tapping it moves all completed objectives to archived in one action.
+
+5. **Archived behind a tap:** Archived objectives are not listed inline. Show a subtle, non-prominent row: "Archived (N)" that is tappable. Tapping opens a sheet (or modal) listing archived objectives. Each archived objective can be tapped to reopen (return to open). Long-press in archived view offers Edit and Delete (Archive is redundant there).
+
+6. **Long-press menu:** On any objective in the main list (open or completed), long-press opens a menu: Edit | Archive | Delete. Edit opens an edit sheet like touchpoints (bottom sheet with text field for the label). Archive moves that specific objective to archived. Delete removes it with confirmation.
+
+### Language
+
+Use **"completed"** throughout, not "acknowledged". "Acknowledged" is too vague and doesn't communicate accomplishment.
+
+### User Stories
+
+- As a user, I want tapping an objective to feel like accomplishing it (clear visual change: strikethrough, green, grey) so completion is satisfying.
+- As a user, I want to archive completed objectives in one action when I'm ready to tidy up.
+- As a user, I want archived objectives out of the way but reachable when I need them.
+- As a user, I want to edit, archive, or delete individual objectives via long-press when needed.
+
+### UX Requirements
+
+- Objectives show no Archive button, no hint text
+- Tap open → completed (green accent, grey background, strikethrough on label)
+- Tap completed → reopen
+- Single list: open first, completed at bottom
+- "Archive completed" control appears below the list when there are completed objectives (subtle link or button)
+- "Archived (N)" row is subtle, tappable; opens sheet with archived list
+- Archived sheet: tap objective to reopen; long-press for Edit | Delete
+- Long-press on main list objective: Edit | Archive | Delete
+- Edit opens bottom sheet with label text field (same pattern as touchpoint edit)
+- Web: hover-revealed edit/action affordance where long-press is used on mobile
+
+### Calm Test
+
+Passes. Tap-to-complete is acknowledgment, not pressure. Archive is optional and user-initiated. Long-press is discoverable but not in your face.
+
+### Non-Requirements
+
+- No change to API or data model (objectives still have `open | completed | archived` status)
+- No change to objective creation flow
+- No bulk edit or reorder
+
+### Acceptance Criteria (Implementation Prompt)
+
+Implement the Objectives UX Refinement per this PRD addendum. All of the following must be true when done:
+
+1. **FocusItem (objective card):** No Archive button visible. No hint text ("Done — tap to reopen" or "Archived — tap to reopen"). Tap toggles between open and completed. Completed state: green left accent, grey background, strikethrough on label text.
+
+2. **FocusList layout:** Single section. Open objectives first, completed at bottom. No separate "Acknowledged" collapsible section. Remove all uses of "acknowledged" in copy; use "completed" instead.
+
+3. **Archive completed batch:** When `objectives.completed.length > 0`, show "Archive completed" (or similar) as a subtle link/button below the objective list. Tapping it transitions all completed objectives to archived in one batch (or sequential API calls with optimistic update).
+
+4. **Archived handling:** Archived objectives are not rendered inline in FocusList. Instead, show a subtle tappable row "Archived (N)" (e.g. grey, de-emphasized). Tapping opens a bottom sheet (or modal) that lists archived objectives. In that sheet: tap an objective to reopen it; long-press shows Edit | Delete (no Archive).
+
+5. **Long-press menu:** On any objective in the main list (open or completed), long-press opens a contextual menu with: Edit, Archive, Delete. Edit opens a bottom sheet with a text field for the objective label (same UX pattern as EditTouchpointSheet). Archive transitions that objective to archived. Delete shows confirmation, then removes.
+
+6. **Web parity:** Where long-press is used on mobile, provide hover-revealed affordance (e.g. pencil/⋯ icon) on web to trigger the same actions.
+
+7. **API usage:** Use existing `PATCH /objectives/:id` for status and label updates. Use existing `DELETE /objectives/:id` for delete. No new endpoints.
+
+8. **Optimistic updates:** All mutations (complete, reopen, archive, batch archive, edit, delete) use optimistic update with rollback on failure.

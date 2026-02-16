@@ -13,13 +13,16 @@ import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import { resolveLocalhostUrl } from "./dev-host";
+
 // --- Config from app.config.js extra block ---
 
 const extra = Constants.expoConfig?.extra as
   | Record<string, string>
   | undefined;
 
-const SUPABASE_URL = extra?.supabaseUrl || "http://127.0.0.1:54321";
+const SUPABASE_URL =
+  resolveLocalhostUrl(extra?.supabaseUrl || "http://127.0.0.1:54321");
 
 // In dev mode without env vars, provide a placeholder so createClient doesn't
 // throw. The Supabase client is unused in dev (useDevAuth handles auth).

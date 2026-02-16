@@ -1,4 +1,12 @@
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
 import { useCallback, useState } from "react";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -107,10 +115,15 @@ export default function OverviewScreen() {
 
   return (
     <View style={styles.screenContainer}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* MVA mutation error feedback */}
         {createTouchpoint.error ? (
           <MutationErrorBanner
@@ -176,7 +189,8 @@ export default function OverviewScreen() {
             </Pressable>
           </>
         )}
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <CreateActivityFAB />
     </View>
@@ -187,6 +201,9 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     backgroundColor: Colors.light.background,
+  },
+  keyboardAvoid: {
+    flex: 1,
   },
   container: {
     flex: 1,

@@ -1,8 +1,8 @@
 /**
- * AddTouchpointForm — quick-add touchpoint with optional note.
+ * AddTouchpointForm — log a touchpoint with optional note.
  *
- * Creates a manual touchpoint timestamped to now.
- * The note field is optional and can be left empty for a quick "I touched this" log.
+ * Text input is visible by default so logging a note is the primary flow.
+ * "Quick touch" (no note) is a secondary, clearly labeled action.
  */
 
 import { useState } from "react";
@@ -16,63 +16,48 @@ interface AddTouchpointFormProps {
 
 export function AddTouchpointForm({ onAdd, disabled }: AddTouchpointFormProps) {
   const [note, setNote] = useState("");
-  const [expanded, setExpanded] = useState(false);
+
+  const handleLog = () => {
+    const trimmed = note.trim();
+    onAdd(trimmed || undefined);
+    setNote("");
+  };
 
   const handleQuickTouch = () => {
     onAdd(undefined);
   };
 
-  const handleAddWithNote = () => {
-    const trimmed = note.trim();
-    onAdd(trimmed || undefined);
-    setNote("");
-    setExpanded(false);
-  };
-
   return (
     <View style={styles.container} dataSet={{ component: "AddTouchpointForm" }}>
+      <TextInput
+        style={styles.noteInput}
+        placeholder="What did you do? (optional)"
+        placeholderTextColor={Colors.light.textMuted}
+        value={note}
+        onChangeText={setNote}
+        onSubmitEditing={handleLog}
+        returnKeyType="done"
+        multiline
+        numberOfLines={2}
+        editable={!disabled}
+      />
       <View style={styles.buttonRow}>
         <Pressable
-          style={[styles.quickBtn, disabled && styles.btnDisabled]}
+          style={[styles.quickTouchBtn, disabled && styles.btnDisabled]}
           onPress={handleQuickTouch}
           disabled={disabled}
+          accessibilityLabel="Quick touch — log without a note"
         >
-          <Text style={styles.quickBtnText}>Quick Touch</Text>
+          <Text style={styles.quickTouchBtnText}>Quick touch</Text>
         </Pressable>
         <Pressable
-          style={[styles.noteToggle, disabled && styles.btnDisabled]}
-          onPress={() => setExpanded((prev) => !prev)}
+          style={[styles.logBtn, disabled && styles.btnDisabled]}
+          onPress={handleLog}
           disabled={disabled}
         >
-          <Text style={styles.noteToggleText}>
-            {expanded ? "Cancel" : "+ Note"}
-          </Text>
+          <Text style={styles.logBtnText}>Log</Text>
         </Pressable>
       </View>
-
-      {expanded ? (
-        <View style={styles.noteRow}>
-          <TextInput
-            style={styles.noteInput}
-            placeholder="What did you do?"
-            placeholderTextColor={Colors.light.textMuted}
-            value={note}
-            onChangeText={setNote}
-            onSubmitEditing={handleAddWithNote}
-            returnKeyType="done"
-            multiline
-            numberOfLines={2}
-            editable={!disabled}
-          />
-          <Pressable
-            style={[styles.addBtn, disabled && styles.btnDisabled]}
-            onPress={handleAddWithNote}
-            disabled={disabled}
-          >
-            <Text style={styles.addBtnText}>Log</Text>
-          </Pressable>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -81,44 +66,7 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: 16,
   },
-  buttonRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  quickBtn: {
-    backgroundColor: Colors.light.tint,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  quickBtnText: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  noteToggle: {
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: Colors.light.surface,
-  },
-  noteToggleText: {
-    fontSize: 15,
-    color: Colors.light.textSecondary,
-    fontWeight: "500",
-  },
-  btnDisabled: {
-    opacity: 0.4,
-  },
-  noteRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginTop: 10,
-  },
   noteInput: {
-    flex: 1,
     borderWidth: 1,
     borderColor: Colors.light.border,
     borderRadius: 10,
@@ -129,18 +77,39 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surface,
     minHeight: 44,
     textAlignVertical: "top",
+    marginBottom: 10,
   },
-  addBtn: {
-    marginLeft: 8,
-    backgroundColor: Colors.light.tint,
-    paddingHorizontal: 16,
+  buttonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 10,
+  },
+  quickTouchBtn: {
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
-    alignSelf: "flex-end",
+    backgroundColor: Colors.light.surface,
   },
-  addBtnText: {
+  quickTouchBtnText: {
+    fontSize: 14,
+    color: Colors.light.textSecondary,
+    fontWeight: "500",
+  },
+  logBtn: {
+    backgroundColor: Colors.light.tint,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  logBtnText: {
     color: "#fff",
     fontSize: 15,
     fontWeight: "600",
+  },
+  btnDisabled: {
+    opacity: 0.4,
   },
 });
