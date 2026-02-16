@@ -95,7 +95,7 @@ export default function OverviewScreen() {
   if (isLoading) {
     return (
       <View style={styles.screenContainer}>
-        <LoadingView message="Loading your activities…" />
+        <LoadingView message="Loading your threads…" />
         <CreateActivityFAB />
       </View>
     );
@@ -105,7 +105,7 @@ export default function OverviewScreen() {
     return (
       <View style={styles.screenContainer}>
         <ErrorView
-          message={error?.message ?? "Couldn't load activities"}
+          message={error?.message ?? "Couldn't load threads"}
           onRetry={() => refetch()}
         />
         <CreateActivityFAB />
@@ -133,7 +133,7 @@ export default function OverviewScreen() {
         ) : null}
 
         <Text style={styles.heading}>Your Continuity</Text>
-        <Text style={styles.subtext}>Active activities at a glance</Text>
+        <Text style={styles.subtext}>Active threads at a glance</Text>
 
         {/* Upcoming calendar events — degrades gracefully */}
         <UpcomingEvents
@@ -173,14 +173,14 @@ export default function OverviewScreen() {
               />
             ))}
 
-            {/* "See All Activities" link */}
+            {/* "See All Threads" link */}
             <Pressable
               style={styles.allActivitiesLink}
-              onPress={() => router.push("/all-activities")}
+              onPress={() => router.push("/all-threads")}
               accessibilityRole="link"
-              accessibilityLabel="See all activities"
+              accessibilityLabel="See all threads"
             >
-              <Text style={styles.allActivitiesText}>See All Activities</Text>
+              <Text style={styles.allActivitiesText}>See All Threads</Text>
               <FontAwesome
                 name="chevron-right"
                 size={12}

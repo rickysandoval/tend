@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { validateLifeAreaName, validateLifeAreaColor } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapLifeArea, type LifeAreaRow } from "../lib/mappers.js";
@@ -45,11 +46,16 @@ export async function lifeAreaRoutes(app: FastifyInstance): Promise<void> {
       const userId = request.user!.id;
       const { name, color } = request.body;
 
-      if (!name || !name.trim()) {
-        return reply.status(400).send(badRequest("name is required."));
+      const nameResult = validateLifeAreaName(name ?? "");
+      if (!nameResult.ok) {
+        return reply.status(400).send(badRequest(nameResult.error));
+      }
+      const colorResult = validateLifeAreaColor(color);
+      if (!colorResult.ok) {
+        return reply.status(400).send(badRequest(colorResult.error));
       }
 
-      const trimmedName = name.trim();
+      const trimmedName = nameResult.value;
 
       // Check for existing area with same name (case-insensitive)
       const { data: existing } = await supabaseAdmin
@@ -70,7 +76,7 @@ export async function lifeAreaRoutes(app: FastifyInstance): Promise<void> {
         user_id: userId,
         name: trimmedName,
       };
-      if (color !== undefined) insertData.color = color;
+      if (colorResult.value !== "") insertData.color = colorResult.value;
 
       const { data, error } = await supabaseAdmin
         .from("life_areas")

@@ -14,6 +14,8 @@ import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import type { Touchpoint } from "@/lib/api/types";
 import Colors from "@/constants/Colors";
+import { Typography } from "@/constants/Typography";
+import { Spacing } from "@/constants/Spacing";
 
 interface TouchpointTimelineProps {
   touchpoints: Touchpoint[];
@@ -148,11 +150,8 @@ export function TouchpointTimeline({
 }: TouchpointTimelineProps) {
   if (touchpoints.length === 0) {
     return (
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyText}>No touchpoints recorded</Text>
-        <Text style={styles.emptyHint}>
-          Every interaction will be logged here
-        </Text>
+      <View>
+        <Text style={styles.emptyTouchpoints}>No touchpoints recorded</Text>
       </View>
     );
   }
@@ -236,18 +235,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 20,
   },
-  emptyCard: {
-    backgroundColor: Colors.light.surface,
-    borderRadius: 12,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 15,
-    color: Colors.light.textSecondary,
-    marginBottom: 4,
+  emptyTouchpoints: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    textAlign: "center",
+    paddingVertical: Spacing.md,
+    fontStyle: "italic",
   },
   emptyHint: {
     fontSize: 13,

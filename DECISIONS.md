@@ -294,3 +294,39 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Deduplication is scoped to `(activity_id, external_id)`. If a user changes their target activity, previously-imported workouts on the old activity won't prevent re-import to the new activity. This is acceptable for MVP (infrequent operation, touchpoints are history).
   - Token storage debt applies to both Google and Fitbit tokens. If the app scales beyond personal use, encrypted storage should be prioritized.
   - `externalId` is immutable post-creation on touchpoints (same as `source` and `activityId`). The PATCH endpoint enforces this at the application layer.
+
+## ADR-0017: User-Facing Terminology — "Thread" for the Activity Entity
+
+- Status: Accepted
+- Date: 2026-02-15
+- Context:
+  - The core entity (things you track, touch, and reconnect with) was named "Activity" in the data model and UI. "Activity" carries productivity connotations and phrases like "active activities" are awkward.
+  - Product direction is continuity and reconnection, not output. We wanted a term that signals "something I return to over time" without implying obligation.
+- Decision:
+  - **User-facing copy**: Use "Thread" (singular) and "Threads" (plural) everywhere the user sees the entity name — screen titles, empty states, buttons, labels, accessibility text.
+  - **Routes**: Use `/thread/[id]` for detail and `/all-threads` for the full list (replacing `/activity/[id]` and `/all-activities`).
+  - **Internal naming unchanged**: API paths (`/activities`), database table (`activities`), domain types (`Activity`), hooks, and component file names remain "Activity". No API or schema change.
+- Alternatives considered:
+  - **Strand**: Same continuity metaphor; "Thread" chosen for familiarity.
+  - **Keep "Activity" and soften copy only**: Rejected — user chose to adopt the new term.
+- Consequences:
+  - Single source of truth for "what we call it for users" is "Thread". Docs (PRODUCT_STATE, PRD) can use "thread" in product-facing descriptions.
+  - Future copy and screens must use Thread/threads for user-facing text; code identifiers may stay Activity for consistency with API/DB.
+
+## ADR-0018: User Input Validation — Bounded Length and Trim
+
+- Status: Accepted
+- Date: 2026-02-15
+- Context:
+  - User-editable string fields (activity name, objective label, touchpoint note, life area name, feedback message, etc.) had no max length or consistent trim. This allowed unbounded payloads and junk data.
+  - We do not render user content as HTML; XSS is not in scope for current architecture. SQL injection is already mitigated by parameterized Supabase usage.
+- Decision:
+  - **Contract**: OpenAPI request schemas define `minLength` / `maxLength` for all user-editable strings (e.g. activity name 1–500, touchpoint note 0–2000, feedback message 1–5000).
+  - **Domain**: `packages/domain` provides a single `validation` module with `LIMITS` constants and pure validators (e.g. `validateActivityName`, `validateTouchpointNote`) that trim and enforce length. Return `{ ok: true, value }` or `{ ok: false, error }`.
+  - **API**: All routes that accept these fields call the domain validators before insert/update and return 400 with the validator error message when validation fails.
+- Alternatives considered:
+  - **HTML sanitization**: Deferred; we only render in React/RN Text, so no script-injection vector. Revisit if we add rich text or HTML-rendering contexts.
+  - **Validation only in API**: Rejected; domain is the single source of truth for limits and rules, testable and reusable.
+- Consequences:
+  - Limits are documented in both OpenAPI and domain; API must stay in sync. Adding a new user-editable string requires contract + domain + route updates.
+  - Mobile can optionally use the same validators for client-side UX (e.g. character count) by depending on `@tldr/domain`.

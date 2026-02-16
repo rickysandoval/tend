@@ -81,7 +81,7 @@ export function LifeAreaSection({
 
   // Build line 2: "N activities" + optional "· M quiet"
   const line2Parts: string[] = [
-    `${area.activityCount} ${area.activityCount === 1 ? "activity" : "activities"}`,
+    `${area.activityCount} ${area.activityCount === 1 ? "thread" : "threads"}`,
   ];
   if (inactiveCount > 0) {
     line2Parts.push(`${inactiveCount} quiet`);

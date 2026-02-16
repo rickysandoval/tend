@@ -1,35 +1,48 @@
 /**
  * FocusItem — renders a single objective as a soft card.
  *
- * Visual treatment is softer than a todo/checkbox list:
- *   - Open: warm card with subtle left accent, tap to acknowledge
- *   - Completed: muted with "Done" acknowledgment badge
- *   - Archived: faded with minimal presence
- *
- * Actions available per status:
- *   - open:      tap card → complete (acknowledge), archive via button
- *   - completed: tap card → reopen, archive via button
- *   - archived:  tap card → reopen
- *
- * Note: the data model still uses "objective" — this is a UI/copy rename only.
+ * Objectives UX Refinement (PRD):
+ *   - No Archive button, no hint text
+ *   - Tap toggles open ↔ completed (green accent, grey bg, strikethrough when completed)
+ *   - Long-press: Edit | Archive | Delete
+ *   - Web: hover-revealed affordance for the same actions
  */
 
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { useRef, useState } from "react";
+import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 import type { Objective, ObjectiveStatus } from "@/lib/api/types";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
+import { ObjectiveActionSheet } from "./ObjectiveActionSheet";
 
 interface FocusItemProps {
   focus: Objective;
   onTransition: (id: string, toStatus: ObjectiveStatus) => void;
+  onEdit: (objective: Objective) => void;
+  onArchive: (objective: Objective) => void;
+  onDelete: (objective: Objective) => void;
   disabled?: boolean;
 }
 
-export function FocusItem({ focus, onTransition, disabled }: FocusItemProps) {
+export function FocusItem({
+  focus,
+  onTransition,
+  onEdit,
+  onArchive,
+  onDelete,
+  disabled,
+}: FocusItemProps) {
   const isOpen = focus.status === "open";
   const isCompleted = focus.status === "completed";
-  const isArchived = focus.status === "archived";
+
+  const [actionSheetVisible, setActionSheetVisible] = useState(false);
+  const canWebEdit = Platform.OS === "web";
+  const [rowHovered, setRowHovered] = useState(false);
+  const [editHovered, setEditHovered] = useState(false);
+  const hoverOutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showEditAffordance = canWebEdit && (rowHovered || editHovered);
 
   const handleTap = () => {
     if (disabled) return;
@@ -40,67 +53,111 @@ export function FocusItem({ focus, onTransition, disabled }: FocusItemProps) {
     }
   };
 
+  const openActionMenu = () => {
+    if (disabled) return;
+    setActionSheetVisible(true);
+  };
+
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        isCompleted && styles.cardCompleted,
-        isArchived && styles.cardArchived,
-        pressed && styles.cardPressed,
-      ]}
-      onPress={handleTap}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={
-        isOpen
-          ? `Acknowledge objective: ${focus.label}`
-          : `Reopen objective: ${focus.label}`
-      }
-      dataSet={{ component: "FocusItem", objective: focus.label }}
-    >
-      <View style={styles.contentRow}>
-        {/* Status accent */}
-        <View
-          style={[
-            styles.accent,
-            isCompleted && styles.accentCompleted,
-            isArchived && styles.accentArchived,
-          ]}
-        />
-
-        <View style={styles.textArea}>
-          <Text
+    <>
+      <Pressable
+        style={({ pressed }) => [
+          styles.card,
+          isCompleted && styles.cardCompleted,
+          pressed && styles.cardPressed,
+        ]}
+        onPress={handleTap}
+        onLongPress={openActionMenu}
+        delayLongPress={400}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={
+          isOpen
+            ? `Complete objective: ${focus.label}`
+            : `Reopen objective: ${focus.label}`
+        }
+        accessibilityHint="Long press for more options"
+        onHoverIn={
+          canWebEdit
+            ? () => {
+                if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+                setRowHovered(true);
+              }
+            : undefined
+        }
+        onHoverOut={
+          canWebEdit
+            ? () => {
+                if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+                hoverOutTimer.current = setTimeout(() => setRowHovered(false), 50);
+              }
+            : undefined
+        }
+        dataSet={{ component: "FocusItem", objective: focus.label }}
+      >
+        <View style={styles.contentRow}>
+          <View
             style={[
-              styles.label,
-              isCompleted && styles.labelCompleted,
-              isArchived && styles.labelArchived,
+              styles.accent,
+              isCompleted && styles.accentCompleted,
             ]}
-            numberOfLines={2}
-          >
-            {focus.label}
-          </Text>
+          />
+          <View style={styles.textArea}>
+            <Text
+              style={[
+                styles.label,
+                isCompleted && styles.labelCompleted,
+              ]}
+              numberOfLines={2}
+            >
+              {focus.label}
+            </Text>
+          </View>
 
-          {/* Status hint */}
-          {isCompleted ? (
-            <Text style={styles.statusHint}>Done — tap to reopen</Text>
-          ) : isArchived ? (
-            <Text style={styles.statusHint}>Archived — tap to reopen</Text>
+          {canWebEdit ? (
+            <Pressable
+              style={[styles.webEditButton, { opacity: showEditAffordance ? 1 : 0 }]}
+              onPress={(e) => {
+                e.stopPropagation();
+                openActionMenu();
+              }}
+              onHoverIn={() => {
+                if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+                setEditHovered(true);
+              }}
+              onHoverOut={() => setEditHovered(false)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="More options"
+            >
+              <FontAwesome
+                name="ellipsis-h"
+                size={14}
+                color={Colors.light.textSecondary}
+              />
+            </Pressable>
           ) : null}
         </View>
-      </View>
+      </Pressable>
 
-      {/* Archive action for open and completed */}
-      {(isOpen || isCompleted) && !isArchived ? (
-        <Pressable
-          style={styles.archiveBtn}
-          onPress={() => onTransition(focus.id, "archived")}
-          disabled={disabled}
-          hitSlop={8}
-        >
-          <Text style={styles.archiveBtnText}>Archive</Text>
-        </Pressable>
-      ) : null}
-    </Pressable>
+      <ObjectiveActionSheet
+        objective={focus}
+        visible={actionSheetVisible}
+        onClose={() => setActionSheetVisible(false)}
+        onEdit={() => {
+          setActionSheetVisible(false);
+          onEdit(focus);
+        }}
+        onArchive={() => {
+          setActionSheetVisible(false);
+          onArchive(focus);
+        }}
+        onDelete={() => {
+          setActionSheetVisible(false);
+          onDelete(focus);
+        }}
+      />
+    </>
   );
 }
 
@@ -122,10 +179,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surfaceRaised,
     borderColor: Colors.light.borderLight,
   },
-  cardArchived: {
-    opacity: 0.55,
-    backgroundColor: Colors.light.surfaceRaised,
-  },
   cardPressed: {
     opacity: 0.7,
   },
@@ -146,9 +199,6 @@ const styles = StyleSheet.create({
   accentCompleted: {
     backgroundColor: Colors.light.success,
   },
-  accentArchived: {
-    backgroundColor: Colors.light.textMuted,
-  },
   textArea: {
     flex: 1,
   },
@@ -158,22 +208,10 @@ const styles = StyleSheet.create({
   },
   labelCompleted: {
     color: Colors.light.textSecondary,
+    textDecorationLine: "line-through",
   },
-  labelArchived: {
-    color: Colors.light.textMuted,
-  },
-  statusHint: {
-    ...Typography.metadata,
-    color: Colors.light.textMuted,
-    marginTop: 2,
-  },
-  archiveBtn: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
+  webEditButton: {
+    padding: Spacing.xs,
     marginLeft: Spacing.sm,
-  },
-  archiveBtnText: {
-    ...Typography.metadata,
-    color: Colors.light.textMuted,
   },
 });

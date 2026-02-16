@@ -1,5 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import { assertValidActivityTransition, DomainTransitionError, type ActivityState } from "@tldr/domain";
+import {
+  assertValidActivityTransition,
+  DomainTransitionError,
+  type ActivityState,
+  validateActivityName,
+  validateCategory,
+} from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapActivity, type ActivityRow } from "../lib/mappers.js";
@@ -57,8 +63,16 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       const userId = request.user!.id;
       const { name, state, category, lifeAreaId, gentleIntervalDays } = request.body;
 
-      if (!name || !state) {
-        return reply.status(400).send(badRequest("name and state are required."));
+      if (!state) {
+        return reply.status(400).send(badRequest("state is required."));
+      }
+      const nameResult = validateActivityName(name ?? "");
+      if (!nameResult.ok) {
+        return reply.status(400).send(badRequest(nameResult.error));
+      }
+      const categoryResult = validateCategory(category);
+      if (!categoryResult.ok) {
+        return reply.status(400).send(badRequest(categoryResult.error));
       }
 
       const validStates: ActivityState[] = ["idea", "active", "completed", "archived"];
@@ -68,10 +82,10 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
 
       const insertData: Record<string, unknown> = {
         user_id: userId,
-        name,
+        name: nameResult.value,
         state,
       };
-      if (category !== undefined) insertData.category = category;
+      if (categoryResult.value !== "") insertData.category = categoryResult.value;
       if (lifeAreaId !== undefined) insertData.life_area_id = lifeAreaId;
       if (gentleIntervalDays !== undefined) insertData.gentle_interval_days = gentleIntervalDays;
 
@@ -125,8 +139,16 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       const { name, category, lifeAreaId, gentleIntervalDays } = request.body;
 
       const updateData: Record<string, unknown> = {};
-      if (name !== undefined) updateData.name = name;
-      if (category !== undefined) updateData.category = category;
+      if (name !== undefined) {
+        const r = validateActivityName(name);
+        if (!r.ok) return reply.status(400).send(badRequest(r.error));
+        updateData.name = r.value;
+      }
+      if (category !== undefined) {
+        const r = validateCategory(category);
+        if (!r.ok) return reply.status(400).send(badRequest(r.error));
+        updateData.category = r.value === "" ? null : r.value;
+      }
       if (lifeAreaId !== undefined) updateData.life_area_id = lifeAreaId;
       if (gentleIntervalDays !== undefined) updateData.gentle_interval_days = gentleIntervalDays;
 

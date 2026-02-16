@@ -44,7 +44,7 @@ export function ActivityCard({
         dimmed && styles.cardDimmed,
         pressed && styles.cardPressed,
       ]}
-      onPress={() => router.push(`/activity/${activity.id}`)}
+      onPress={() => router.push(`/thread/${activity.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`View ${activity.name}`}
       dataSet={{ component: "ActivityCard", activity: activity.name }}

@@ -59,7 +59,7 @@ export function ShelfActivityCard({ activity, onMutationError }: ShelfActivityCa
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={() => router.push(`/activity/${activity.id}`)}
+      onPress={() => router.push(`/thread/${activity.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`View ${activity.name}`}
       dataSet={{ component: "ShelfActivityCard", activity: activity.name }}

@@ -16,7 +16,7 @@
  * After logging a touch, closes the sheet.
  */
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -38,7 +38,12 @@ import { Spacing } from "@/constants/Spacing";
 import { useCreateActivity, useActivities } from "@/hooks/use-activities";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
-import { resolveLifeAreaColor, getLifeAreaColor } from "@/lib/life-areas";
+import {
+  resolveLifeAreaColor,
+  getLifeAreaColor,
+  groupActivitiesByLifeArea,
+  type LifeAreaGroup,
+} from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/activity-helpers";
 import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
 
@@ -80,6 +85,24 @@ export function CreateActivitySheet({
   const [touchNote, setTouchNote] = useState("");
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [activitySearch, setActivitySearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  // Filter by search, group by life area, sort alphabetically within each group
+  const filteredAndGrouped = useMemo((): (LifeAreaGroup & { activities: Activity[] })[] => {
+    const searchLower = activitySearch.toLowerCase().trim();
+    const filtered = searchLower
+      ? touchableActivities.filter((a) =>
+          a.name.toLowerCase().includes(searchLower)
+        )
+      : touchableActivities;
+    const groups = groupActivitiesByLifeArea(filtered, lifeAreas);
+    return groups.map((g: LifeAreaGroup) => ({
+      ...g,
+      activities: [...g.activities].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      ),
+    }));
+  }, [touchableActivities, activitySearch, lifeAreas]);
 
   const nameInputRef = useRef<TextInput>(null);
   const newAreaInputRef = useRef<TextInput>(null);
@@ -204,7 +227,7 @@ export function CreateActivitySheet({
           onSuccess: (response) => {
             const newId = response.data.id;
             handleClose();
-            router.push(`/activity/${newId}`);
+            router.push(`/thread/${newId}`);
           },
           onError: (err) => {
             setError(err.message || "Something went wrong — try again");
@@ -340,7 +363,7 @@ export function CreateActivitySheet({
                   <View style={styles.choiceContent}>
                     <Text style={styles.choiceLabel}>Log a touch</Text>
                     <Text style={styles.choiceHint}>
-                      Record a moment with an existing activity
+                      Record a moment with an existing thread
                     </Text>
                   </View>
                 </Pressable>
@@ -354,7 +377,7 @@ export function CreateActivitySheet({
                 <View style={styles.choiceContent}>
                   <Text style={styles.choiceLabel}>Something I'm doing</Text>
                   <Text style={styles.choiceHint}>
-                    An activity you're actively working on
+                    A thread you're actively working on
                   </Text>
                 </View>
               </Pressable>
@@ -429,7 +452,7 @@ export function CreateActivitySheet({
             <View style={styles.stepContainer}>
               <Text style={styles.title}>Add to a life area?</Text>
               <Text style={styles.areaSubtext}>
-                Optional — helps organize your activities
+                Optional — helps organize your threads
               </Text>
 
               {/* Existing area chips */}
@@ -581,13 +604,13 @@ export function CreateActivitySheet({
 
           {/* ─── Step: Pick activity (touch flow) ────── */}
           {step === "pick-activity" ? (
-            <View style={styles.stepContainer}>
-              <Text style={styles.title}>Which activity?</Text>
+            <View style={[styles.stepContainer, styles.pickActivityStep]}>
+              <Text style={styles.title}>Which thread?</Text>
 
               {touchableActivities.length === 0 ? (
                 <View style={styles.emptyPickerContainer}>
                   <Text style={styles.emptyPickerText}>
-                    No active activities yet
+                    No active threads yet
                   </Text>
                   <Text style={styles.emptyPickerHint}>
                     Create one first, then come back to log a touch
@@ -595,8 +618,13 @@ export function CreateActivitySheet({
                 </View>
               ) : (
                 <>
-                  {/* Search input */}
-                  <View style={styles.searchContainer}>
+                  {/* Search input — softer focus style to avoid jarring blue outline */}
+                  <View
+                    style={[
+                      styles.searchContainer,
+                      searchFocused && styles.searchContainerFocused,
+                    ]}
+                  >
                     <FontAwesome
                       name="search"
                       size={14}
@@ -606,10 +634,12 @@ export function CreateActivitySheet({
                     <TextInput
                       ref={activitySearchRef}
                       style={styles.searchInput}
-                      placeholder="Search activities…"
+                      placeholder="Search threads…"
                       placeholderTextColor={Colors.light.textMuted}
                       value={activitySearch}
                       onChangeText={setActivitySearch}
+                      onFocus={() => setSearchFocused(true)}
+                      onBlur={() => setSearchFocused(false)}
                       returnKeyType="done"
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -625,44 +655,58 @@ export function CreateActivitySheet({
                     ) : null}
                   </View>
 
-                  {/* Filtered results */}
+                  {/* Grouped activity list — fixed height to prevent UI jump when filtering */}
                   <ScrollView
                     style={styles.activityPickerScroll}
+                    contentContainerStyle={styles.activityPickerScrollContent}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                   >
-                    {touchableActivities
-                      .filter((a) =>
-                        !activitySearch ||
-                        a.name.toLowerCase().includes(activitySearch.toLowerCase().trim())
-                      )
-                      .map((activity) => (
-                        <Pressable
-                          key={activity.id}
-                          style={({ pressed }) => [
-                            styles.activityPickerItem,
-                            pressed && styles.activityPickerItemPressed,
-                          ]}
-                          onPress={() => handlePickActivity(activity)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Select ${activity.name}`}
-                        >
-                          <Text style={styles.activityPickerName} numberOfLines={1}>
-                            {activity.name}
-                          </Text>
-                          <Text style={styles.activityPickerMeta}>
-                            {activity.lastTouchedAt
-                              ? formatLastTouched(activity.lastTouchedAt)
-                              : "New"}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    {touchableActivities.filter((a) =>
-                      !activitySearch ||
-                      a.name.toLowerCase().includes(activitySearch.toLowerCase().trim())
-                    ).length === 0 ? (
+                    {filteredAndGrouped.map((group) =>
+                      group.activities.length > 0 ? (
+                        <View key={group.id ?? "other"} style={styles.pickerGroup}>
+                          <View
+                            style={[
+                              styles.pickerGroupHeader,
+                              { borderLeftColor: group.color.accent },
+                            ]}
+                          >
+                            <Text style={styles.pickerGroupTitle}>
+                              {group.name}
+                            </Text>
+                          </View>
+                          {group.activities.map((activity) => (
+                            <Pressable
+                              key={activity.id}
+                              style={({ pressed }) => [
+                                styles.activityPickerItem,
+                                pressed && styles.activityPickerItemPressed,
+                              ]}
+                              onPress={() => handlePickActivity(activity)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Select ${activity.name}`}
+                            >
+                              <Text
+                                style={styles.activityPickerName}
+                                numberOfLines={1}
+                              >
+                                {activity.name}
+                              </Text>
+                              <Text style={styles.activityPickerMeta}>
+                                {activity.lastTouchedAt
+                                  ? formatLastTouched(activity.lastTouchedAt)
+                                  : "New"}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      ) : null
+                    )}
+                    {filteredAndGrouped.every(
+                      (g) => g.activities.length === 0
+                    ) ? (
                       <Text style={styles.noResultsText}>
-                        No activities matching "{activitySearch}"
+                        No threads matching "{activitySearch}"
                       </Text>
                     ) : null}
                   </ScrollView>
@@ -795,6 +839,9 @@ const styles = StyleSheet.create({
   },
   stepContainer: {
     paddingTop: Spacing.sm,
+  },
+  pickActivityStep: {
+    minHeight: 420,
   },
   title: {
     ...Typography.sectionHeader,
@@ -974,6 +1021,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
     marginBottom: Spacing.md,
   },
+  searchContainerFocused: {
+    borderColor: Colors.light.tint + "80",
+  },
   searchIcon: {
     marginRight: Spacing.sm,
   },
@@ -982,6 +1032,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     ...Typography.body,
     color: Colors.light.text,
+    // Softer focus: no jarring browser outline (web), rely on container border
+    ...(Platform.OS === "web"
+      ? ({ outlineStyle: "none", outlineWidth: 0 } as Record<string, unknown>)
+      : {}),
   },
   searchClear: {
     paddingLeft: Spacing.sm,
@@ -993,8 +1047,26 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xl,
   },
   activityPickerScroll: {
-    maxHeight: 260,
+    height: 280,
     marginBottom: Spacing.sm,
+  },
+  activityPickerScrollContent: {
+    paddingBottom: Spacing.md,
+  },
+  pickerGroup: {
+    marginBottom: Spacing.md,
+  },
+  pickerGroupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+    paddingLeft: Spacing.sm,
+    borderLeftWidth: 3,
+  },
+  pickerGroupTitle: {
+    ...Typography.overline,
+    color: Colors.light.textSecondary,
+    fontWeight: "600",
   },
   activityPickerItem: {
     flexDirection: "row",

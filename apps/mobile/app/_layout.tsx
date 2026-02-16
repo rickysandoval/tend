@@ -140,16 +140,16 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
-            name="activity/[id]"
+            name="thread/[id]"
             options={{
-              title: "Activity",
+              title: "Thread",
               headerBackTitle: "Back",
             }}
           />
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen
-            name="all-activities"
-            options={{ title: "All Activities" }}
+            name="all-threads"
+            options={{ title: "All Threads" }}
           />
           <Stack.Screen
             name="life-area/[id]"

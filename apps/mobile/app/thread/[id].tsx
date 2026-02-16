@@ -7,6 +7,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from "react-native";
 import { useLocalSearchParams, Stack } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -18,35 +19,42 @@ import { resolveLifeAreaColor } from "@/lib/life-areas";
 import { useLifeAreas } from "@/hooks/use-life-areas";
 import { useActivityDetail } from "@/hooks/use-activity-detail";
 import { useFitbitStatus, useFitbitSync } from "@/hooks/use-fitbit";
-import { useCreateObjective, useUpdateObjective } from "@/hooks/use-objectives";
+import {
+  useCreateObjective,
+  useUpdateObjective,
+  useDeleteObjective,
+} from "@/hooks/use-objectives";
 import { useCreateTouchpoint, useUpdateTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { EditActivitySheet } from "@/components/EditActivitySection";
 import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
+import { EditObjectiveSheet } from "@/components/EditObjectiveSheet";
+import { ArchivedObjectivesSheet } from "@/components/ArchivedObjectivesSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import { AddTouchpointForm } from "@/components/AddTouchpointForm";
-import type { ObjectiveStatus, Touchpoint } from "@/lib/api/types";
+import type { ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
 
 /**
- * Activity Detail screen — 3-layer visual hierarchy + header admin menu.
+ * Thread Detail screen — 3-layer visual hierarchy + header admin menu.
  *
  * Layers:
- *   1. HERO — Activity name, life area color, state badge, last touched
+ *   1. HERO — Thread name, life area color, state badge, last touched
  *   2. PRIMARY — Quick Touch + Note (most prominent interactive element)
  *   3. DEPTH — Objectives & Touchpoint timeline (softer, explorable)
  *
  * Admin actions (settings, transitions, delete) are accessible via the "⋯"
  * button in the header, which opens a bottom sheet.
  */
-export default function ActivityDetailScreen() {
+export default function ThreadDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const activityId = id ?? "";
   const vm = useActivityDetail(activityId);
 
   const createObjective = useCreateObjective();
   const updateObjective = useUpdateObjective();
+  const deleteObjectiveMutation = useDeleteObjective();
   const createTouchpoint = useCreateTouchpoint();
   const updateTouchpointMutation = useUpdateTouchpoint();
   const lifeAreaQuery = useLifeAreas();
@@ -62,8 +70,10 @@ export default function ActivityDetailScreen() {
   // Edit touchpoint sheet state
   const [editingTouchpoint, setEditingTouchpoint] = useState<Touchpoint | null>(null);
 
-  // Objectives: add form hidden by default, revealed via "Add" next to section title
+  // Objectives: add form hidden by default; edit sheet; archived sheet
   const [showObjectiveAddForm, setShowObjectiveAddForm] = useState(false);
+  const [editingObjective, setEditingObjective] = useState<Objective | null>(null);
+  const [showArchivedSheet, setShowArchivedSheet] = useState(false);
 
   const handleTouchpointLongPress = useCallback((tp: Touchpoint) => {
     setEditingTouchpoint(tp);
@@ -84,7 +94,10 @@ export default function ActivityDetailScreen() {
     [editingTouchpoint, activityId, updateTouchpointMutation]
   );
 
-  const isMutating = createObjective.isPending || updateObjective.isPending;
+  const isMutating =
+    createObjective.isPending ||
+    updateObjective.isPending ||
+    deleteObjectiveMutation.isPending;
   const isTouchpointMutating = createTouchpoint.isPending;
 
   const handleObjectiveTransition = (objectiveId: string, toStatus: ObjectiveStatus) => {
@@ -105,6 +118,74 @@ export default function ActivityDetailScreen() {
     );
   };
 
+  const handleEditObjective = useCallback((objective: Objective) => {
+    setEditingObjective(objective);
+  }, []);
+
+  const handleObjectiveSave = useCallback(
+    (label: string) => {
+      if (!editingObjective) return;
+      updateObjective.mutate(
+        {
+          id: editingObjective.id,
+          activityId,
+          body: { label },
+        },
+        { onSuccess: () => setEditingObjective(null) }
+      );
+    },
+    [editingObjective, activityId, updateObjective]
+  );
+
+  const handleArchiveObjective = useCallback(
+    (objective: Objective) => {
+      updateObjective.mutate({
+        id: objective.id,
+        activityId,
+        body: { status: "archived" },
+      });
+    },
+    [activityId, updateObjective]
+  );
+
+  const handleDeleteObjective = useCallback(
+    (objective: Objective) => {
+      const msg =
+        "Delete this objective? This can't be undone.";
+      if (Platform.OS === "web") {
+        if (confirm(msg)) {
+          deleteObjectiveMutation.mutate({ id: objective.id, activityId });
+        }
+        return;
+      }
+      Alert.alert("Delete objective?", msg, [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () =>
+            deleteObjectiveMutation.mutate({ id: objective.id, activityId }),
+        },
+      ]);
+    },
+    [activityId, deleteObjectiveMutation]
+  );
+
+  const handleBatchArchiveCompleted = useCallback(() => {
+    const { objectives } = vm;
+    objectives.completed.forEach((obj) => {
+      updateObjective.mutate({
+        id: obj.id,
+        activityId,
+        body: { status: "archived" },
+      });
+    });
+  }, [activityId, updateObjective, vm.objectives]);
+
+  const handleOpenArchived = useCallback(() => {
+    setShowArchivedSheet(true);
+  }, []);
+
   const handleAddTouchpoint = (note: string | undefined) => {
     createTouchpoint.mutate({
       activityId,
@@ -117,7 +198,7 @@ export default function ActivityDetailScreen() {
   if (vm.isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: "Activity" }} />
+        <Stack.Screen options={{ title: "Thread" }} />
         <LoadingView />
       </>
     );
@@ -126,8 +207,8 @@ export default function ActivityDetailScreen() {
   if (vm.isError || !vm.activity) {
     return (
       <>
-        <Stack.Screen options={{ title: "Activity" }} />
-        <ErrorView message={vm.error?.message ?? "Activity not found"} />
+        <Stack.Screen options={{ title: "Thread" }} />
+        <ErrorView message={vm.error?.message ?? "Thread not found"} />
       </>
     );
   }
@@ -143,10 +224,16 @@ export default function ActivityDetailScreen() {
 
   // Collect mutation errors for inline feedback
   const mutationError =
-    createObjective.error ?? updateObjective.error ?? createTouchpoint.error ?? updateTouchpointMutation.error ?? null;
+    createObjective.error ??
+    updateObjective.error ??
+    deleteObjectiveMutation.error ??
+    createTouchpoint.error ??
+    updateTouchpointMutation.error ??
+    null;
   const retryLastMutation = () => {
     if (createObjective.error) createObjective.reset();
     if (updateObjective.error) updateObjective.reset();
+    if (deleteObjectiveMutation.error) deleteObjectiveMutation.reset();
     if (createTouchpoint.error) createTouchpoint.reset();
     if (updateTouchpointMutation.error) updateTouchpointMutation.reset();
   };
@@ -167,7 +254,7 @@ export default function ActivityDetailScreen() {
             <Pressable
               onPress={openAdminSheet}
               style={styles.headerMenuButton}
-              accessibilityLabel="Activity settings and actions"
+              accessibilityLabel="Thread settings and actions"
               accessibilityRole="button"
               hitSlop={8}
             >
@@ -195,6 +282,30 @@ export default function ActivityDetailScreen() {
         onClose={() => setEditingTouchpoint(null)}
         onSave={handleTouchpointSave}
         isSaving={updateTouchpointMutation.isPending}
+      />
+
+      {/* Edit objective bottom sheet */}
+      <EditObjectiveSheet
+        objective={editingObjective}
+        visible={editingObjective !== null}
+        onClose={() => setEditingObjective(null)}
+        onSave={handleObjectiveSave}
+        isSaving={updateObjective.isPending}
+      />
+
+      {/* Archived objectives sheet */}
+      <ArchivedObjectivesSheet
+        objectives={objectives.archived}
+        visible={showArchivedSheet}
+        onClose={() => setShowArchivedSheet(false)}
+        onReopen={(id) => {
+          updateObjective.mutate({ id, activityId, body: { status: "open" } });
+        }}
+        onEdit={(obj) => {
+          setShowArchivedSheet(false);
+          handleEditObjective(obj);
+        }}
+        onDelete={handleDeleteObjective}
       />
 
       <KeyboardAvoidingView
@@ -255,7 +366,7 @@ export default function ActivityDetailScreen() {
 
           <Text style={styles.heroTiming}>{lastTouchedText}</Text>
 
-          {/* Fitbit connection badge — only shown when this activity is the Fitbit target */}
+          {/* Fitbit connection badge — only shown when this thread is the Fitbit target */}
           {fitbitStatus.data?.connected &&
             fitbitStatus.data?.targetActivityId === activity.id && (
               <View style={styles.fitbitRow}>
@@ -322,6 +433,11 @@ export default function ActivityDetailScreen() {
               objectives={objectives}
               onTransition={handleObjectiveTransition}
               onAdd={handleAddObjective}
+              onEdit={handleEditObjective}
+              onArchive={handleArchiveObjective}
+              onDelete={handleDeleteObjective}
+              onBatchArchiveCompleted={handleBatchArchiveCompleted}
+              onOpenArchived={handleOpenArchived}
               isMutating={isMutating}
               showAddForm={showObjectiveAddForm}
             />
@@ -330,7 +446,7 @@ export default function ActivityDetailScreen() {
           {/* Touchpoint timeline */}
           <View style={styles.depthSection}>
             <Text style={styles.depthSectionTitle}>
-              Recent Activity{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
+              Touch history{touchpoints.length > 0 ? ` (${touchpoints.length})` : ""}
             </Text>
             <TouchpointTimeline
               touchpoints={touchpoints}

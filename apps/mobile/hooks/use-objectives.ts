@@ -162,13 +162,46 @@ export function useUpdateObjective() {
   });
 }
 
-/** Delete an objective. Invalidates objective and activity caches. */
+/**
+ * Delete an objective with optimistic update and rollback on failure.
+ */
+interface DeleteObjectiveSnapshot {
+  previousObjectives: ObjectiveListResponse | undefined;
+}
+
 export function useDeleteObjective() {
   const queryClient = useQueryClient();
 
-  return useMutation<void, Error, { id: string; activityId: string }>({
+  return useMutation<
+    void,
+    Error,
+    { id: string; activityId: string },
+    DeleteObjectiveSnapshot
+  >({
     mutationFn: ({ id }) => deleteObjective(id),
-    onSuccess: (_data, variables) => {
+    onMutate: async (variables) => {
+      const key = objectiveKeys.listByActivity(variables.activityId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previousObjectives =
+        queryClient.getQueryData<ObjectiveListResponse>(key);
+      queryClient.setQueryData<ObjectiveListResponse>(key, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.filter((obj) => obj.id !== variables.id),
+        };
+      });
+      return { previousObjectives };
+    },
+    onError: (_err, variables, context) => {
+      if (context?.previousObjectives !== undefined) {
+        queryClient.setQueryData(
+          objectiveKeys.listByActivity(variables.activityId),
+          context.previousObjectives
+        );
+      }
+    },
+    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: activityKeys.detail(variables.activityId),

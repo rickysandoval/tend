@@ -1003,8 +1003,11 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 500
         category:
           type: string
+          maxLength: 200
           deprecated: true
           description: Deprecated — use lifeAreaId instead.
         lifeAreaId:
@@ -1021,8 +1024,11 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 500
         category:
           type: string
+          maxLength: 200
           deprecated: true
           description: Deprecated — use lifeAreaId instead.
         lifeAreaId:
@@ -1047,6 +1053,8 @@ components:
           type: string
         label:
           type: string
+          minLength: 1
+          maxLength: 500
         status:
           $ref: '#/components/schemas/ObjectiveStatus'
 
@@ -1055,6 +1063,8 @@ components:
       properties:
         label:
           type: string
+          minLength: 1
+          maxLength: 500
         status:
           $ref: '#/components/schemas/ObjectiveStatus'
 
@@ -1069,6 +1079,7 @@ components:
           format: date-time
         note:
           type: string
+          maxLength: 2000
         source:
           $ref: '#/components/schemas/TouchpointSource'
         externalId:
@@ -1083,6 +1094,7 @@ components:
           format: date-time
         note:
           type: string
+          maxLength: 2000
 
     CalendarConsentUrlResponse:
       type: object
@@ -1183,9 +1195,12 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 200
           description: Life area name. Trimmed and matched case-insensitively for idempotency.
         color:
           type: string
+          maxLength: 50
           description: Optional palette key for the area color
 
     CreateFeedbackRequest:
@@ -1194,15 +1209,20 @@ components:
       properties:
         message:
           type: string
+          minLength: 1
+          maxLength: 5000
           description: Free-text feedback from the user
         screenContext:
           type: string
+          maxLength: 500
           description: Current screen/route when feedback was submitted
         appVersion:
           type: string
+          maxLength: 50
           description: App version string
         platform:
           type: string
+          maxLength: 20
           description: Platform identifier (android, ios, web)
 
     FeedbackResponse:

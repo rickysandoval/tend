@@ -4,6 +4,12 @@
  */
 
 import type { FastifyInstance } from "fastify";
+import {
+  validateFeedbackMessage,
+  validateFeedbackScreenContext,
+  validateFeedbackAppVersion,
+  validateFeedbackPlatform,
+} from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { badRequest, errorBody } from "../lib/errors.js";
@@ -24,11 +30,21 @@ export async function feedbackRoutes(app: FastifyInstance): Promise<void> {
       const { message, screenContext, appVersion, platform } =
         request.body ?? {};
 
-      // Validate message is present and non-empty after trimming
-      if (!message || message.trim().length === 0) {
-        return reply
-          .status(400)
-          .send(badRequest("Message is required and cannot be empty."));
+      const messageResult = validateFeedbackMessage(message ?? "");
+      if (!messageResult.ok) {
+        return reply.status(400).send(badRequest(messageResult.error));
+      }
+      const screenContextResult = validateFeedbackScreenContext(screenContext);
+      if (!screenContextResult.ok) {
+        return reply.status(400).send(badRequest(screenContextResult.error));
+      }
+      const appVersionResult = validateFeedbackAppVersion(appVersion);
+      if (!appVersionResult.ok) {
+        return reply.status(400).send(badRequest(appVersionResult.error));
+      }
+      const platformResult = validateFeedbackPlatform(platform);
+      if (!platformResult.ok) {
+        return reply.status(400).send(badRequest(platformResult.error));
       }
 
       const userId = request.user!.id;
@@ -37,10 +53,10 @@ export async function feedbackRoutes(app: FastifyInstance): Promise<void> {
         .from("feedback")
         .insert({
           user_id: userId,
-          message: message.trim(),
-          screen_context: screenContext ?? null,
-          app_version: appVersion ?? null,
-          platform: platform ?? null,
+          message: messageResult.value,
+          screen_context: screenContextResult.value || null,
+          app_version: appVersionResult.value || null,
+          platform: platformResult.value || null,
         })
         .select("id, created_at")
         .single();

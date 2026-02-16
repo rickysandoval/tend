@@ -1,5 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { assertValidObjectiveTransition, DomainTransitionError, type ObjectiveStatus } from "@tldr/domain";
+import {
+  assertValidObjectiveTransition,
+  DomainTransitionError,
+  type ObjectiveStatus,
+  validateObjectiveLabel,
+} from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapObjective, type ObjectiveRow } from "../lib/mappers.js";
@@ -51,8 +56,12 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
       const userId = request.user!.id;
       const { activityId, label, status } = request.body;
 
-      if (!activityId || !label) {
-        return reply.status(400).send(badRequest("activityId and label are required."));
+      if (!activityId) {
+        return reply.status(400).send(badRequest("activityId is required."));
+      }
+      const labelResult = validateObjectiveLabel(label ?? "");
+      if (!labelResult.ok) {
+        return reply.status(400).send(badRequest(labelResult.error));
       }
 
       const validStatuses: ObjectiveStatus[] = ["open", "completed", "archived"];
@@ -64,7 +73,7 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
       const insertData: Record<string, unknown> = {
         activity_id: activityId,
         user_id: userId,
-        label,
+        label: labelResult.value,
         status: effectiveStatus,
       };
 
@@ -129,7 +138,13 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const updateData: Record<string, unknown> = {};
-      if (label !== undefined) updateData.label = label;
+      if (label !== undefined) {
+        const labelResult = validateObjectiveLabel(label);
+        if (!labelResult.ok) {
+          return reply.status(400).send(badRequest(labelResult.error));
+        }
+        updateData.label = labelResult.value;
+      }
 
       // If status is changing, validate the transition
       if (status !== undefined) {

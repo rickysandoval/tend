@@ -26,7 +26,7 @@ export function CreateActivityFAB() {
           pressed && styles.fabPressed,
         ]}
         onPress={handleOpen}
-        accessibilityLabel="Create new activity"
+        accessibilityLabel="Create new thread"
         accessibilityRole="button"
         dataSet={{ component: "CreateActivityFAB" }}
       >

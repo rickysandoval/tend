@@ -108,7 +108,7 @@ export function WhatsNextSection({ activities }: WhatsNextSectionProps) {
 
   const handlePress = useCallback(
     (activityId: string) => {
-      router.push(`/activity/${activityId}`);
+      router.push(`/thread/${activityId}`);
     },
     [router]
   );

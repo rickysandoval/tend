@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { TouchpointSource } from "@tldr/domain";
+import { type TouchpointSource, validateTouchpointNote } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapTouchpoint, type TouchpointRow } from "../lib/mappers.js";
@@ -63,13 +63,18 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(400).send(badRequest(`Invalid source: ${source}`));
       }
 
+      const noteResult = validateTouchpointNote(note);
+      if (!noteResult.ok) {
+        return reply.status(400).send(badRequest(noteResult.error));
+      }
+
       const insertData: Record<string, unknown> = {
         activity_id: activityId,
         user_id: userId,
         timestamp,
         source,
       };
-      if (note !== undefined) insertData.note = note;
+      if (noteResult.value !== "") insertData.note = noteResult.value;
       if (externalId !== undefined) insertData.external_id = externalId;
 
       const { data, error } = await supabaseAdmin
@@ -149,7 +154,13 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
       // Build update payload — only note and timestamp
       const updateData: Record<string, unknown> = {};
       if (body.timestamp !== undefined) updateData.timestamp = body.timestamp;
-      if (body.note !== undefined) updateData.note = body.note;
+      if (body.note !== undefined) {
+        const noteResult = validateTouchpointNote(body.note);
+        if (!noteResult.ok) {
+          return reply.status(400).send(badRequest(noteResult.error));
+        }
+        updateData.note = noteResult.value;
+      }
 
       if (Object.keys(updateData).length === 0) {
         return reply

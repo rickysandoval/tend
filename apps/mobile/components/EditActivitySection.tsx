@@ -449,7 +449,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
       {/* ─── State Transitions ────────────────────── */}
       {transitions.length > 0 ? (
         <View style={styles.transitionsSection}>
-          <Text style={styles.transitionsLabel}>Move this activity</Text>
+          <Text style={styles.transitionsLabel}>Move this thread</Text>
           {transitions.map((transition) => (
             <Pressable
               key={transition.toState}
@@ -498,7 +498,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
             color={Colors.light.danger}
             style={styles.deleteIcon}
           />
-          <Text style={styles.deleteText}>Remove this activity</Text>
+          <Text style={styles.deleteText}>Remove this thread</Text>
         </Pressable>
       </View>
 
@@ -511,7 +511,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
       >
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmSheet}>
-            <Text style={styles.confirmTitle}>Remove this activity?</Text>
+            <Text style={styles.confirmTitle}>Remove this thread?</Text>
             <Text style={styles.confirmBody}>
               Your touchpoint history and objectives will be gone. This can't be undone.
             </Text>

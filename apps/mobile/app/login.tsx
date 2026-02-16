@@ -191,7 +191,7 @@ export default function LoginScreen() {
 
           {/* Footer */}
           <Text style={styles.footerText}>
-            Your data stays private.{"\n"}Only you can see your activities.
+            Your data stays private.{"\n"}Only you can see your threads.
           </Text>
         </View>
         </ScrollView>

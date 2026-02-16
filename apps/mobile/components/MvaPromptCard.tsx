@@ -54,7 +54,7 @@ export function MvaPromptCard({
       {/* Activity info — tappable to navigate to detail */}
       <Pressable
         style={styles.infoRow}
-        onPress={() => router.push(`/activity/${activity.id}`)}
+        onPress={() => router.push(`/thread/${activity.id}`)}
         accessibilityRole="button"
         accessibilityLabel={`View ${activity.name}`}
       >

@@ -1,21 +1,18 @@
 /**
- * FocusList — renders objectives grouped by status with an add form.
+ * FocusList — renders objectives in a single list with add form.
  *
- * Softer visual treatment than a todo list:
- *   - Open objectives shown as accent cards (tap to acknowledge)
- *   - Completed objectives in a collapsible section
- *   - "Add an objective" inline form
- *
- * Section header: "Current Objectives" (no count — avoids "3 remaining" energy).
- * Empty state: "No objectives yet — add one when you have a direction in mind"
- *
- * Note: the data model still uses "objective" — this is a UI/copy rename only.
+ * Objectives UX Refinement (PRD):
+ *   - Single section: open first, completed at bottom (no collapsible "Acknowledged")
+ *   - "Archive completed" link below list when there are completed objectives
+ *   - "Archived (N)" tappable row — opens sheet with archived list (no inline rendering)
+ *   - Use "completed" throughout, not "acknowledged"
  */
 
 import { useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import type { ObjectiveStatus } from "@/lib/api/types";
 import type { ObjectivesByStatus } from "@/hooks/use-activity-detail";
+import type { Objective } from "@/lib/api/types";
 import { FocusItem } from "./FocusItem";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -25,8 +22,13 @@ interface FocusListProps {
   objectives: ObjectivesByStatus;
   onTransition: (id: string, toStatus: ObjectiveStatus) => void;
   onAdd: (label: string) => void;
+  onEdit: (objective: Objective) => void;
+  onArchive: (objective: Objective) => void;
+  onDelete: (objective: Objective) => void;
+  onBatchArchiveCompleted: () => void;
+  onOpenArchived: () => void;
   isMutating?: boolean;
-  /** When false, the add-objective input is hidden (e.g. revealed via an "Add" button next to the section title). Default true. */
+  /** When false, the add-objective input is hidden. Default true. */
   showAddForm?: boolean;
 }
 
@@ -34,11 +36,15 @@ export function FocusList({
   objectives,
   onTransition,
   onAdd,
+  onEdit,
+  onArchive,
+  onDelete,
+  onBatchArchiveCompleted,
+  onOpenArchived,
   isMutating,
   showAddForm = true,
 }: FocusListProps) {
   const [newLabel, setNewLabel] = useState("");
-  const [showCompleted, setShowCompleted] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
   const handleAdd = () => {
@@ -54,16 +60,24 @@ export function FocusList({
 
   const hasAnyObjectives =
     objectives.open.length + objectives.completed.length + objectives.archived.length > 0;
+  const hasCompleted = objectives.completed.length > 0;
+  const hasArchived = objectives.archived.length > 0;
+
+  // Combined list: open first, completed at bottom
+  const mainListItems = [...objectives.open, ...objectives.completed];
 
   return (
     <View dataSet={{ component: "FocusList" }}>
-      {/* Open objectives */}
-      {objectives.open.length > 0 ? (
-        objectives.open.map((obj) => (
+      {/* Single list: open + completed */}
+      {mainListItems.length > 0 ? (
+        mainListItems.map((obj) => (
           <FocusItem
             key={obj.id}
             focus={obj}
             onTransition={onTransition}
+            onEdit={onEdit}
+            onArchive={onArchive}
+            onDelete={onDelete}
             disabled={isMutating}
           />
         ))
@@ -72,10 +86,34 @@ export function FocusList({
           No objectives yet — add one when you have a direction in mind
         </Text>
       ) : (
-        <Text style={styles.emptyHint}>All objectives acknowledged</Text>
+        null
       )}
 
-      {/* Add form (optional: hidden when showAddForm is false) */}
+      {/* Archive completed batch — subtle link when there are completed objectives */}
+      {hasCompleted ? (
+        <Pressable
+          style={styles.archiveCompletedRow}
+          onPress={onBatchArchiveCompleted}
+          disabled={isMutating}
+        >
+          <Text style={styles.archiveCompletedText}>Archive completed</Text>
+        </Pressable>
+      ) : null}
+
+      {/* Archived (N) — tappable row, opens sheet (archived objectives not rendered inline) */}
+      {hasArchived ? (
+        <Pressable
+          style={styles.archivedRow}
+          onPress={onOpenArchived}
+          disabled={isMutating}
+        >
+          <Text style={styles.archivedRowText}>
+            Archived ({objectives.archived.length})
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {/* Add form */}
       {showAddForm ? (
         <>
           <View style={styles.addRow}>
@@ -100,49 +138,10 @@ export function FocusList({
               <Text style={styles.addBtnText}>Add</Text>
             </Pressable>
           </View>
-          {addError ? <Text style={styles.addErrorText}>{addError}</Text> : null}
+          {addError ? (
+            <Text style={styles.addErrorText}>{addError}</Text>
+          ) : null}
         </>
-      ) : null}
-
-      {/* Completed section (collapsible) */}
-      {objectives.completed.length > 0 ? (
-        <View style={styles.completedSection}>
-          <Pressable
-            style={styles.toggleRow}
-            onPress={() => setShowCompleted((prev) => !prev)}
-          >
-            <Text style={styles.toggleText}>
-              {showCompleted ? "▾" : "▸"} Acknowledged ({objectives.completed.length})
-            </Text>
-          </Pressable>
-          {showCompleted
-            ? objectives.completed.map((obj) => (
-                <FocusItem
-                  key={obj.id}
-                  focus={obj}
-                  onTransition={onTransition}
-                  disabled={isMutating}
-                />
-              ))
-            : null}
-        </View>
-      ) : null}
-
-      {/* Archived section */}
-      {objectives.archived.length > 0 ? (
-        <View style={styles.archivedSection}>
-          <Text style={styles.subsectionLabel}>
-            Archived ({objectives.archived.length})
-          </Text>
-          {objectives.archived.map((obj) => (
-            <FocusItem
-              key={obj.id}
-              focus={obj}
-              onTransition={onTransition}
-              disabled={isMutating}
-            />
-          ))}
-        </View>
       ) : null}
     </View>
   );
@@ -155,6 +154,24 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: Spacing.md,
     fontStyle: "italic",
+  },
+  archiveCompletedRow: {
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  archiveCompletedText: {
+    ...Typography.caption,
+    color: Colors.light.tint,
+    fontWeight: "500",
+  },
+  archivedRow: {
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  archivedRowText: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
+    fontWeight: "500",
   },
   addRow: {
     flexDirection: "row",
@@ -191,25 +208,5 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Colors.light.textMuted,
     marginTop: Spacing.xs,
-  },
-  completedSection: {
-    marginTop: Spacing.md,
-  },
-  toggleRow: {
-    paddingVertical: Spacing.sm,
-  },
-  toggleText: {
-    ...Typography.caption,
-    color: Colors.light.textSecondary,
-    fontWeight: "500",
-  },
-  archivedSection: {
-    marginTop: Spacing.sm,
-  },
-  subsectionLabel: {
-    ...Typography.caption,
-    color: Colors.light.textMuted,
-    fontWeight: "500",
-    marginBottom: Spacing.sm,
   },
 });

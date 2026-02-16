@@ -67,7 +67,7 @@ export default function ShelfScreen() {
 
         <Text style={styles.heading}>Shelf / Ideas</Text>
         <Text style={styles.subtext}>
-          Activities waiting for the right moment
+          Threads waiting for the right moment
         </Text>
 
         <View style={styles.section}>

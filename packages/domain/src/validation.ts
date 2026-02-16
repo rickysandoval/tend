@@ -1,0 +1,139 @@
+/**
+ * User input validation: length limits and trim for unbounded/junk data.
+ * Single source of truth for API and contract (OpenAPI maxLength/minLength).
+ */
+
+export const LIMITS = {
+  activityName: { min: 1, max: 500 },
+  category: { max: 200 },
+  objectiveLabel: { min: 1, max: 500 },
+  touchpointNote: { max: 2000 },
+  lifeAreaName: { min: 1, max: 200 },
+  lifeAreaColor: { max: 50 },
+  feedbackMessage: { min: 1, max: 5000 },
+  feedbackScreenContext: { max: 500 },
+  feedbackAppVersion: { max: 50 },
+  feedbackPlatform: { max: 20 },
+} as const;
+
+export type ValidationOk = { ok: true; value: string };
+export type ValidationErr = { ok: false; error: string };
+export type ValidationResult = ValidationOk | ValidationErr;
+
+function trim(s: string): string {
+  return s.trim();
+}
+
+function resultOk(value: string): ValidationOk {
+  return { ok: true, value };
+}
+
+function resultErr(error: string): ValidationErr {
+  return { ok: false, error };
+}
+
+/** Required non-empty string (e.g. activity name). Trimmed; must have length in [min, max]. */
+export function validateActivityName(raw: string): ValidationResult {
+  const value = trim(raw);
+  if (value.length < LIMITS.activityName.min) {
+    return resultErr("name must not be empty after trimming.");
+  }
+  if (value.length > LIMITS.activityName.max) {
+    return resultErr(`name must be at most ${LIMITS.activityName.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Optional category string. Trimmed; max length only. Empty allowed. */
+export function validateCategory(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.category.max) {
+    return resultErr(`category must be at most ${LIMITS.category.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Required non-empty objective label. */
+export function validateObjectiveLabel(raw: string): ValidationResult {
+  const value = trim(raw);
+  if (value.length < LIMITS.objectiveLabel.min) {
+    return resultErr("label must not be empty after trimming.");
+  }
+  if (value.length > LIMITS.objectiveLabel.max) {
+    return resultErr(`label must be at most ${LIMITS.objectiveLabel.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Optional touchpoint note. Trimmed; max length only. */
+export function validateTouchpointNote(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.touchpointNote.max) {
+    return resultErr(`note must be at most ${LIMITS.touchpointNote.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Required life area name. */
+export function validateLifeAreaName(raw: string): ValidationResult {
+  const value = trim(raw);
+  if (value.length < LIMITS.lifeAreaName.min) {
+    return resultErr("name must not be empty after trimming.");
+  }
+  if (value.length > LIMITS.lifeAreaName.max) {
+    return resultErr(`name must be at most ${LIMITS.lifeAreaName.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Optional life area color (palette key). */
+export function validateLifeAreaColor(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.lifeAreaColor.max) {
+    return resultErr(`color must be at most ${LIMITS.lifeAreaColor.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Required feedback message. */
+export function validateFeedbackMessage(raw: string): ValidationResult {
+  const value = trim(raw);
+  if (value.length < LIMITS.feedbackMessage.min) {
+    return resultErr("message must not be empty after trimming.");
+  }
+  if (value.length > LIMITS.feedbackMessage.max) {
+    return resultErr(`message must be at most ${LIMITS.feedbackMessage.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Optional feedback metadata. */
+export function validateFeedbackScreenContext(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.feedbackScreenContext.max) {
+    return resultErr(`screenContext must be at most ${LIMITS.feedbackScreenContext.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+export function validateFeedbackAppVersion(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.feedbackAppVersion.max) {
+    return resultErr(`appVersion must be at most ${LIMITS.feedbackAppVersion.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+export function validateFeedbackPlatform(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.feedbackPlatform.max) {
+    return resultErr(`platform must be at most ${LIMITS.feedbackPlatform.max} characters.`);
+  }
+  return resultOk(value);
+}

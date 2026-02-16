@@ -1,15 +1,15 @@
 /**
- * All Activities screen — shows all activities across ALL states,
+ * All Threads screen — shows all threads across ALL states,
  * grouped by life area, with state filter chips.
  *
- * Accessible via "See All Activities" link on the Overview screen.
+ * Accessible via "See All Threads" link on the Overview screen.
  * Not a tab — a push screen with back navigation.
  *
  * Features:
  *   - State filter chips: All, Active, Ideas, Completed, Archived
- *   - Activities grouped by life area with colored headers
+ *   - Threads grouped by life area with colored headers
  *   - Each card shows name, state badge, last touched
- *   - Tapping navigates to activity detail
+ *   - Tapping navigates to thread detail
  */
 
 import { useState, useMemo, useCallback } from "react";
@@ -61,7 +61,7 @@ const STATE_LABELS: Record<ActivityState, string> = {
 
 // ─── Screen Component ────────────────────────────────
 
-export default function AllActivitiesScreen() {
+export default function AllThreadsScreen() {
   const router = useRouter();
   const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
     useActivitiesByLifeArea();
@@ -93,9 +93,9 @@ export default function AllActivitiesScreen() {
     return counts;
   }, [allActivities]);
 
-  const handleActivityPress = useCallback(
+  const handleThreadPress = useCallback(
     (activityId: string) => {
-      router.push(`/activity/${activityId}`);
+      router.push(`/thread/${activityId}`);
     },
     [router]
   );
@@ -110,8 +110,8 @@ export default function AllActivitiesScreen() {
   if (isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: "All Activities" }} />
-        <LoadingView message="Loading activities…" />
+        <Stack.Screen options={{ title: "All Threads" }} />
+        <LoadingView message="Loading threads…" />
       </>
     );
   }
@@ -119,9 +119,9 @@ export default function AllActivitiesScreen() {
   if (isError) {
     return (
       <>
-        <Stack.Screen options={{ title: "All Activities" }} />
+        <Stack.Screen options={{ title: "All Threads" }} />
         <ErrorView
-          message={error?.message ?? "Couldn't load activities"}
+          message={error?.message ?? "Couldn't load threads"}
           onRetry={() => refetch()}
         />
       </>
@@ -130,7 +130,7 @@ export default function AllActivitiesScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "All Activities" }} />
+      <Stack.Screen options={{ title: "All Threads" }} />
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -178,11 +178,11 @@ export default function AllActivitiesScreen() {
         {filteredAreas.length === 0 ? (
           <View style={styles.emptyContainer}>
             <EmptyView
-              title="No activities found"
+              title="No threads found"
               hint={
                 activeFilter === "all"
                   ? "Tap + on the overview to start something new"
-                  : `No ${FILTER_CHIPS.find((c) => c.value === activeFilter)?.label.toLowerCase()} activities`
+                  : `No ${FILTER_CHIPS.find((c) => c.value === activeFilter)?.label.toLowerCase()} threads`
               }
             />
           </View>
@@ -219,7 +219,7 @@ export default function AllActivitiesScreen() {
                 ) : null}
               </Pressable>
 
-              {/* Activity cards (wrapped to match Overview cardList padding) */}
+              {/* Thread cards (wrapped to match Overview cardList padding) */}
               <View style={styles.areaCardList}>
                 {area.activities.map((activity) => (
                   <Pressable
@@ -229,7 +229,7 @@ export default function AllActivitiesScreen() {
                       { borderLeftColor: area.color.accent },
                       pressed && styles.activityCardPressed,
                     ]}
-                    onPress={() => handleActivityPress(activity.id)}
+                    onPress={() => handleThreadPress(activity.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`View ${activity.name}`}
                   >
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.xs,
   },
 
-  // ─── Activity Card ────────────────────────────────
+  // ─── Activity Card (internal type still Activity) ────────────────
   activityCard: {
     backgroundColor: Colors.light.surface,
     borderRadius: Spacing.cardRadius,

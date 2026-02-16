@@ -185,7 +185,7 @@ export default function LifeAreaDetailScreen() {
               ]}
             >
               <Text style={[styles.colorBadgeText, { color: color.accent }]}>
-                {totalActivities} {totalActivities === 1 ? "activity" : "activities"}
+                {totalActivities} {totalActivities === 1 ? "thread" : "threads"}
               </Text>
             </View>
           </View>
@@ -211,7 +211,7 @@ export default function LifeAreaDetailScreen() {
                 <Pressable
                   key={tp.id}
                   style={styles.timelineEntry}
-                  onPress={() => router.push(`/activity/${aId}`)}
+                  onPress={() => router.push(`/thread/${aId}`)}
                   accessibilityRole="button"
                   accessibilityLabel={`View ${activityName}`}
                 >
@@ -246,8 +246,8 @@ export default function LifeAreaDetailScreen() {
         {totalActivities === 0 ? (
           <View style={styles.emptyContainer}>
             <EmptyView
-              title="No activities in this area"
-              hint="Create an activity and assign it to this life area"
+              title="No threads in this area"
+              hint="Create a thread and assign it to this life area"
             />
           </View>
         ) : (
