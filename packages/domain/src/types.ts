@@ -2,7 +2,7 @@ export type ActivityState = "idea" | "active" | "completed" | "archived";
 
 export type ObjectiveStatus = "open" | "completed" | "archived";
 
-export type TouchpointSource = "manual" | "mva" | "agent" | "fitbit";
+export type TouchpointSource = "manual" | "mva" | "agent" | "fitbit" | "objective";
 
 export interface Activity {
   id: string;
@@ -51,4 +51,6 @@ export interface Touchpoint {
   source: TouchpointSource;
   /** External system identifier for deduplication (e.g., Fitbit workout log ID). Immutable post-creation. */
   externalId?: string;
+  /** Set when touchpoint was auto-created by marking an objective complete. Cleared when objective is deleted. */
+  objectiveId?: string;
 }

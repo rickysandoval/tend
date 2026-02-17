@@ -1,7 +1,6 @@
 /**
  * Touchpoint API functions — typed wrappers around apiFetch.
- * Touchpoints are append-only for existence (no delete).
- * Note and timestamp can be edited via PATCH.
+ * Note and timestamp can be edited via PATCH. Touchpoints can be deleted (ADR-0009 amendment).
  */
 
 import { apiFetch } from "../api-client";
@@ -45,4 +44,9 @@ export function updateTouchpoint(
     method: "PATCH",
     body,
   });
+}
+
+/** DELETE /touchpoints/:id — remove touchpoint. Activity lastTouchedAt is recomputed server-side. */
+export function deleteTouchpoint(id: string): Promise<void> {
+  return apiFetch<void>(`/touchpoints/${id}`, { method: "DELETE" });
 }

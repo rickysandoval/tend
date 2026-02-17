@@ -1505,6 +1505,77 @@ Scope: Implement the "Where you've been lately" visualization per `docs/life-are
 - Acceptance criteria:
   - Card visible on Overview; circles reflect recent activity; tap goes to life area detail; empty state when no areas or no touches. `pnpm --filter @tldr/mobile typecheck` passes.
 
+## Phase 16 - Touchpoint Delete + Objective-Completion Touchpoint
+
+Scope: Allow deleting touchpoints (accidental adds, and to support removing the auto-created touchpoint when un-completing an objective). When an objective is marked complete, auto-create a touchpoint tied to that objective; when un-marked, remove that touchpoint. Objective delete keeps the touchpoint (set objective_id to null per product decision).
+
+### P16-T01 - ADR: Allow touchpoint delete + objective-completion touchpoint
+
+- Status: `done`
+- Tags: `docs`, `architecture`
+- Depends on: none
+- Deliverables:
+  - Amend ADR-0009 (or add ADR-0020): Allow DELETE for touchpoints. Rationale: accidental adds need removal; objective-completion touchpoint must be removable when user un-completes.
+  - Document: touchpoints may have optional `objective_id` (FK to objectives, ON DELETE SET NULL). When an objective is deleted, its completion touchpoint remains with objective_id cleared.
+  - Document new source `"objective"` for auto-created completion touchpoints; at most one touchpoint per objective (the one created on complete).
+- Acceptance criteria:
+  - DECISIONS.md updated; future implementers have clear rationale and constraints.
+
+### P16-T02 - Touchpoint DELETE: DB migration + OpenAPI + API
+
+- Status: `done`
+- Tags: `apps/api`, `packages/contracts`, `database`, `api`
+- Depends on: P16-T01
+- Deliverables:
+  - Migration: drop trigger `trg_touchpoints_prevent_delete` on touchpoints (so DELETE is allowed at DB level).
+  - OpenAPI: Change `DELETE /touchpoints/{touchpointId}` to return 204 on success; document 401, 404.
+  - API: Implement DELETE handler — verify ownership (user_id), delete row, then recompute activity `last_touched_at` (max timestamp of remaining touchpoints for that activity, or null if none).
+  - Integration test: DELETE touchpoint returns 204, row removed, activity last_touched_at updated when deleted was latest.
+- Acceptance criteria:
+  - Migration applies cleanly with `db:migrate`. DELETE succeeds; activity last_touched_at correct after delete.
+  - `pnpm --filter @tldr/contracts validate` and `pnpm --filter @tldr/api test` pass.
+
+### P16-T03 - Touchpoint objective_id + source "objective": DB + domain + contract
+
+- Status: `done`
+- Tags: `apps/api`, `packages/domain`, `packages/contracts`, `database`
+- Depends on: P16-T02
+- Deliverables:
+  - Migration: add `objective_id uuid null references public.objectives(id) on delete set null` to touchpoints; add partial index on `touchpoints(objective_id)` where `objective_id is not null`. ALTER TYPE touchpoint_source ADD VALUE `'objective'`.
+  - Domain: Add `"objective"` to TouchpointSource; add optional `objectiveId?: string` to Touchpoint type. Export from package index.
+  - OpenAPI: TouchpointSource enum add `objective`; Touchpoint schema add optional `objectiveId`; CreateTouchpointRequest add optional `objectiveId` (for API use when creating completion touchpoints).
+  - API mapper: map `objective_id` ↔ `objectiveId`; touchpoints route: accept optional `objectiveId` on POST, add `"objective"` to validSources.
+- Acceptance criteria:
+  - Migration applies forward-only. Domain and contract validate. POST /touchpoints accepts source "objective" and optional objectiveId.
+  - `pnpm --filter @tldr/domain typecheck` and `pnpm --filter @tldr/contracts validate` and `pnpm --filter @tldr/api typecheck` pass.
+
+### P16-T04 - Objective complete → create touchpoint; un-complete → delete touchpoint (API)
+
+- Status: `done`
+- Tags: `apps/api`, `api`
+- Depends on: P16-T03
+- Deliverables:
+  - In objectives PATCH handler: when status transitions to `"completed"`, after updating the objective create a touchpoint: same activity_id, user_id, source `"objective"`, objective_id = objectiveId, timestamp = objective's completed_at (or now), note optional (e.g. empty or "Objective completed"). Update activity last_touched_at per existing rule.
+  - When status transitions from `"completed"` to `"open"`: find touchpoint by objective_id (and activity_id, user_id), delete that touchpoint (reuse DELETE logic), then recompute activity last_touched_at.
+  - Enforce at most one completion touchpoint per objective (e.g. before create, check no existing touchpoint with this objective_id; or rely on single transition-to-completed per objective).
+  - API tests: complete objective creates touchpoint with source objective; un-complete removes it and updates last_touched_at.
+- Acceptance criteria:
+  - Marking objective complete creates one touchpoint with source "objective" and objectiveId set; un-marking removes it. Activity last_touched_at correct in both directions.
+  - `pnpm --filter @tldr/api test` passes.
+
+### P16-T05 - Mobile: delete touchpoint (client + UI)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `touchpoints`
+- Depends on: P16-T02
+- Deliverables:
+  - API client: add `deleteTouchpoint(touchpointId: string)` calling DELETE /touchpoints/:id.
+  - Hook: `useDeleteTouchpoint(activityId: string)` mutation — invalidate touchpoint list and activity detail for that activity on success; optimistic remove with rollback on error.
+  - UI: Add "Remove" or "Delete" affordance (e.g. in touchpoint edit sheet or long-press context). Confirmation dialog with calm, honest copy before delete.
+- Acceptance criteria:
+  - User can delete a touchpoint from the timeline (with confirmation). Timeline and activity lastTouchedAt update correctly. Failed delete shows error and restores state.
+  - `pnpm --filter @tldr/mobile typecheck` passes.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

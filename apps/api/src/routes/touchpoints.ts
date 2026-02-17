@@ -4,12 +4,13 @@ import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapTouchpoint, type TouchpointRow } from "../lib/mappers.js";
 import { notFound, badRequest, handleDbError } from "../lib/errors.js";
+import { recomputeActivityLastTouched } from "../lib/recompute-last-touched.js";
 
 // ────────────────────────────────────────────
-// Touchpoints (Create / List / Get / Patch)
-// Touchpoints are append-only for existence (no delete).
+// Touchpoints (Create / List / Get / Patch / Delete)
 // Only `note` and `timestamp` can be edited via PATCH.
-// `source` and `activityId` are immutable post-creation.
+// `source`, `activityId`, and `objectiveId` are immutable post-creation.
+// DELETE recomputes the parent activity's last_touched_at.
 // ────────────────────────────────────────────
 
 export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
@@ -47,18 +48,24 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // ── Create touchpoint ────────────────────
-  app.post<{ Body: { activityId: string; timestamp: string; source: string; note?: string; externalId?: string } }>(
-    "/touchpoints",
-    { preHandler: [requireAuth] },
-    async (request, reply) => {
+  app.post<{
+    Body: {
+      activityId: string;
+      timestamp: string;
+      source: string;
+      note?: string;
+      externalId?: string;
+      objectiveId?: string;
+    };
+  }>("/touchpoints", { preHandler: [requireAuth] }, async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId, timestamp, source, note, externalId } = request.body;
+      const { activityId, timestamp, source, note, externalId, objectiveId } = request.body;
 
       if (!activityId || !timestamp || !source) {
         return reply.status(400).send(badRequest("activityId, timestamp, and source are required."));
       }
 
-      const validSources: TouchpointSource[] = ["manual", "mva", "agent", "fitbit"];
+      const validSources: TouchpointSource[] = ["manual", "mva", "agent", "fitbit", "objective"];
       if (!validSources.includes(source as TouchpointSource)) {
         return reply.status(400).send(badRequest(`Invalid source: ${source}`));
       }
@@ -76,6 +83,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
       };
       if (noteResult.value !== "") insertData.note = noteResult.value;
       if (externalId !== undefined) insertData.external_id = externalId;
+      if (objectiveId !== undefined) insertData.objective_id = objectiveId;
 
       const { data, error } = await supabaseAdmin
         .from("touchpoints")
@@ -125,7 +133,14 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   // ── Update touchpoint (note & timestamp only) ──
   app.patch<{
     Params: { touchpointId: string };
-    Body: { timestamp?: string; note?: string; source?: unknown; activityId?: unknown; externalId?: unknown };
+    Body: {
+      timestamp?: string;
+      note?: string;
+      source?: unknown;
+      activityId?: unknown;
+      externalId?: unknown;
+      objectiveId?: unknown;
+    };
   }>(
     "/touchpoints/:touchpointId",
     { preHandler: [requireAuth] },
@@ -149,6 +164,11 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         return reply
           .status(400)
           .send(badRequest("externalId is immutable and cannot be changed."));
+      }
+      if ("objectiveId" in body) {
+        return reply
+          .status(400)
+          .send(badRequest("objectiveId is immutable and cannot be changed."));
       }
 
       // Build update payload — only note and timestamp
@@ -207,16 +227,38 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  // ── Delete touchpoint (append-only guard) ──
+  // ── Delete touchpoint ──
   app.delete<{ Params: { touchpointId: string } }>(
     "/touchpoints/:touchpointId",
     { preHandler: [requireAuth] },
-    async (_request, reply) => {
-      // Touchpoints are append-only for existence — deletes are not allowed.
-      // The DB trigger also prevents this, but we reject at the application layer first.
-      return reply
-        .status(400)
-        .send(badRequest("Touchpoints are append-only and cannot be deleted."));
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { touchpointId } = request.params;
+
+      const { data: row, error: fetchError } = await supabaseAdmin
+        .from("touchpoints")
+        .select("id, activity_id, user_id")
+        .eq("id", touchpointId)
+        .eq("user_id", userId)
+        .single();
+
+      if (fetchError || !row) {
+        return reply.status(404).send(notFound("Touchpoint"));
+      }
+
+      const { error: deleteError } = await supabaseAdmin
+        .from("touchpoints")
+        .delete()
+        .eq("id", touchpointId)
+        .eq("user_id", userId);
+
+      if (deleteError) {
+        return handleDbError(deleteError, reply);
+      }
+
+      await recomputeActivityLastTouched(row.activity_id, userId);
+
+      return reply.status(204).send();
     }
   );
 }

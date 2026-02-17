@@ -572,10 +572,11 @@ paths:
           $ref: '#/components/responses/NotFoundError'
     delete:
       tags: [Touchpoints]
-      summary: Delete touchpoint (always returns 400 — append-only)
+      summary: Delete touchpoint
+      description: Removes the touchpoint. The parent activity's lastTouchedAt is recomputed from remaining touchpoints (or cleared if none).
       responses:
-        '400':
-          $ref: '#/components/responses/BadRequestError'
+        '204':
+          description: Touchpoint deleted
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -835,7 +836,7 @@ components:
       enum: [open, completed, archived]
     TouchpointSource:
       type: string
-      enum: [manual, mva, agent, fitbit]
+      enum: [manual, mva, agent, fitbit, objective]
 
     PageMeta:
       type: object
@@ -946,6 +947,9 @@ components:
         externalId:
           type: string
           description: External system identifier for deduplication (e.g., Fitbit workout log ID)
+        objectiveId:
+          type: string
+          description: Set when touchpoint was auto-created by marking an objective complete. Read-only in response.
 
     ActivityResponse:
       type: object
@@ -1085,6 +1089,9 @@ components:
         externalId:
           type: string
           description: External system identifier for deduplication (used by sync services)
+        objectiveId:
+          type: string
+          description: Optional. Set by API when creating objective-completion touchpoints.
 
     UpdateTouchpointRequest:
       type: object

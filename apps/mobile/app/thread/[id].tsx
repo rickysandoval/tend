@@ -24,7 +24,7 @@ import {
   useUpdateObjective,
   useDeleteObjective,
 } from "@/hooks/use-objectives";
-import { useCreateTouchpoint, useUpdateTouchpoint } from "@/hooks/use-touchpoints";
+import { useCreateTouchpoint, useUpdateTouchpoint, useDeleteTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { EditActivitySheet } from "@/components/EditActivitySection";
@@ -64,6 +64,7 @@ export default function ThreadDetailScreen() {
   const deleteObjectiveMutation = useDeleteObjective();
   const createTouchpoint = useCreateTouchpoint();
   const updateTouchpointMutation = useUpdateTouchpoint();
+  const deleteTouchpointMutation = useDeleteTouchpoint();
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas = lifeAreaQuery.data?.data ?? [];
   const fitbitStatus = useFitbitStatus();
@@ -101,11 +102,21 @@ export default function ThreadDetailScreen() {
     [editingTouchpoint, activityId, updateTouchpointMutation]
   );
 
+  const handleTouchpointDelete = useCallback(
+    (touchpointId: string) => {
+      deleteTouchpointMutation.mutate(
+        { id: touchpointId, activityId },
+        { onSuccess: () => setEditingTouchpoint(null) }
+      );
+    },
+    [activityId, deleteTouchpointMutation]
+  );
+
   const isMutating =
     createObjective.isPending ||
     updateObjective.isPending ||
     deleteObjectiveMutation.isPending;
-  const isTouchpointMutating = createTouchpoint.isPending;
+  const isTouchpointMutating = createTouchpoint.isPending || deleteTouchpointMutation.isPending;
 
   const handleObjectiveTransition = (objectiveId: string, toStatus: ObjectiveStatus) => {
     updateObjective.mutate({
@@ -288,7 +299,9 @@ export default function ThreadDetailScreen() {
         visible={editingTouchpoint !== null}
         onClose={() => setEditingTouchpoint(null)}
         onSave={handleTouchpointSave}
+        onDelete={handleTouchpointDelete}
         isSaving={updateTouchpointMutation.isPending}
+        isDeleting={deleteTouchpointMutation.isPending}
       />
 
       {/* Edit objective bottom sheet */}

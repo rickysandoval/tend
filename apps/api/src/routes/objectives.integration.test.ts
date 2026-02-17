@@ -184,6 +184,75 @@ describe("objectives endpoints", () => {
     expect(res.statusCode).toBe(200);
   });
 
+  // ── Objective-completion touchpoint (ADR-0020) ──
+  it("creates a touchpoint with source objective when marking objective complete", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/objectives",
+      headers: authHeader,
+      payload: { activityId, label: "Goal for touchpoint test" },
+    });
+    const objectiveId = createRes.json().data.id;
+
+    await app.inject({
+      method: "PATCH",
+      url: `/objectives/${objectiveId}`,
+      headers: authHeader,
+      payload: { status: "completed" },
+    });
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: `/touchpoints?activityId=${activityId}`,
+      headers: authHeader,
+    });
+    expect(listRes.statusCode).toBe(200);
+    const touchpoints = listRes.json().data as Array<{ source: string; objectiveId?: string }>;
+    const completionTp = touchpoints.find((tp) => tp.source === "objective" && tp.objectiveId === objectiveId);
+    expect(completionTp).toBeDefined();
+  });
+
+  it("removes completion touchpoint when un-marking objective (completed → open)", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/objectives",
+      headers: authHeader,
+      payload: { activityId, label: "Un-complete test" },
+    });
+    const objectiveId = createRes.json().data.id;
+
+    await app.inject({
+      method: "PATCH",
+      url: `/objectives/${objectiveId}`,
+      headers: authHeader,
+      payload: { status: "completed" },
+    });
+
+    let listRes = await app.inject({
+      method: "GET",
+      url: `/touchpoints?activityId=${activityId}`,
+      headers: authHeader,
+    });
+    const before = listRes.json().data as Array<{ id: string; objectiveId?: string }>;
+    const completionTpId = before.find((tp) => tp.objectiveId === objectiveId)?.id;
+    expect(completionTpId).toBeDefined();
+
+    await app.inject({
+      method: "PATCH",
+      url: `/objectives/${objectiveId}`,
+      headers: authHeader,
+      payload: { status: "open" },
+    });
+
+    listRes = await app.inject({
+      method: "GET",
+      url: `/touchpoints?activityId=${activityId}`,
+      headers: authHeader,
+    });
+    const after = listRes.json().data as Array<{ id: string }>;
+    expect(after.some((tp) => tp.id === completionTpId)).toBe(false);
+  });
+
   // ── DELETE ───────────────────────────────
   it("deletes an objective", async () => {
     const createRes = await app.inject({

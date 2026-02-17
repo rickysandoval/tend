@@ -32,6 +32,7 @@ const SOURCE_LABELS: Record<string, string> = {
   mva: "Quick touch",
   agent: "Agent",
   fitbit: "Fitbit",
+  objective: "Objective",
 };
 
 function formatTimestamp(iso: string): string {
@@ -112,7 +113,10 @@ function TouchpointEntry({
               </Text>
               <View style={styles.sourceBadge}>
                 <Text style={styles.sourceText}>
-                  {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
+                  {SOURCE_LABELS[touchpoint.source] ??
+                  (touchpoint.source
+                    ? touchpoint.source.charAt(0).toUpperCase() + touchpoint.source.slice(1)
+                    : touchpoint.source)}
                 </Text>
               </View>
 

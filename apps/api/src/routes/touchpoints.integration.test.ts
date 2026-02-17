@@ -261,13 +261,13 @@ describe("touchpoints endpoints", () => {
     expect(res.statusCode).toBe(404);
   });
 
-  // ── DELETE (append-only guard) ───────────
-  it("rejects touchpoint deletion (append-only)", async () => {
+  // ── DELETE ────────────────────────────────
+  it("deletes a touchpoint and returns 204", async () => {
     const createRes = await app.inject({
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+      payload: { activityId, timestamp: new Date().toISOString(), source: "manual", note: "to be deleted" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -276,7 +276,57 @@ describe("touchpoints endpoints", () => {
       url: `/touchpoints/${touchpointId}`,
       headers: authHeader,
     });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.message).toMatch(/append-only/);
+    expect(res.statusCode).toBe(204);
+
+    const getRes = await app.inject({
+      method: "GET",
+      url: `/touchpoints/${touchpointId}`,
+      headers: authHeader,
+    });
+    expect(getRes.statusCode).toBe(404);
+  });
+
+  it("recomputes activity lastTouchedAt after touchpoint delete", async () => {
+    const actRes = await app.inject({
+      method: "POST",
+      url: "/activities",
+      headers: authHeader,
+      payload: { name: "Recompute test activity", state: "active" },
+    });
+    const recomputeActivityId = actRes.json().data.id;
+
+    const oldTs = "2026-01-01T10:00:00Z";
+    const newTs = "2026-01-02T12:00:00Z";
+    await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId: recomputeActivityId, timestamp: oldTs, source: "manual" },
+    });
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/touchpoints",
+      headers: authHeader,
+      payload: { activityId: recomputeActivityId, timestamp: newTs, source: "manual" },
+    });
+    const touchpointId = createRes.json().data.id;
+
+    await app.inject({ method: "DELETE", url: `/touchpoints/${touchpointId}`, headers: authHeader });
+
+    const actAfter = await app.inject({
+      method: "GET",
+      url: `/activities/${recomputeActivityId}`,
+      headers: authHeader,
+    });
+    expect(new Date(actAfter.json().data.lastTouchedAt).getTime()).toBe(new Date(oldTs).getTime());
+  });
+
+  it("returns 404 for DELETE on non-existent touchpoint", async () => {
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/touchpoints/00000000-0000-0000-0000-000000000000",
+      headers: authHeader,
+    });
+    expect(res.statusCode).toBe(404);
   });
 });

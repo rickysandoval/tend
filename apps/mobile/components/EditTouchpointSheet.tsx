@@ -14,6 +14,7 @@ import {
   Modal,
   StyleSheet,
   Platform,
+  Alert,
 } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -28,7 +29,9 @@ interface EditTouchpointSheetProps {
   visible: boolean;
   onClose: () => void;
   onSave: (body: { timestamp?: string; note?: string }) => void;
+  onDelete?: (touchpointId: string) => void;
   isSaving?: boolean;
+  isDeleting?: boolean;
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -36,6 +39,7 @@ const SOURCE_LABELS: Record<string, string> = {
   mva: "Quick touch",
   agent: "Agent",
   fitbit: "Fitbit",
+  objective: "Objective",
 };
 
 const webInputStyle: any = {
@@ -58,7 +62,9 @@ export function EditTouchpointSheet({
   visible,
   onClose,
   onSave,
+  onDelete,
   isSaving,
+  isDeleting,
 }: EditTouchpointSheetProps) {
   const [note, setNote] = useState("");
   const [dateStr, setDateStr] = useState("");
@@ -132,6 +138,25 @@ export function EditTouchpointSheet({
       return;
     }
     setShowIosTimePicker((prev) => !prev);
+  };
+
+  const handleRemove = () => {
+    if (!touchpoint || !onDelete) return;
+    Alert.alert(
+      "Remove touchpoint?",
+      "This will remove this entry from the timeline. You can't undo this.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            onDelete(touchpoint.id);
+            onClose();
+          },
+        },
+      ]
+    );
   };
 
   const handleSave = () => {
@@ -321,9 +346,21 @@ export function EditTouchpointSheet({
             </Text>
           </Pressable>
 
-          <Pressable style={styles.cancelBtn} onPress={onClose} disabled={isSaving}>
+          <Pressable style={styles.cancelBtn} onPress={onClose} disabled={isSaving || isDeleting}>
             <Text style={styles.cancelBtnText}>Cancel</Text>
           </Pressable>
+
+          {onDelete ? (
+            <Pressable
+              style={[styles.removeBtn, (isSaving || isDeleting) && styles.removeBtnDisabled]}
+              onPress={handleRemove}
+              disabled={isSaving || isDeleting}
+            >
+              <Text style={styles.removeBtnText}>
+                {isDeleting ? "Removing…" : "Remove from timeline"}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -508,6 +545,21 @@ const styles = StyleSheet.create({
   cancelBtnText: {
     ...Typography.caption,
     color: Colors.light.textSecondary,
+    fontWeight: "500",
+  },
+  removeBtn: {
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    marginTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.border,
+  },
+  removeBtnDisabled: {
+    opacity: 0.5,
+  },
+  removeBtnText: {
+    ...Typography.caption,
+    color: Colors.light.warning,
     fontWeight: "500",
   },
 });

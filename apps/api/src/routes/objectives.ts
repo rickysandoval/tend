@@ -9,6 +9,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapObjective, type ObjectiveRow } from "../lib/mappers.js";
 import { notFound, badRequest, handleDbError, errorBody } from "../lib/errors.js";
+import { recomputeActivityLastTouched } from "../lib/recompute-last-touched.js";
 
 // ────────────────────────────────────────────
 // Objectives CRUD
@@ -137,6 +138,7 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(400).send(badRequest("No fields to update."));
       }
 
+      let fromStatus: ObjectiveStatus | null = null;
       const updateData: Record<string, unknown> = {};
       if (label !== undefined) {
         const labelResult = validateObjectiveLabel(label);
@@ -159,7 +161,7 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
           return reply.status(404).send(notFound("Objective"));
         }
 
-        const fromStatus = current.status as ObjectiveStatus;
+        fromStatus = current.status as ObjectiveStatus;
 
         if (fromStatus !== status) {
           try {
@@ -205,7 +207,55 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(404).send(notFound("Objective"));
       }
 
-      return { data: mapObjective(updated as ObjectiveRow) };
+      const updatedRow = updated as ObjectiveRow;
+
+      // Objective-completion touchpoint: create only when transitioning TO completed (ADR-0020).
+      // Do not create when editing an already-completed objective (e.g. label change with status: "completed").
+      const transitionedToCompleted =
+        status !== undefined && fromStatus !== null && fromStatus !== "completed" && status === "completed";
+      const transitionedFromCompletedToOpen =
+        status !== undefined && fromStatus !== null && fromStatus === "completed" && status === "open";
+
+      if (transitionedToCompleted) {
+        const { data: existingTp } = await supabaseAdmin
+          .from("touchpoints")
+          .select("id")
+          .eq("objective_id", objectiveId)
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (!existingTp) {
+          const completedAt = updatedRow.completed_at ?? new Date().toISOString();
+          const label = (updatedRow.label ?? "").trim() || "Objective";
+          const note = `Completed "${label}"`;
+          await supabaseAdmin.from("touchpoints").insert({
+            activity_id: updatedRow.activity_id,
+            user_id: userId,
+            timestamp: completedAt,
+            source: "objective",
+            objective_id: objectiveId,
+            note,
+          });
+          await supabaseAdmin
+            .from("activities")
+            .update({ last_touched_at: completedAt })
+            .eq("id", updatedRow.activity_id)
+            .eq("user_id", userId)
+            .or(`last_touched_at.lt.${completedAt},last_touched_at.is.null`);
+        }
+      } else if (transitionedFromCompletedToOpen) {
+        const { data: tp } = await supabaseAdmin
+            .from("touchpoints")
+            .select("id")
+            .eq("objective_id", objectiveId)
+            .eq("user_id", userId)
+            .maybeSingle();
+        if (tp) {
+          await supabaseAdmin.from("touchpoints").delete().eq("id", tp.id).eq("user_id", userId);
+          await recomputeActivityLastTouched(updatedRow.activity_id, userId);
+        }
+      }
+
+      return { data: mapObjective(updatedRow) };
     }
   );
 

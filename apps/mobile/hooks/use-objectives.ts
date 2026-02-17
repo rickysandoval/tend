@@ -22,6 +22,7 @@ import {
   type ListObjectivesParams,
 } from "@/lib/api/objectives";
 import { activityKeys } from "./use-activities";
+import { touchpointKeys } from "./use-touchpoints";
 import type {
   ObjectiveListResponse,
   ObjectiveResponse,
@@ -158,6 +159,12 @@ export function useUpdateObjective() {
       queryClient.invalidateQueries({
         queryKey: activityKeys.detail(variables.activityId),
       });
+      // Completing or un-completing an objective creates/removes a touchpoint — refetch timeline
+      if (variables.body.status !== undefined) {
+        queryClient.invalidateQueries({
+          queryKey: touchpointKeys.listByActivity(variables.activityId),
+        });
+      }
     },
   });
 }

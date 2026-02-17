@@ -68,6 +68,37 @@ export function FocusList({
 
   return (
     <View dataSet={{ component: "FocusList" }}>
+      {/* Add form — at top so it appears right under the Add button */}
+      {showAddForm ? (
+        <>
+          <View style={styles.addRow}>
+            <TextInput
+              style={styles.addInput}
+              placeholder="Add an objective…"
+              placeholderTextColor={Colors.light.textMuted}
+              value={newLabel}
+              onChangeText={(v) => {
+                setNewLabel(v);
+                if (addError) setAddError(null);
+              }}
+              onSubmitEditing={handleAdd}
+              returnKeyType="done"
+              editable={!isMutating}
+            />
+            <Pressable
+              style={[styles.addBtn, !newLabel.trim() && styles.addBtnDisabled]}
+              onPress={handleAdd}
+              disabled={isMutating}
+            >
+              <Text style={styles.addBtnText}>Add</Text>
+            </Pressable>
+          </View>
+          {addError ? (
+            <Text style={styles.addErrorText}>{addError}</Text>
+          ) : null}
+        </>
+      ) : null}
+
       {/* Single list: open + completed */}
       {mainListItems.length > 0 ? (
         mainListItems.map((obj) => (
@@ -81,7 +112,7 @@ export function FocusList({
             disabled={isMutating}
           />
         ))
-      ) : !hasAnyObjectives ? (
+      ) : !hasAnyObjectives && !showAddForm ? (
         <Text style={styles.emptyHint}>
           No objectives yet — add one when you have a direction in mind
         </Text>
@@ -111,37 +142,6 @@ export function FocusList({
             Archived ({objectives.archived.length})
           </Text>
         </Pressable>
-      ) : null}
-
-      {/* Add form */}
-      {showAddForm ? (
-        <>
-          <View style={styles.addRow}>
-            <TextInput
-              style={styles.addInput}
-              placeholder="Add an objective…"
-              placeholderTextColor={Colors.light.textMuted}
-              value={newLabel}
-              onChangeText={(v) => {
-                setNewLabel(v);
-                if (addError) setAddError(null);
-              }}
-              onSubmitEditing={handleAdd}
-              returnKeyType="done"
-              editable={!isMutating}
-            />
-            <Pressable
-              style={[styles.addBtn, !newLabel.trim() && styles.addBtnDisabled]}
-              onPress={handleAdd}
-              disabled={isMutating}
-            >
-              <Text style={styles.addBtnText}>Add</Text>
-            </Pressable>
-          </View>
-          {addError ? (
-            <Text style={styles.addErrorText}>{addError}</Text>
-          ) : null}
-        </>
       ) : null}
     </View>
   );

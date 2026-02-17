@@ -110,25 +110,21 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Route handlers MUST always filter by `user_id` — RLS is not a safety net.
   - Service role key must never be exposed to client-side code.
 
-## ADR-0009: Touchpoint Append-Only Enforcement — Edits Now Allowed
+## ADR-0009: Touchpoint Append-Only Enforcement — Edits and Deletes Now Allowed
 
 - Status: Amended (was: Accepted)
-- Date: 2026-02-11 (original: 2026-02-10)
+- Date: 2026-02-17 (amendment: allow DELETE); 2026-02-11 (original: 2026-02-10)
 - Decision:
-  - Touchpoint DELETE requests remain rejected at the application layer (400).
-  - Touchpoint UPDATE (PATCH) is now allowed for `note` and `timestamp` fields only.
-  - `source` and `activityId` are immutable post-creation and rejected at the app layer.
-  - The DB trigger (`prevent_touchpoint_mutation`) was updated: it now only blocks DELETEs, allowing UPDATEs through.
-  - A new migration (`20260211070000_allow_touchpoint_edits.sql`) drops the old update trigger and re-creates it with DELETE-only enforcement.
-- Rationale:
-  - Users need to correct typos in notes or fix incorrect timestamps without losing the touchpoint record.
-  - Preserving `source` and `activityId` immutability maintains audit-trail integrity.
-  - Allowing edits (but not deletes) balances correctability with append-only history guarantees.
+  - Touchpoint UPDATE (PATCH) is allowed for `note` and `timestamp` fields only. `source`, `activityId`, and `objectiveId` (when present) are immutable post-creation.
+  - **Touchpoint DELETE is now allowed.** A migration drops the DB trigger that blocked deletes. Rationale: users need to remove accidental touchpoints; objective un-complete must remove the auto-created completion touchpoint.
+  - When a touchpoint is deleted, the API recomputes the parent activity's `last_touched_at` (max of remaining touchpoints, or null if none).
+  - The DB trigger (`prevent_touchpoint_mutation`) was updated in 2026-02-11 to only block UPDATEs on immutable columns; a later migration removes the delete trigger entirely.
+- Rationale (delete amendment):
+  - Accidental touchpoints should be removable. Objective-completion touchpoints are tied to objective status; un-completing must remove that touchpoint. Append-only was relaxed to support these cases.
 - Consequences:
   - The PATCH endpoint exists at `/touchpoints/{touchpointId}` accepting `{ timestamp?, note? }`.
-  - `last_touched_at` on the parent activity is updated if the edited timestamp is newer.
-  - The DELETE endpoint still always returns 400.
-  - Optimistic updates with rollback are implemented in the mobile client.
+  - The DELETE endpoint returns 204 on success; activity `last_touched_at` is recomputed after delete.
+  - Optimistic updates with rollback are implemented in the mobile client; delete mutation and UI added in Phase 16.
 
 ## ADR-0010: pnpm Hoisted Linker for React Native Compatibility
 
@@ -330,6 +326,22 @@ Use this file to capture architecture-affecting decisions that may impact implem
 - Consequences:
   - Limits are documented in both OpenAPI and domain; API must stay in sync. Adding a new user-editable string requires contract + domain + route updates.
   - Mobile can optionally use the same validators for client-side UX (e.g. character count) by depending on `@tldr/domain`.
+
+## ADR-0020: Objective-Completion Touchpoint (Auto-Log + Tie)
+
+- Status: Accepted
+- Date: 2026-02-17
+- Context:
+  - Marking an objective complete should automatically log a touchpoint so the activity timeline reflects the moment. If the user un-marks the objective as complete, that touchpoint must be removed. We need a stable link between the objective and its completion touchpoint.
+  - When an objective is deleted, product decision (Option A): keep the touchpoint so the activity timeline still shows "touched" at that time; only clear the link to the objective.
+- Decision:
+  - Add optional `objective_id` to touchpoints: `uuid null references public.objectives(id) on delete set null`. When an objective is deleted, its completion touchpoint remains with `objective_id` set to null.
+  - Add touchpoint source `"objective"` for auto-created completion touchpoints. Domain and API accept `source: "objective"` and optional `objectiveId` on create.
+  - When an objective's status transitions to `completed`, the API creates one touchpoint: same activity, source `"objective"`, `objective_id` set, timestamp = objective's `completed_at`. Activity `last_touched_at` updated per existing rule.
+  - When an objective transitions from `completed` to `open`, the API finds the touchpoint by `objective_id` (and activity/user), deletes it, and recomputes activity `last_touched_at`. At most one such touchpoint per objective (the one created on complete).
+- Consequences:
+  - Touchpoints table gains `objective_id` and enum gains `objective`. Contract and domain types updated.
+  - Objectives PATCH handler orchestrates touchpoint create/delete; shared helper recommended for recomputing `last_touched_at` after any touchpoint delete.
 
 ## ADR-0019: Life Area Visualization — Roll Our Own Layout + react-native-svg
 

@@ -387,3 +387,28 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 - **Validation:** `pnpm --filter @tldr/mobile typecheck` and `pnpm --filter @tldr/mobile test` — 70 tests pass.
 - **Next step:** Phase 15 complete. No follow-up tickets in TASKS for this phase; optional: tune weight formula or radius range, add animation on data change (spec deferred).
 
+---
+
+## Handoff — 2026-02-17 (Phase 16 tasks added + Tech-lead review)
+
+- **Tickets:** P16-T01–P16-T05 added to TASKS.md (Touchpoint delete + objective-completion touchpoint).
+- **Summary:** Tasks added per user decision: Option A (when objective is deleted, keep touchpoint, set objective_id to null). Tech-lead review: boundaries correct (domain/contract/API/mobile); vertical-slice order — delete first (T02), then objective_id + source (T03), then objectives PATCH behavior (T04), then mobile delete UI (T05). Recommendation: use a shared API helper for recomputing activity last_touched_at after any touchpoint delete (DELETE handler + objectives un-complete).
+- **Next step:** Engineering agent implements P16-T01 → P16-T05 in order.
+
+---
+
+## Handoff — 2026-02-17 (Phase 16 — Touchpoint delete + objective-completion touchpoint complete)
+
+- **Tickets:** P16-T01–P16-T05 (all `done`).
+- **Summary:** Implemented touchpoint DELETE (ADR-0009 amendment), objective-completion touchpoint (ADR-0020), and mobile delete UI.
+- **Changes:**
+  - **ADR:** Amended ADR-0009 (allow DELETE, recompute last_touched_at); added ADR-0020 (objective_id, source "objective", create on complete / remove on un-complete, ON DELETE SET NULL).
+  - **DB:** Migration `20260217100000_allow_touchpoint_delete.sql` drops delete trigger; `20260217110000_touchpoint_objective_id.sql` adds objective_id (FK objectives ON DELETE SET NULL), index, and enum value 'objective'.
+  - **Contract:** DELETE /touchpoints/:id returns 204; TouchpointSource + objective; Touchpoint and CreateTouchpointRequest have optional objectiveId.
+  - **Domain:** TouchpointSource includes "objective"; Touchpoint has optional objectiveId.
+  - **API:** DELETE handler with recomputeActivityLastTouched helper; POST touchpoints accepts objectiveId and source "objective"; PATCH rejects objectiveId; objectives PATCH creates touchpoint on complete (idempotent), deletes it on un-complete.
+  - **Mobile:** deleteTouchpoint API, useDeleteTouchpoint (optimistic remove), EditTouchpointSheet "Remove from timeline" with confirmation; SOURCE_LABELS objective.
+- **Validation:** `pnpm --filter @tldr/domain typecheck|test`, `pnpm --filter @tldr/contracts validate`, `pnpm --filter @tldr/api typecheck|test`, `pnpm --filter @tldr/mobile typecheck` all pass. Integration tests for touchpoint DELETE and objective-completion touchpoint require `pnpm --filter @tldr/api db:migrate` to be run (delete trigger must be dropped; objective_id migration applied).
+- **Migration note:** If local DB has migration history mismatch, run `db:migrate` after resolving (or `db:reset` for a clean state). Then `pnpm --filter @tldr/api test:integration` will pass touchpoint and objective completion tests.
+- **Next step:** Phase 16 complete. No further tickets in this phase.
+

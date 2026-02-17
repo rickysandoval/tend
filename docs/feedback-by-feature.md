@@ -21,12 +21,8 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 - Log touch directly to life area
 - Custom colors and icons for activities and or areas?
 - Ability to move activity to another life area
-- Don't need check button for new life area
 
 ## Touchpoint / activity detail UX (4)
-
-- Pretty easy to accidentally add one, so need a way to delete or undo
-- Slide up feels off cause the transparent thing slides up (settings sheet)
 
 ## Create / new idea flow (1)
 
@@ -36,9 +32,6 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 
 - Data export
 
-## Terminology / naming (1)
-
-- Better word besides activity? → **Resolved:** Adopted "Thread" as the user-facing term (ADR-0017). UI and routes now use Thread/threads; API and code remain Activity.
 
 ## Documentation (1)
 
@@ -52,15 +45,8 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 
 - Future feature: custom connectors?
 
-## Branding / design (1)
-
-- Dont want the same blue buttons everyone has, need some brand work
 
 ## Technical / security (2)
 
 - Rate limiting? Especially with ai now
-- ~~User content sanitization needs?~~ Addressed: input validation (max length + trim) for all user-editable strings; see ADR-0018. HTML sanitization deferred until we render user content as HTML.
 
-## Build / dev tooling (1)
-
-- Expo build: Metro config check failed (watchFolders)

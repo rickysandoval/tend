@@ -21,6 +21,7 @@ import {
   listTouchpoints,
   createTouchpoint,
   updateTouchpoint,
+  deleteTouchpoint,
 } from "@/lib/api/touchpoints";
 import { activityKeys } from "./use-activities";
 import type {
@@ -188,6 +189,70 @@ export function useUpdateTouchpoint() {
           data: old.data.map((tp: Touchpoint) =>
             tp.id === id ? { ...tp, ...body } : tp
           ),
+        };
+      });
+
+      return { previousTouchpoints, previousActivityList };
+    },
+
+    onError: (_err, variables, context) => {
+      if (context?.previousTouchpoints !== undefined) {
+        queryClient.setQueryData(
+          touchpointKeys.listByActivity(variables.activityId),
+          context.previousTouchpoints
+        );
+      }
+      if (context?.previousActivityList !== undefined) {
+        queryClient.setQueryData(
+          activityKeys.lists(),
+          context.previousActivityList
+        );
+      }
+    },
+
+    onSettled: (_data, _err, variables) => {
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: activityKeys.detail(variables.activityId),
+      });
+    },
+  });
+}
+
+// --- Delete touchpoint mutation ---
+
+interface DeleteTouchpointVars {
+  id: string;
+  activityId: string;
+}
+
+/**
+ * Delete a touchpoint with optimistic update.
+ * Removes the touchpoint from the list and invalidates activity detail (lastTouchedAt).
+ */
+export function useDeleteTouchpoint() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, DeleteTouchpointVars, TouchpointSnapshot>({
+    mutationFn: ({ id }) => deleteTouchpoint(id),
+
+    onMutate: async ({ id, activityId }) => {
+      const tpKey = touchpointKeys.listByActivity(activityId);
+      await queryClient.cancelQueries({ queryKey: tpKey });
+      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+
+      const previousTouchpoints =
+        queryClient.getQueryData<TouchpointListResponse>(tpKey);
+      const previousActivityList =
+        queryClient.getQueryData(activityKeys.lists());
+
+      queryClient.setQueryData<TouchpointListResponse>(tpKey, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.filter((tp: Touchpoint) => tp.id !== id),
+          meta: { ...old.meta, total: Math.max(0, old.meta.total - 1) },
         };
       });
 

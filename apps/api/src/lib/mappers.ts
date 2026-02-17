@@ -46,6 +46,7 @@ export interface TouchpointRow {
   note: string | null;
   source: string;
   external_id: string | null;
+  objective_id: string | null;
 }
 
 // ────────────────────────────────────────────
@@ -105,5 +106,6 @@ export function mapTouchpoint(row: TouchpointRow): Touchpoint {
   };
   if (row.note != null) result.note = row.note;
   if (row.external_id != null) result.externalId = row.external_id;
+  if (row.objective_id != null) result.objectiveId = row.objective_id;
   return result;
 }
