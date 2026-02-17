@@ -64,10 +64,10 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - Hidden when all active activities were touched this week
 - Tapping navigates to activity detail
 
-**MVA prompts (within expanded life area sections):**
-- Gently inactive activities show MVA prompt cards (dismissable)
-- "Quick Touch" and "+ Note" buttons
-- Dismissed MVA cards fall back to regular activity cards (dimmed)
+**Quiet activity prompts (within expanded life area sections):**
+- Gently inactive activities show QuietActivityPromptCard (dismissable)
+- Quick-touch icon on the right edge
+- Dismissed prompts fall back to regular activity cards (dimmed)
 - Dismiss state is session-only
 
 **Empty states:**
@@ -89,9 +89,8 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - Tap life area header → expand/collapse section
 - Tap life area name (underlined) → navigate to life area detail page
 - Tap activity card → navigate to activity detail
-- MVA Quick Touch → creates touchpoint with `source: "mva"`
-- MVA + Note → creates touchpoint with note and `source: "mva"`
-- MVA Dismiss → hides prompt for session, shows regular card
+- Quick touch (from prompt) → creates touchpoint with `source: "mva"` (displays as "Quick touch")
+- Dismiss → hides prompt for session, shows regular card
 - "See All Activities" → navigate to All Activities screen
 
 ---
@@ -171,7 +170,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
   - Empty state: "No objectives yet — add one when you're ready"
 - **Touchpoint Timeline section:**
   - Reverse chronological list
-  - Each entry shows: relative time, source badge (manual/mva/agent), optional note
+  - Each entry shows: relative time, source badge (manual/quick touch/agent/fitbit), optional note
   - Long-press touchpoint → opens edit sheet (timestamp + note editable)
   - Web: hover-revealed edit button (no long-press needed)
   - Empty state: "No touchpoints recorded yet"
@@ -254,7 +253,7 @@ Valid transitions:
 | userId | uuid | Owner |
 | timestamp | datetime | When the touch happened |
 | note | string? | Optional context |
-| source | `manual \| mva \| agent` | How it was created |
+| source | `manual \| mva \| agent \| fitbit` | How it was created (mva → "Quick touch" in UI) |
 
 **Touchpoints are append-only for existence** (cannot be deleted). `timestamp` and `note` fields can be edited; `source` and `activityId` are immutable after creation.
 
@@ -329,10 +328,10 @@ Valid transitions:
 
 | Component | Used In | Purpose |
 |-----------|---------|---------|
-| `LifeAreaSection` | Overview | Collapsible life area section with colored header, activity cards, MVA prompts |
+| `LifeAreaSection` | Overview | Collapsible life area section with colored header, activity cards, quiet-activity prompts |
 | `ActivityCard` | Overview, All Activities | Tappable card showing name, life area color, state, last touched |
 | `ShelfActivityCard` | Shelf | Card with Activate + Log Touch actions |
-| `MvaPromptCard` | Overview (within LifeAreaSection) | Gentle prompt with Quick Touch, + Note, Dismiss |
+| `QuietActivityPromptCard` | Overview (within LifeAreaSection) | Gentle prompt with quick-touch icon, dismiss |
 | `CreateActivityFAB` | Overview, Shelf | Floating "+" button opening creation sheet |
 | `CreateActivitySheet` | FAB modal | Three-step creation: fork → name → life area picker |
 | `EditActivitySheet` | Detail (bottom sheet) | Admin: name, life area picker, interval, transitions, delete |
@@ -370,7 +369,7 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 - **Life area management UI** — No standalone screen to rename, recolor, reorder, or delete life areas. Changes happen implicitly through activity create/edit flows. The life area detail page shows activities but has no edit/admin capabilities for the area itself.
 - **Drop `activities.category`** — Deprecated field still in schema; can be removed once all clients use `lifeAreaId` exclusively.
 - ~~**`ThisWeekCard` / `WhatsNextSection` migration**~~ — Migrated to `lifeAreaId` + `lifeAreas` for consistent color mapping.
-- **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; generic prompts built, per-activity not yet.
+- **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; deferred to roadmap. Current quiet-activity prompt is a generic quick-touch affordance.
 - **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.
 - **Settings/Preferences screen** — No way to configure anything.
 - **Search activities** — All Activities screen adds filtering but not text search.

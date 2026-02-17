@@ -17,6 +17,9 @@ interface AddTouchpointFormProps {
 export function AddTouchpointForm({ onAdd, disabled }: AddTouchpointFormProps) {
   const [note, setNote] = useState("");
 
+  const hasNote = note.trim().length > 0;
+  const quickTouchDisabled = disabled || hasNote;
+
   const handleLog = () => {
     const trimmed = note.trim();
     onAdd(trimmed || undefined);
@@ -43,9 +46,9 @@ export function AddTouchpointForm({ onAdd, disabled }: AddTouchpointFormProps) {
       />
       <View style={styles.buttonRow}>
         <Pressable
-          style={[styles.quickTouchBtn, disabled && styles.btnDisabled]}
+          style={[styles.quickTouchBtn, quickTouchDisabled && styles.btnDisabled]}
           onPress={handleQuickTouch}
-          disabled={disabled}
+          disabled={quickTouchDisabled}
           accessibilityLabel="Quick touch — log without a note"
         >
           <Text style={styles.quickTouchBtnText}>Quick touch</Text>

@@ -1,5 +1,5 @@
 /**
- * MvaPromptCard — subtly distinguished card for gently inactive activities.
+ * QuietActivityPromptCard — subtly distinguished card for gently inactive activities.
  *
  * Looks almost identical to a normal ActivityCard with two gentle differences:
  *   - Soft tinted border instead of the standard gray
@@ -21,25 +21,25 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { formatLastTouched } from "@/lib/activity-helpers";
 
-interface MvaPromptCardProps {
+interface QuietActivityPromptCardProps {
   activity: Activity;
   onQuickTouch: (activityId: string, note: string | undefined) => void;
   onDismiss: (activityId: string) => void;
   isMutating?: boolean;
 }
 
-export function MvaPromptCard({
+export function QuietActivityPromptCard({
   activity,
   onQuickTouch,
   onDismiss,
   isMutating,
-}: MvaPromptCardProps) {
+}: QuietActivityPromptCardProps) {
   const router = useRouter();
 
   return (
     <View
       style={styles.card}
-      dataSet={{ component: "MvaPromptCard", activity: activity.name }}
+      dataSet={{ component: "QuietActivityPromptCard", activity: activity.name }}
     >
       {/* Card body — tappable, navigates to detail */}
       <Pressable
@@ -48,8 +48,10 @@ export function MvaPromptCard({
           pressed && styles.bodyPressed,
         ]}
         onPress={() => router.push(`/thread/${activity.id}`)}
+        onLongPress={() => onDismiss(activity.id)}
+        delayLongPress={400}
         accessibilityRole="button"
-        accessibilityLabel={`View ${activity.name}`}
+        accessibilityLabel={`View ${activity.name}. Long press to dismiss.`}
       >
         <View style={styles.nameRow}>
           <Text style={styles.name} numberOfLines={1}>

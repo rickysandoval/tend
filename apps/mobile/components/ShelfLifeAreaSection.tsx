@@ -1,7 +1,7 @@
 /**
  * ShelfLifeAreaSection — collapsible section for shelf/idea activities by life area.
  *
- * Colored header + ShelfActivityCards. Simpler than LifeAreaSection (no MVA, no quiet).
+ * Colored header + ShelfActivityCards. Simpler than LifeAreaSection (no quiet-activity prompts).
  */
 
 import { View, Text, Pressable, StyleSheet } from "react-native";

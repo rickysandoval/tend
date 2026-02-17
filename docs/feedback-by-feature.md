@@ -4,10 +4,6 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 
 ---
 
-## Fitbit integration (2)
-
-- Fitbit connection not work on android
-- Fitbit connector not work on mobile
 
 ## Objectives (7)
 
@@ -16,7 +12,7 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 - Marking objective should count as touchpoint
 
 
-## Nudges / MVA (3)
+## Nudges / Quiet activity prompts (3)
 - Feature: reset button if things get away and everything is nudging you
 - Way to silence nudge for a time?
 
@@ -30,8 +26,6 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 ## Touchpoint / activity detail UX (4)
 
 - Pretty easy to accidentally add one, so need a way to delete or undo
-- Every interaction will be logged here is ambiguous
-- Pills in activity page header look like buttons
 - Slide up feels off cause the transparent thing slides up (settings sheet)
 
 ## Create / new idea flow (1)

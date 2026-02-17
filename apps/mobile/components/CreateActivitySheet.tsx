@@ -298,7 +298,7 @@ export function CreateActivitySheet({
       {
         activityId: selectedActivity.id,
         timestamp: new Date().toISOString(),
-        source: "manual",
+        source: "mva",
       },
       {
         onSuccess: () => handleClose(),

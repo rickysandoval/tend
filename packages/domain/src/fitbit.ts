@@ -2,6 +2,26 @@
  * Fitbit domain helpers — pure functions for Fitbit data formatting.
  */
 
+/** Fitbit activity type ID for Run. Some devices (e.g. Pixel Watch 3) log runs as "Structured Workout". */
+export const FITBIT_ACTIVITY_TYPE_RUN = 90013;
+
+/**
+ * Returns the display name for a Fitbit activity. When the API returns
+ * "Structured Workout" but activityTypeId is Run, we show "Run".
+ */
+export function getFitbitDisplayActivityName(
+  activityName: string,
+  activityTypeId: number | undefined
+): string {
+  if (
+    activityTypeId === FITBIT_ACTIVITY_TYPE_RUN &&
+    /structured\s*workout/i.test(activityName)
+  ) {
+    return "Run";
+  }
+  return activityName;
+}
+
 /**
  * Formats a Fitbit workout into a human-readable touchpoint note.
  *

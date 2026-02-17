@@ -135,14 +135,14 @@
 ## Per-Activity MVAs (Minimum Viable Actions)
 
 - **Status:** 🪴 Shaped
-- **Context:** The original PRD envisioned `mva[]` on each Activity — user-defined small re-entry actions specific to each activity. Phase 4 built the generic MVA *prompt mechanism* (MvaPromptCard with Quick Touch / + Note), but the per-activity customizable actions were never implemented. The generic prompt works, but it misses the core insight: lowering activation energy by pre-defining what "easy" looks like for each activity.
+- **Context:** The original PRD envisioned `mva[]` on each Activity — user-defined small re-entry actions specific to each activity. The current UI has a generic *quiet-activity prompt* (QuietActivityPromptCard) for gently inactive activities with a quick-touch affordance. MVA as a concept — per-activity customizable actions — is not implemented. The generic prompt works, but it misses the core insight: lowering activation energy by pre-defining what "easy" looks like for each activity.
 - **Direction:**
   - New `mva` entity or embedded array: `{ label: string }` per activity (e.g., Guitar → "Play one song", "Practice scales for 5 min", "Just tune it")
   - Management UI on Activity Detail: simple add/remove list in the depth zone
-  - When an activity goes quiet, the MVA prompt shows the activity's specific actions instead of generic Quick Touch
+  - When an activity goes quiet, the prompt shows the activity's specific actions instead of generic Quick Touch
   - Completing an MVA creates a touchpoint with `source: "mva"` and the MVA label as the note
   - If no MVAs are defined for an activity, fall back to current generic Quick Touch behavior
-- **Why deferred:** The generic prompt mechanism validates the interaction pattern. Per-activity MVAs are the next evolution — they need a new data concept (either a new entity or an embedded field), API work, and a management UI. Worth doing once the life area + visual identity work settles.
+- **Why deferred:** The generic quiet-activity prompt validates the interaction pattern. Per-activity MVAs are the next evolution — they need a new data concept (either a new entity or an embedded field), API work, and a management UI. Worth doing once the life area + visual identity work settles.
 - **Open questions:**
   - New DB table (`activity_mvas`) vs. JSON array field on activity?
   - Should MVAs be reorderable?

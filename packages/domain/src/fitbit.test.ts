@@ -1,5 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { formatFitbitWorkoutNote } from "./fitbit.js";
+import {
+  formatFitbitWorkoutNote,
+  getFitbitDisplayActivityName,
+  FITBIT_ACTIVITY_TYPE_RUN,
+} from "./fitbit.js";
+
+describe("getFitbitDisplayActivityName", () => {
+  it('returns "Run" when activityName is "Structured Workout" and activityTypeId is Run', () => {
+    expect(
+      getFitbitDisplayActivityName("Structured Workout", FITBIT_ACTIVITY_TYPE_RUN)
+    ).toBe("Run");
+  });
+
+  it("returns original name when activityTypeId is Run but name is not Structured Workout", () => {
+    expect(getFitbitDisplayActivityName("Run", FITBIT_ACTIVITY_TYPE_RUN)).toBe(
+      "Run"
+    );
+    expect(getFitbitDisplayActivityName("Jog", FITBIT_ACTIVITY_TYPE_RUN)).toBe(
+      "Jog"
+    );
+  });
+
+  it("returns original name when activityName is Structured Workout but type is not Run", () => {
+    expect(getFitbitDisplayActivityName("Structured Workout", 123)).toBe(
+      "Structured Workout"
+    );
+    expect(
+      getFitbitDisplayActivityName("Structured Workout", undefined)
+    ).toBe("Structured Workout");
+  });
+
+  it("is case-insensitive for Structured Workout", () => {
+    expect(
+      getFitbitDisplayActivityName("STRUCTURED WORKOUT", FITBIT_ACTIVITY_TYPE_RUN)
+    ).toBe("Run");
+  });
+});
 
 describe("formatFitbitWorkoutNote", () => {
   it("formats short durations in minutes", () => {

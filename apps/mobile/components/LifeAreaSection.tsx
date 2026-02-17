@@ -6,14 +6,14 @@
  *   - Expand/collapse toggle (session-persisted via parent state)
  *   - Quiet areas (all activities gently inactive) get softer visual treatment
  *   - Gently inactive activities within a section are rendered dimmed
- *   - MVA prompt for the most overdue activity in each area
+ *   - QuietActivityPromptCard for gently inactive activities (quick touch affordance)
  *
  * Usage:
  *   <LifeAreaSection
  *     area={area}
  *     expanded={expanded}
  *     onToggle={handleToggle}
- *     onQuickTouch={handleMvaTouch}
+ *     onQuickTouch={handleQuickTouch}
  *     onDismiss={handleDismiss}
  *     dismissedIds={dismissedIds}
  *     isMutating={isMutating}
@@ -28,7 +28,7 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { isGentlyInactive, formatLastTouched } from "@/lib/activity-helpers";
 import { ActivityCard } from "./ActivityCard";
-import { MvaPromptCard } from "./MvaPromptCard";
+import { QuietActivityPromptCard } from "./QuietActivityPromptCard";
 import type { LifeAreaGroup } from "@/lib/life-areas";
 
 interface LifeAreaSectionProps {
@@ -37,9 +37,9 @@ interface LifeAreaSectionProps {
   onToggle: () => void;
   /** Navigate to life area detail page (if area has a backend ID) */
   onNavigate?: (lifeAreaId: string) => void;
-  /** Quick Touch MVA callback */
+  /** Quick touch callback for gently inactive activities */
   onQuickTouch: (activityId: string, note: string | undefined) => void;
-  /** Dismiss MVA prompt callback */
+  /** Dismiss quiet-activity prompt callback */
   onDismiss: (activityId: string) => void;
   /** Set of dismissed activity IDs */
   dismissedIds: Set<string>;
@@ -167,10 +167,10 @@ export function LifeAreaSection({
             const inactive = isGentlyInactive(activity, now);
             const isDismissed = dismissedIds.has(activity.id);
 
-            // Show MVA prompt for gently inactive, non-dismissed activities
+            // Show quiet-activity prompt for gently inactive, non-dismissed activities
             if (inactive && !isDismissed) {
               return (
-                <MvaPromptCard
+                <QuietActivityPromptCard
                   key={activity.id}
                   activity={activity}
                   onQuickTouch={onQuickTouch}

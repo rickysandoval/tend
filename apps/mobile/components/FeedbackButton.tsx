@@ -22,6 +22,7 @@ import {
   Platform,
   StyleSheet,
   Keyboard,
+  KeyboardAvoidingView,
 } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Constants from "expo-constants";
@@ -202,11 +203,16 @@ function FeedbackSheet({
       animationType="slide"
       onRequestClose={handleClose}
     >
-      <Pressable style={sheetStyles.overlay} onPress={handleClose}>
-        <Pressable
-          style={sheetStyles.sheet}
-          onPress={() => Keyboard.dismiss()}
-        >
+      <KeyboardAvoidingView
+        style={sheetStyles.keyboardAvoid}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
+      >
+        <Pressable style={sheetStyles.overlay} onPress={handleClose}>
+          <Pressable
+            style={sheetStyles.sheet}
+            onPress={() => Keyboard.dismiss()}
+          >
           {showThanks ? (
             <View style={sheetStyles.thanksContainer}>
               <Text style={sheetStyles.thanksText}>Thanks!</Text>
@@ -268,8 +274,9 @@ function FeedbackSheet({
               </Pressable>
             </>
           )}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -302,6 +309,9 @@ const buttonStyles = StyleSheet.create({
 });
 
 const sheetStyles = StyleSheet.create({
+  keyboardAvoid: {
+    flex: 1,
+  },
   overlay: {
     flex: 1,
     justifyContent: "flex-end",

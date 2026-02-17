@@ -52,6 +52,12 @@ const EXTERNAL_FONT = 0.07;
 /** Gap between circle edge and external label. */
 const EXTERNAL_GAP = 0.04;
 const VB_PAD = 0.03;
+
+/** Vertical offset (em) to visually center text. alignmentBaseline is unreliable on Android. */
+const DY_CENTER_EM = Platform.select({
+  android: "0.38em",
+  default: "0.35em",
+});
 /** Extra bottom padding in viewBox to accommodate external labels. */
 const VB_PAD_BOTTOM_EXTRA = 0.12;
 
@@ -172,8 +178,8 @@ export function LifeAreaVisualization({
                   key={`lbl-${item.id ?? item.name}`}
                   x={item.x}
                   y={-item.y}
+                  dy={DY_CENTER_EM}
                   textAnchor="middle"
-                  alignmentBaseline="middle"
                   fontSize={label.fontSize}
                   fontFamily={FONT_FAMILY}
                   fill="#ffffff"
@@ -192,8 +198,8 @@ export function LifeAreaVisualization({
                 key={`lbl-${item.id ?? item.name}`}
                 x={item.x}
                 y={-item.y + item.r + EXTERNAL_GAP + EXTERNAL_FONT * 0.5}
+                dy={DY_CENTER_EM}
                 textAnchor="middle"
-                alignmentBaseline="middle"
                 fontSize={EXTERNAL_FONT}
                 fontFamily={FONT_FAMILY}
                 fill={Colors.light.textSecondary}

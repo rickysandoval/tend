@@ -1,18 +1,6 @@
 const { getDefaultConfig } = require("expo/metro-config");
-const path = require("path");
 
-const projectRoot = __dirname;
-const monorepoRoot = path.resolve(projectRoot, "../..");
-
-const config = getDefaultConfig(projectRoot);
-
-// Watch all files in the monorepo (for shared packages)
-config.watchFolders = [monorepoRoot];
-
-// Let Metro know where to resolve packages in pnpm monorepo
-config.resolver.nodeModulesPaths = [
-  path.resolve(projectRoot, "node_modules"),
-  path.resolve(monorepoRoot, "node_modules"),
-];
-
+// Expo SDK 52+ auto-configures monorepos (watchFolders, resolver) when using expo/metro-config.
+// Manual overrides were removed per expo doctor and https://docs.expo.dev/guides/monorepos
+const config = getDefaultConfig(__dirname);
 module.exports = config;

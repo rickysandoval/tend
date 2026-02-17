@@ -33,7 +33,7 @@ interface EditTouchpointSheetProps {
 
 const SOURCE_LABELS: Record<string, string> = {
   manual: "Manual",
-  mva: "MVA",
+  mva: "Quick touch",
   agent: "Agent",
   fitbit: "Fitbit",
 };

@@ -11,7 +11,10 @@
  * Rate limits: Fitbit allows 150 requests/user/hour. Each sync uses 1-2 requests.
  */
 
-import { formatFitbitWorkoutNote } from "@tldr/domain";
+import {
+  formatFitbitWorkoutNote,
+  getFitbitDisplayActivityName,
+} from "@tldr/domain";
 import { supabaseAdmin } from "./supabase.js";
 import { getValidFitbitAccessToken } from "./fitbit.js";
 
@@ -19,17 +22,30 @@ const FITBIT_API_BASE = "https://api.fitbit.com";
 
 // --- Types ---
 
+/** Raw activity item from Fitbit Activity Log List API (camelCase as in response). */
+interface FitbitActivityLogRaw {
+  logId: number;
+  activityName: string;
+  activityTypeId?: number;
+  startTime: string; // "HH:mm" or full ISO
+  originalStartTime?: string;
+  duration: number;
+  startDate?: string; // sometimes omitted when startTime is ISO
+  activeDuration: number;
+}
+
 interface FitbitActivityLog {
   logId: number;
   activityName: string;
-  startTime: string; // "HH:mm"
-  duration: number; // milliseconds
-  startDate: string; // "YYYY-MM-DD"
-  activeDuration: number; // milliseconds
+  activityTypeId: number | undefined;
+  startTime: string;
+  startDate: string | undefined;
+  duration: number;
+  activeDuration: number;
 }
 
 interface FitbitActivityListResponse {
-  activities: FitbitActivityLog[];
+  activities: FitbitActivityLogRaw[];
 }
 
 export interface SyncResult {
@@ -110,7 +126,11 @@ export async function syncFitbitWorkouts(
   let synced = 0;
   for (const workout of newWorkouts) {
     const durationMinutes = Math.round(workout.activeDuration / 60000);
-    const note = formatFitbitWorkoutNote(durationMinutes, workout.activityName);
+    const displayName = getFitbitDisplayActivityName(
+      workout.activityName,
+      workout.activityTypeId
+    );
+    const note = formatFitbitWorkoutNote(durationMinutes, displayName);
     const timestamp = parseFitbitTimestamp(workout.startDate, workout.startTime);
     if (!timestamp) {
       logger?.error(
@@ -171,6 +191,30 @@ export async function syncFitbitWorkouts(
 
 // --- Internal helpers ---
 
+/** Normalize raw API activities: ensure startDate when startTime is ISO, pass through activityTypeId. */
+function normalizeActivities(
+  raw: FitbitActivityLogRaw[]
+): FitbitActivityLog[] {
+  return raw.map((a) => {
+    let startDate: string | undefined = a.startDate;
+    if (!startDate && a.startTime && a.startTime.includes("T")) {
+      const d = new Date(a.startTime);
+      if (!Number.isNaN(d.getTime())) {
+        startDate = formatDate(d);
+      }
+    }
+    return {
+      logId: a.logId,
+      activityName: a.activityName,
+      activityTypeId: a.activityTypeId,
+      startTime: a.startTime,
+      startDate,
+      duration: a.duration,
+      activeDuration: a.activeDuration,
+    };
+  });
+}
+
 async function fetchFitbitWorkouts(
   accessToken: string,
   afterDate: string
@@ -195,7 +239,8 @@ async function fetchFitbitWorkouts(
   }
 
   const data = (await response.json()) as FitbitActivityListResponse;
-  return data.activities ?? [];
+  const raw = data.activities ?? [];
+  return normalizeActivities(raw);
 }
 
 async function updateLastSyncedAt(

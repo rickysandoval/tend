@@ -40,7 +40,7 @@ import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
  *   - "See All Activities" link
  *
  * Data: useActiveActivitiesByLifeArea() groups active activities by category.
- * Each area section contains activity cards with MVA prompts for gently inactive ones.
+ * Each area section contains activity cards with quick-touch prompts for gently inactive ones.
  */
 export default function OverviewScreen() {
   const router = useRouter();
@@ -53,7 +53,7 @@ export default function OverviewScreen() {
   // Default: all areas collapsed (user taps to expand)
   const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
 
-  // Session-level dismiss tracking for MVA prompts
+  // Session-level dismiss tracking for quiet-activity prompts
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   const handleToggleArea = useCallback((areaName: string) => {
@@ -68,7 +68,7 @@ export default function OverviewScreen() {
     });
   }, []);
 
-  const handleMvaTouch = useCallback(
+  const handleQuickTouchFromPrompt = useCallback(
     (activityId: string, note: string | undefined) => {
       createTouchpoint.mutate({
         activityId,
@@ -205,7 +205,7 @@ export default function OverviewScreen() {
                 expanded={expandedAreas.has(area.id ?? area.name)}
                 onToggle={() => handleToggleArea(area.id ?? area.name)}
                 onNavigate={handleNavigateToLifeArea}
-                onQuickTouch={handleMvaTouch}
+                onQuickTouch={handleQuickTouchFromPrompt}
                 onDismiss={handleDismiss}
                 dismissedIds={dismissedIds}
                 isMutating={createTouchpoint.isPending}

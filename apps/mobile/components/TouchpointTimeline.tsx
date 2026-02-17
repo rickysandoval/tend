@@ -3,7 +3,7 @@
  *
  * Each entry shows:
  *  - Relative/absolute timestamp
- *  - Source badge (manual, mva, agent)
+ *  - Source badge (manual, quick touch, agent, fitbit)
  *  - Optional note
  *
  * Long-press on an entry opens the edit sheet (via `onLongPress` callback).
@@ -29,7 +29,7 @@ interface TouchpointTimelineProps {
 
 const SOURCE_LABELS: Record<string, string> = {
   manual: "Manual",
-  mva: "MVA",
+  mva: "Quick touch",
   agent: "Agent",
   fitbit: "Fitbit",
 };

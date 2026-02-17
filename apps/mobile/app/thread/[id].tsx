@@ -198,7 +198,7 @@ export default function ThreadDetailScreen() {
       activityId,
       timestamp: new Date().toISOString(),
       note,
-      source: "manual",
+      source: note === undefined ? "mva" : "manual",
     });
   };
 

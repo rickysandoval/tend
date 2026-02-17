@@ -54,7 +54,7 @@ export function ShelfActivityCard({
       {
         activityId: activity.id,
         timestamp: new Date().toISOString(),
-        source: "manual",
+        source: "mva",
       },
       {
         onError: (error) => {
