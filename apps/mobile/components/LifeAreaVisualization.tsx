@@ -28,6 +28,8 @@ export interface LifeAreaVisualizationItem {
   x: number;
   y: number;
   r: number;
+  /** When true, circle is rendered as outline only (no fill) to indicate no recent activity. */
+  empty?: boolean;
 }
 
 interface LifeAreaVisualizationProps {
@@ -47,6 +49,8 @@ const EMPTY_MESSAGE = "Touch activities to see them here";
 // ─── Circle rendering ─────────────────────────────────────────────────────
 /** Opacity of circle fill (0 = transparent, 1 = solid). */
 const FILL_OPACITY = 0.68;
+/** Stroke width for empty (outline-only) circles, in viewBox units. */
+const EMPTY_STROKE_WIDTH = 0.012;
 
 // ─── Label layout (viewBox units unless noted) ───────────────────────────────
 /** Approximate character width as a fraction of font size; used to estimate max chars per line in truncateToFit. */
@@ -119,30 +123,29 @@ function truncateToFit(
 /**
  * Determine label text, font size, and placement (inside circle vs external above/below).
  *
- * 1. Unless the circle is very small (radius < INSIDE_LABEL_MIN_R), render the label inside the circle.
- * 2. Font size is chosen to fit the label, clamped to FONT_MIN (readable) and FONT_MAX.
- * 3. If the label is too long to fit at the readable minimum, it is truncated with ellipsis inside the circle.
- * Only very small circles get an external label (above or below, depending on position).
+ * 1. Empty (outline-only) circles always get an external label.
+ * 2. Unless the circle is very small (radius < INSIDE_LABEL_MIN_R), render the label inside the circle.
+ * 3. Font size is chosen to fit the label, clamped to FONT_MIN (readable) and FONT_MAX.
+ * 4. If the label is too long to fit at the readable minimum, it is truncated with ellipsis inside the circle.
  */
-function fitLabel(name: string, radius: number): LabelInfo {
+function fitLabel(name: string, radius: number, empty?: boolean): LabelInfo {
   const availableWidth = 2 * radius * LABEL_WIDTH_FRACTION;
 
-  if (radius >= INSIDE_LABEL_MIN_R) {
-    // Internal label: size font to fit, enforce readable minimum, truncate with ellipsis if needed
-    const fitSize = availableWidth / (name.length * CHAR_WIDTH_RATIO);
-    const fontSize = Math.max(FONT_MIN, Math.min(FONT_MAX, fitSize));
-    const text = truncateToFit(name, fontSize, availableWidth);
-    return { text, fontSize, inside: true };
+  if (empty || radius < INSIDE_LABEL_MIN_R) {
+    const firstWord = name.split(/[\s\/\-]/)[0];
+    const displayText = name.length > 12 ? firstWord : name;
+    return {
+      text: truncateToFit(displayText, EXTERNAL_FONT, Math.max(2 * radius, 0.25)),
+      fontSize: EXTERNAL_FONT,
+      inside: false,
+    };
   }
 
-  // Very small circle: external label (above or below, chosen later by position)
-  const firstWord = name.split(/[\s\/\-]/)[0];
-  const displayText = name.length > 12 ? firstWord : name;
-  return {
-    text: truncateToFit(displayText, EXTERNAL_FONT, Math.max(2 * radius, 0.25)),
-    fontSize: EXTERNAL_FONT,
-    inside: false,
-  };
+  // Internal label: size font to fit, enforce readable minimum, truncate with ellipsis if needed
+  const fitSize = availableWidth / (name.length * CHAR_WIDTH_RATIO);
+  const fontSize = Math.max(FONT_MIN, Math.min(FONT_MAX, fitSize));
+  const text = truncateToFit(name, fontSize, availableWidth);
+  return { text, fontSize, inside: true };
 }
 
 export function LifeAreaVisualization({
@@ -196,7 +199,7 @@ export function LifeAreaVisualization({
   }
 
   // Compute labels up-front to account for external labels in viewBox bounds
-  const labels = items.map((item) => fitLabel(item.name, item.r));
+  const labels = items.map((item) => fitLabel(item.name, item.r, item.empty));
 
   // Dynamic viewBox — tight to content so circles are centered in the SVG
   const minX = Math.min(...items.map((c) => c.x - c.r)) - VB_PAD;
@@ -317,14 +320,18 @@ export function LifeAreaVisualization({
         <Svg viewBox={viewBox} style={styles.svg}>
           {sortedIndices.map((i) => {
             const item = items[i];
+            const outlineOnly = item.empty === true;
             return (
               <Circle
                 key={item.id ?? item.name}
                 cx={item.x}
                 cy={-item.y}
                 r={item.r}
-                fill={item.color.accent}
-                fillOpacity={FILL_OPACITY}
+                fill={outlineOnly ? "none" : item.color.accent}
+                fillOpacity={outlineOnly ? 0 : FILL_OPACITY}
+                stroke={outlineOnly ? item.color.accent : undefined}
+                strokeWidth={outlineOnly ? EMPTY_STROKE_WIDTH : 0}
+                strokeOpacity={outlineOnly ? 0.6 : undefined}
                 onPress={() => onSelect(item.id)}
                 accessible
                 accessibilityLabel={item.name}

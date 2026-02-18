@@ -15,7 +15,7 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useActiveActivitiesByLifeArea } from "@/hooks/use-life-areas";
-import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
+import { useCreateTouchpoint, useRecentTouchpoints } from "@/hooks/use-touchpoints";
 import { useCalendarEvents } from "@/hooks/use-calendar";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { UpcomingEvents } from "@/components/UpcomingEvents";
@@ -25,7 +25,10 @@ import { LifeAreaSection } from "@/components/LifeAreaSection";
 import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { ChartFilterSheet } from "@/components/ChartFilterSheet";
 import { CreateActivityFAB } from "@/components/CreateActivityFAB";
-import { lifeAreaGroupsToWeights } from "@/lib/weight-from-life-areas";
+import {
+  lifeAreaGroupsToWeights,
+  TOUCHPOINT_WEIGHT_WINDOW_DAYS,
+} from "@/lib/weight-from-life-areas";
 import { packCircles } from "@/lib/circle-packing";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import {
@@ -52,6 +55,7 @@ export default function OverviewScreen() {
   const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
     useActiveActivitiesByLifeArea();
   const createTouchpoint = useCreateTouchpoint();
+  const recentTouchpointsQuery = useRecentTouchpoints(TOUCHPOINT_WEIGHT_WINDOW_DAYS);
   const calendarQuery = useCalendarEvents();
 
   // Session-level expand tracking — not persisted across app restarts
@@ -154,22 +158,34 @@ export default function OverviewScreen() {
 
   const lifeAreaVizItems = useMemo(() => {
     if (includedAreas.length === 0) return [];
-    const weights = lifeAreaGroupsToWeights(includedAreas);
+    const touchpointsForWeight =
+      recentTouchpointsQuery.data?.data?.map((tp) => ({
+        activityId: tp.activityId,
+        timestamp: tp.timestamp,
+      })) ?? [];
+    const weights = lifeAreaGroupsToWeights(includedAreas, {
+      touchpoints: touchpointsForWeight,
+    });
     const minR = 0.15;
     const maxR = 0.65;
-    const minW = 0.9;
-    const maxW = 5;
+    const minREmpty = 0.11;
+    // sqrt scale so one dominant weight doesn't squash the rest into similar small radii
+    const scaled = weights.map((w) => Math.sqrt(w.weight));
+    const scaleMin = Math.min(...scaled);
+    const scaleMax = Math.max(...scaled);
+    const scaleRange = scaleMax - scaleMin;
     const radii = weights.map((w) => {
-      const clamped = Math.max(minW, Math.min(maxW, w.weight));
-      return minR + ((clamped - minW) / (maxW - minW)) * (maxR - minR);
+      if (w.weight === 0) return minREmpty;
+      const s = Math.sqrt(w.weight);
+      const t = scaleRange === 0 ? 0.5 : (s - scaleMin) / scaleRange;
+      return minR + t * (maxR - minR);
     });
     const packed = packCircles(radii, {
       maxRadius: 1.5,
       padding: 0.01,
       repulsionIterations: 12,
     });
-    // Gentle radius inflation: circles just kiss/slightly overlap
-    const overlapFactor = .99;
+    const overlapFactor = 0.99;
     return weights.map((w, i) => ({
       id: w.id,
       name: w.name,
@@ -177,8 +193,9 @@ export default function OverviewScreen() {
       x: packed[i].x,
       y: packed[i].y,
       r: packed[i].r * overlapFactor,
+      empty: w.weight === 0,
     }));
-  }, [includedAreas]);
+  }, [includedAreas, recentTouchpointsQuery.data?.data]);
 
   if (isLoading) {
     return (

@@ -50,6 +50,9 @@ const STATE_BADGE_COLORS: Record<ActivityState, string> = {
 
 /** Number of recent touchpoints to show in the summary. */
 const RECENT_TOUCHPOINT_COUNT = 5;
+/** Fetch touchpoints from the last N days so we have enough to filter by life area (API default limit is 20). */
+const RECENT_TOUCHPOINT_WINDOW_DAYS = 30;
+const RECENT_TOUCHPOINT_FETCH_LIMIT = 300;
 
 // ─── Screen Component ─────────────────────────────────
 
@@ -84,10 +87,18 @@ export default function LifeAreaDetailScreen() {
     return map;
   }, [activities]);
 
-  // Fetch all user touchpoints, then filter to this area's activities
+  // Fetch recent user touchpoints (time window + higher limit), then filter to this area's activities.
+  // Without this we'd use API default limit 20 and could miss touchpoints for this life area.
   const touchpointsQuery = useQuery<TouchpointListResponse, Error>({
-    queryKey: ["touchpoints", "list", {}],
-    queryFn: () => listTouchpoints(),
+    queryKey: ["touchpoints", "list", { windowDays: RECENT_TOUCHPOINT_WINDOW_DAYS, limit: RECENT_TOUCHPOINT_FETCH_LIMIT }],
+    queryFn: () => {
+      const since = new Date();
+      since.setUTCDate(since.getUTCDate() - RECENT_TOUCHPOINT_WINDOW_DAYS);
+      return listTouchpoints({
+        since: since.toISOString(),
+        limit: RECENT_TOUCHPOINT_FETCH_LIMIT,
+      });
+    },
     enabled: activityIds.size > 0,
   });
 

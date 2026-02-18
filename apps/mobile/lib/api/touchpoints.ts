@@ -11,12 +11,27 @@ import type {
   UpdateTouchpointRequest,
 } from "./types";
 
-/** GET /touchpoints?activityId=... — list touchpoints for an activity */
+export interface ListTouchpointsParams {
+  activityId?: string;
+  /** Only touchpoints with timestamp >= since (ISO). Used e.g. for last N days. */
+  since?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** GET /touchpoints — list touchpoints (optionally filtered by activity or time window). */
 export function listTouchpoints(
-  activityId?: string
+  params?: ListTouchpointsParams | string
 ): Promise<TouchpointListResponse> {
+  const resolved =
+    typeof params === "string" ? { activityId: params } : params ?? {};
+  const query: Record<string, string | number> = {};
+  if (resolved.activityId) query.activityId = resolved.activityId;
+  if (resolved.since) query.since = resolved.since;
+  if (resolved.limit != null) query.limit = resolved.limit;
+  if (resolved.offset != null) query.offset = resolved.offset;
   return apiFetch<TouchpointListResponse>("/touchpoints", {
-    params: activityId ? { activityId } : undefined,
+    params: Object.keys(query).length ? query : undefined,
   });
 }
 

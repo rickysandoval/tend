@@ -123,6 +123,24 @@ describe("touchpoints endpoints", () => {
     }
   });
 
+  it("filters touchpoints by since (timestamp >= since)", async () => {
+    const now = new Date();
+    const fiveDaysAgo = new Date(now);
+    fiveDaysAgo.setUTCDate(fiveDaysAgo.getUTCDate() - 5);
+    const sinceIso = fiveDaysAgo.toISOString();
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/touchpoints?since=${encodeURIComponent(sinceIso)}&limit=50`,
+      headers: authHeader,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    for (const tp of body.data) {
+      expect(tp.timestamp >= sinceIso).toBe(true);
+    }
+  });
+
   // ── GET BY ID ────────────────────────────
   it("gets a touchpoint by ID", async () => {
     const createRes = await app.inject({

@@ -1,30 +1,30 @@
 /**
  * Life area weight computation for the "Where you've been lately" visualization.
  *
- * Converts LifeAreaGroup[] (from useActiveActivitiesByLifeArea) into per-area
- * weights that are monotonic in recency: more recent activity → larger weight.
- * Quiet or never-touched areas receive a minimum weight so they still get a
- * small visible circle (no "zero" punishment).
+ * Weights are based only on touchpoints: each touchpoint in the window contributes
+ * with inverse-decay (more recent = higher contribution). Groups with no touchpoints
+ * in the window get weight 0.
  */
 
 import type { LifeAreaGroup } from "./life-areas";
 import type { LifeAreaColor } from "@/constants/Colors";
 
-/** Minimum weight so quiet/never-touched areas still get a small radius. */
-export const MIN_WEIGHT = 0.25;
-
-/** Weight formula: recency-only (linear decay over ~8 days). */
-export const FORMULA_RECENCY = "recency" as const;
-/** Weight formula: inverse decay (1 / (1 + days)). */
-export const FORMULA_INVERSE_DECAY = "inverse-decay" as const;
-
-export type WeightFormula = typeof FORMULA_RECENCY | typeof FORMULA_INVERSE_DECAY;
+/** Number of days of touchpoints used to compute life-area weight. */
+export const TOUCHPOINT_WEIGHT_WINDOW_DAYS = 14;
 
 export interface LifeAreaWeight {
   id: string | null;
   name: string;
   color: LifeAreaColor;
   weight: number;
+  /** Number of touchpoints in the window that contributed to this area's weight (for debugging). */
+  touchpointCount: number;
+}
+
+/** Minimal touchpoint shape for weight computation (activityId + timestamp). */
+export interface TouchpointForWeight {
+  activityId: string;
+  timestamp: string;
 }
 
 /**
@@ -38,54 +38,72 @@ export function daysSince(dateIso: string, now: Date = new Date()): number {
 }
 
 /**
- * Compute weight from days since last touch.
- * - recency: max(MIN_WEIGHT, 8 - days) — touched today ≈ 8, a week ago ≈ 1, older/never → MIN_WEIGHT.
- * - inverse-decay: max(MIN_WEIGHT, 1 / (1 + days)) — touched today = 1, decays smoothly.
- * When lastTouchedAt is undefined (never touched), weight = MIN_WEIGHT.
+ * Compute a single touchpoint's contribution using inverse decay: 1 / (1 + days ago).
  */
-export function weightFromDaysSinceTouch(
-  days: number | undefined,
-  formula: WeightFormula,
-  minWeight: number = MIN_WEIGHT
+function touchpointContribution(timestampIso: string, now: Date): number {
+  const days = daysSince(timestampIso, now);
+  return 1 / (1 + days);
+}
+
+/**
+ * Compute weight from a list of touchpoint timestamps in the last `windowDays`.
+ * Each touchpoint contributes 1 / (1 + days_ago). Returns 0 when there are no touchpoints in the window.
+ */
+export function weightFromTouchpointTimestamps(
+  timestamps: string[],
+  options: {
+    now?: Date;
+    windowDays?: number;
+  } = {}
 ): number {
-  if (days === undefined) return minWeight;
-  if (formula === FORMULA_RECENCY) {
-    const w = 8 - days;
-    return w > 0 ? Math.max(minWeight, w) : minWeight;
+  const now = options.now ?? new Date();
+  const windowDays = options.windowDays ?? TOUCHPOINT_WEIGHT_WINDOW_DAYS;
+  const cutoff = new Date(now);
+  cutoff.setUTCDate(cutoff.getUTCDate() - windowDays);
+  const cutoffIso = cutoff.toISOString();
+
+  let sum = 0;
+  for (const ts of timestamps) {
+    if (ts < cutoffIso) continue;
+    sum += touchpointContribution(ts, now);
   }
-  // inverse-decay
-  const w = 1 / (1 + days);
-  return Math.max(minWeight, w);
+  return sum;
 }
 
 /**
  * Convert life area groups to per-area weights for visualization.
- * Weights are deterministic and monotonic in "more recent → larger."
+ * Requires touchpoints; weights are derived from touchpoints in the last two weeks
+ * with inverse-decay. Groups with no touchpoints in the window get weight 0.
+ *
  * Order of output matches input (groups already sorted by life-areas).
  */
 export function lifeAreaGroupsToWeights(
   groups: LifeAreaGroup[],
   options: {
-    formula?: WeightFormula;
-    minWeight?: number;
+    touchpoints: TouchpointForWeight[];
     now?: Date;
-  } = {}
+    windowDays?: number;
+  }
 ): LifeAreaWeight[] {
-  const formula = options.formula ?? FORMULA_RECENCY;
-  const minWeight = options.minWeight ?? MIN_WEIGHT;
-  const now = options.now ?? new Date();
+  const { touchpoints, now = new Date(), windowDays = TOUCHPOINT_WEIGHT_WINDOW_DAYS } = options;
+
+  const cutoff = new Date(now);
+  cutoff.setUTCDate(cutoff.getUTCDate() - windowDays);
+  const cutoffIso = cutoff.toISOString();
 
   return groups.map((g) => {
-    const days =
-      g.lastTouchedAt === undefined
-        ? undefined
-        : daysSince(g.lastTouchedAt, now);
-    const weight = weightFromDaysSinceTouch(days, formula, minWeight);
+    const activityIds = new Set(g.activities.map((a) => a.id));
+    const timestamps = touchpoints
+      .filter((tp) => activityIds.has(tp.activityId))
+      .map((tp) => tp.timestamp);
+    const weight = weightFromTouchpointTimestamps(timestamps, { now, windowDays });
+    const touchpointCount = timestamps.filter((ts) => ts >= cutoffIso).length;
     return {
       id: g.id,
       name: g.name,
       color: g.color,
       weight,
+      touchpointCount,
     };
   });
 }

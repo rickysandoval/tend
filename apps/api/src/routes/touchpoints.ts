@@ -15,26 +15,36 @@ import { recomputeActivityLastTouched } from "../lib/recompute-last-touched.js";
 
 export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   // ── List touchpoints ─────────────────────
-  app.get<{ Querystring: { activityId?: string; limit?: string; offset?: string } }>(
-    "/touchpoints",
-    { preHandler: [requireAuth] },
-    async (request, reply) => {
-      const userId = request.user!.id;
-      const limit = Math.min(Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1), 100);
-      const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
+  app.get<{
+    Querystring: {
+      activityId?: string;
+      since?: string;
+      limit?: string;
+      offset?: string;
+    };
+  }>("/touchpoints", { preHandler: [requireAuth] }, async (request, reply) => {
+    const userId = request.user!.id;
+    const limit = Math.min(
+      Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1),
+      500
+    );
+    const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
 
-      let query = supabaseAdmin
-        .from("touchpoints")
-        .select("*", { count: "exact" })
-        .eq("user_id", userId)
-        .order("timestamp", { ascending: false })
-        .range(offset, offset + limit - 1);
+    let query = supabaseAdmin
+      .from("touchpoints")
+      .select("*", { count: "exact" })
+      .eq("user_id", userId)
+      .order("timestamp", { ascending: false })
+      .range(offset, offset + limit - 1);
 
-      if (request.query.activityId) {
-        query = query.eq("activity_id", request.query.activityId);
-      }
+    if (request.query.activityId) {
+      query = query.eq("activity_id", request.query.activityId);
+    }
+    if (request.query.since) {
+      query = query.gte("timestamp", request.query.since);
+    }
 
-      const { data, count, error } = await query;
+    const { data, count, error } = await query;
 
       if (error) {
         return handleDbError(error, reply);

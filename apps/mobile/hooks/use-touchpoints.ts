@@ -39,6 +39,9 @@ export const touchpointKeys = {
   lists: () => [...touchpointKeys.all, "list"] as const,
   listByActivity: (activityId: string) =>
     [...touchpointKeys.lists(), { activityId }] as const,
+  /** Last N days of touchpoints (for life-area viz weight). */
+  recent: (sinceDays: number) =>
+    [...touchpointKeys.all, "recent", sinceDays] as const,
 };
 
 // --- Query hooks ---
@@ -56,6 +59,19 @@ export function useTouchpoints(
     queryFn: () => listTouchpoints(activityId),
     enabled: !!activityId,
     ...options,
+  });
+}
+
+/** Fetch touchpoints from the last N days (for life-area visualization weight). */
+export function useRecentTouchpoints(sinceDays: number) {
+  return useQuery<TouchpointListResponse, Error>({
+    queryKey: touchpointKeys.recent(sinceDays),
+    queryFn: () => {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() - sinceDays);
+      return listTouchpoints({ since: d.toISOString(), limit: 300 });
+    },
+    staleTime: 60 * 1000,
   });
 }
 
@@ -139,8 +155,8 @@ export function useCreateTouchpoint() {
     },
 
     onSettled: (_data, _err, variables) => {
-      // Always re-sync from server
-      queryClient.invalidateQueries({ queryKey: touchpointKeys.lists() });
+      // Always re-sync from server (including recent-touchpoints for life-area viz)
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
       queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: activityKeys.detail(variables.activityId),
@@ -211,7 +227,7 @@ export function useUpdateTouchpoint() {
     },
 
     onSettled: (_data, _err, variables) => {
-      queryClient.invalidateQueries({ queryKey: touchpointKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
       queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: activityKeys.detail(variables.activityId),
@@ -275,7 +291,7 @@ export function useDeleteTouchpoint() {
     },
 
     onSettled: (_data, _err, variables) => {
-      queryClient.invalidateQueries({ queryKey: touchpointKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
       queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: activityKeys.detail(variables.activityId),
