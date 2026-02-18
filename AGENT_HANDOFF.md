@@ -412,3 +412,14 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 - **Migration note:** If local DB has migration history mismatch, run `db:migrate` after resolving (or `db:reset` for a clean state). Then `pnpm --filter @tldr/api test:integration` will pass touchpoint and objective completion tests.
 - **Next step:** Phase 16 complete. No further tickets in this phase.
 
+---
+
+## Handoff — 2026-02-18 (Light)
+
+- Ticket: `P17-T01` — done
+- Summary: Life area chart filter: session state `excludedFromChartIds`, filter icon on visualization card, ChartFilterSheet (bottom sheet) with one row per life area (name + color swatch + Switch). Viz filters areas before weights/pack; optional subtitle "Excluding X" when any excluded; empty state when all excluded.
+- Files changed: `apps/mobile/components/ChartFilterSheet.tsx` (new), `apps/mobile/components/LifeAreaVisualization.tsx`, `apps/mobile/app/(tabs)/index.tsx`
+- Validation: `pnpm --filter @tldr/mobile typecheck` — pass
+- Next: Phase 17 complete (single ticket). No follow-up in TASKS for P17.
+---
+

@@ -267,7 +267,7 @@ The engineering agent will handle this as part of the auth implementation.
 These are intentionally deferred. Documenting them so no one asks "why didn't we...":
 
 - **Play Store listing** — APK sideloading is sufficient for personal use + friend testing
-- **iOS build** — Android first. iOS can follow the same process later.
+- **iOS build** — Android first. iOS is supported: see **`docs/ios-build-checklist.md`** (what to do to build) and **`docs/ios-beta-distribution.md`** (how to get a beta to testers).
 - **CI/CD pipeline** — Manual builds are fine at this scale. Automate when it becomes painful.
 - **Custom domain for API** — Railway's default URL is fine.
 - **Settings screen** — Logout can be a header button. No other settings needed yet.

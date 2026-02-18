@@ -1576,6 +1576,26 @@ Scope: Allow deleting touchpoints (accidental adds, and to support removing the 
   - User can delete a touchpoint from the timeline (with confirmation). Timeline and activity lastTouchedAt update correctly. Failed delete shows error and restores state.
   - `pnpm --filter @tldr/mobile typecheck` passes.
 
+## Phase 17 - Life Area Chart Filter
+
+### P17-T01 - Life area chart filter (icon + sheet)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `overview`
+- Depends on: P15-T04
+- Deliverables:
+  - Overview: session state for "included in chart" life area IDs (Set or equivalent). Default: all areas included.
+  - Visualization card: small filter affordance (icon or "Adjust chart" link) — top-right of card or next to subtitle. No always-visible chips.
+  - Bottom sheet (mobile) / popover (web): "Show in chart" (or similar title). One row per life area (name + color accent) with toggle/checkbox. On = included, off = excluded. All on by default. Closing sheet applies selection; chart updates when toggles change.
+  - When computing `lifeAreaVizItems`, filter `areas` by included set before `lifeAreaGroupsToWeights` + `packCircles`. Excluded areas omitted from viz only; life area sections below unchanged.
+  - If all areas excluded: show same empty state as no areas; session state can remain (no special "all off" persistence).
+  - Optional: subtitle or hint when any area excluded (e.g. "Excluding Work"). See PRD addendum.
+- Acceptance criteria:
+  - Tapping filter control opens sheet; toggling areas updates chart immediately; closing sheet keeps selection. No chips on card when closed.
+  - Excluded areas disappear from circles; remaining circles repack with correct relative weights. Sections below viz unchanged.
+  - Filter state resets on app restart (session-only).
+  - `pnpm --filter @tldr/mobile typecheck` passes.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

@@ -1112,3 +1112,51 @@ Implement the Objectives UX Refinement per this PRD addendum. All of the followi
 7. **API usage:** Use existing `PATCH /objectives/:id` for status and label updates. Use existing `DELETE /objectives/:id` for delete. No new endpoints.
 
 8. **Optimistic updates:** All mutations (complete, reopen, archive, batch archive, edit, delete) use optimistic update with rollback on failure.
+
+---
+
+## Life Area Chart Filter (Overview Visualization)
+
+> Added: 2026-02-18
+
+The overview "Where you've been lately" life area visualization shows circle sizes by touchpoint weight. When one life area (e.g. work) has far more touchpoints than others, it dominates the chart and makes it hard to see relative balance among the rest. Users want a simple way to include/exclude life areas in the chart so they can compare the others without that dominance.
+
+### Problem
+
+- One high-touchpoint life area (e.g. work) skews the visualization so other areas look tiny.
+- Users want to see relative weights "excluding work" (or other areas) without removing the filter UI from the main view or adding a permanent row of chips.
+
+### Solution
+
+A single, low-profile control on the life area visualization card that opens a **compact bottom sheet** (or popover on web). The sheet lists all life areas that appear in the chart with a **toggle per area** ("Show in chart" / include in chart). All areas are included by default. Excluded areas are omitted from the chart; weights and circle packing recompute so the remaining areas show relative balance. Filter state is **session-only** (resets on app restart). The control must not take much space when closed — e.g. a small filter icon or "Adjust chart" text link near the viz (top-right of the card or next to the subtitle).
+
+### User Stories
+
+- As a user, I want to exclude one or more life areas from the chart so I can see the relative weights of the rest.
+- As a user, I want the filter to be one tap away (icon or link) and not always visible as a row of chips.
+- As a user, I want to turn areas back on easily in the same sheet.
+
+### UX Requirements
+
+- One affordance on the visualization card: small filter icon (e.g. filter/slider) or "Adjust chart" text link. Placement: top-right of the card or next to the subtitle. No chips or toggles visible until the user opens the sheet.
+- Tap opens a bottom sheet (mobile) or popover (web). Title e.g. "Show in chart" or "Life areas in chart".
+- Sheet content: one row per life area (name + area color accent). Each row has a toggle or checkbox: on = included in chart, off = excluded. All on by default.
+- Closing the sheet (swipe down / tap outside) applies the current selection. Chart updates immediately when toggles change (no "Apply" button required).
+- If the user excludes all areas, show the same empty state as when there are no areas (e.g. "Touch activities to see them here") and do not persist "all excluded" as a special state — treat as empty chart.
+- Subtitle when any area is excluded: optional short hint e.g. "Excluding Work" or leave as "Your continuity at a glance".
+- Life area sections and activity list below the viz are **unchanged** — filtering affects only the visualization.
+- Filter state is session-only (not persisted). Resets when the app is restarted.
+
+### Calm Test
+
+Passes. The control is optional and unobtrusive. No guilt, no prompts. User chooses when to adjust the chart.
+
+### Non-Requirements
+
+- No persistence of filter state across sessions.
+- No change to API or data model (filtering is client-side from existing life area data).
+- No filter chips or always-visible toggles on the overview.
+
+### Open Questions
+
+- None. Implementation can use a small filter icon; if the team prefers "Adjust chart" text link for discoverability, that is acceptable.

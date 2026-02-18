@@ -25,6 +25,10 @@ const config = {
     package: "com.rickysan.tend",
     softwareKeyboardLayoutMode: "resize",
   },
+  ios: {
+    bundleIdentifier: "com.rickysan.tend",
+    supportsTablet: true,
+  },
   web: {
     bundler: "metro",
     output: "static",

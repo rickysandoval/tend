@@ -196,11 +196,12 @@ git push origin main
 # 3. API deploys automatically on Railway (if auto-deploy is configured)
 #    Or trigger manually from Railway dashboard
 
-# 4. If mobile changes: build new APK
+# 4. If mobile changes: build new binary
 cd apps/mobile
-eas build --platform android --profile preview
+eas build --platform android --profile preview   # APK for Android
+# For iOS: eas build --platform ios --profile preview (see docs/ios-build-checklist.md)
 
-# 5. Download APK from Expo dashboard, install on phone
+# 5. Download from Expo dashboard (APK or iOS link), install on device
 ```
 
 ### Release with DB Migrations
@@ -224,9 +225,10 @@ supabase db push
 git push origin main
 # Railway auto-deploys (or trigger manually)
 
-# 5. If mobile changes: build + install new APK
+# 5. If mobile changes: build + install new binary
 cd apps/mobile
 eas build --platform android --profile preview
+# iOS: eas build --platform ios --profile preview (see docs/ios-build-checklist.md)
 ```
 
 **Why this order:**

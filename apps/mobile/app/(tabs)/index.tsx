@@ -7,7 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
@@ -23,10 +23,15 @@ import { ThisWeekCard } from "@/components/ThisWeekCard";
 import { WhatsNextSection } from "@/components/WhatsNextSection";
 import { LifeAreaSection } from "@/components/LifeAreaSection";
 import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
+import { ChartFilterSheet } from "@/components/ChartFilterSheet";
 import { CreateActivityFAB } from "@/components/CreateActivityFAB";
 import { lifeAreaGroupsToWeights } from "@/lib/weight-from-life-areas";
 import { packCircles } from "@/lib/circle-packing";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
+import {
+  getChartFilterExcluded,
+  setChartFilterExcluded,
+} from "@/lib/chart-filter-storage";
 
 /**
  * Overview screen — active activities grouped by life area.
@@ -55,6 +60,41 @@ export default function OverviewScreen() {
 
   // Session-level dismiss tracking for quiet-activity prompts
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+
+  // Chart filter: excluded life area keys (id ?? name). Persisted; only keys for current areas are applied.
+  const [excludedFromChartIds, setExcludedFromChartIds] = useState<Set<string>>(new Set());
+  const [chartFilterSheetVisible, setChartFilterSheetVisible] = useState(false);
+  const chartFilterHydrated = useRef(false);
+
+  // Hydrate chart filter from storage once when areas are available; drop keys for deleted/renamed areas.
+  // Set hydrated only after load completes so we don't persist [] before restore (which would clear storage on reload).
+  useEffect(() => {
+    if (areas.length === 0 || chartFilterHydrated.current) return;
+    const currentKeys = new Set(areas.map((a) => a.id ?? a.name));
+    getChartFilterExcluded().then((stored) => {
+      const valid = stored.filter((key) => currentKeys.has(key));
+      if (valid.length > 0) {
+        setExcludedFromChartIds(new Set(valid));
+      }
+      chartFilterHydrated.current = true; // only then allow persist (avoids saving [] before restore)
+    });
+  }, [areas]);
+
+  // Persist chart filter when it changes (add/remove/toggle)
+  useEffect(() => {
+    if (!chartFilterHydrated.current) return;
+    setChartFilterExcluded([...excludedFromChartIds]);
+  }, [excludedFromChartIds]);
+
+  // When areas change (add/rename/delete), drop excluded keys that no longer exist
+  useEffect(() => {
+    if (!chartFilterHydrated.current || areas.length === 0) return;
+    const currentKeys = new Set(areas.map((a) => a.id ?? a.name));
+    setExcludedFromChartIds((prev) => {
+      const pruned = [...prev].filter((k) => currentKeys.has(k));
+      return pruned.length === prev.size ? prev : new Set(pruned);
+    });
+  }, [areas]);
 
   const handleToggleArea = useCallback((areaName: string) => {
     setExpandedAreas((prev) => {
@@ -95,13 +135,30 @@ export default function OverviewScreen() {
     [router]
   );
 
+  const handleChartFilterToggle = useCallback((areaKey: string, included: boolean) => {
+    setExcludedFromChartIds((prev) => {
+      const next = new Set(prev);
+      if (included) {
+        next.delete(areaKey);
+      } else {
+        next.add(areaKey);
+      }
+      return next;
+    });
+  }, []);
+
+  const includedAreas = useMemo(
+    () => areas.filter((a) => !excludedFromChartIds.has(a.id ?? a.name)),
+    [areas, excludedFromChartIds]
+  );
+
   const lifeAreaVizItems = useMemo(() => {
-    if (areas.length === 0) return [];
-    const weights = lifeAreaGroupsToWeights(areas);
+    if (includedAreas.length === 0) return [];
+    const weights = lifeAreaGroupsToWeights(includedAreas);
     const minR = 0.15;
-    const maxR = 0.85;
+    const maxR = 0.65;
     const minW = 0.9;
-    const maxW = 8;
+    const maxW = 5;
     const radii = weights.map((w) => {
       const clamped = Math.max(minW, Math.min(maxW, w.weight));
       return minR + ((clamped - minW) / (maxW - minW)) * (maxR - minR);
@@ -121,7 +178,7 @@ export default function OverviewScreen() {
       y: packed[i].y,
       r: packed[i].r * overlapFactor,
     }));
-  }, [areas]);
+  }, [includedAreas]);
 
   if (isLoading) {
     return (
@@ -185,6 +242,15 @@ export default function OverviewScreen() {
           onSelect={(id) => {
             if (id != null) router.push(`/life-area/${id}`);
           }}
+          onFilterPress={() => setChartFilterSheetVisible(true)}
+          filterActive={excludedFromChartIds.size > 0}
+        />
+        <ChartFilterSheet
+          visible={chartFilterSheetVisible}
+          onClose={() => setChartFilterSheetVisible(false)}
+          areas={areas}
+          excludedIds={excludedFromChartIds}
+          onToggle={handleChartFilterToggle}
         />
 
         {/* Welcome state for first-time users with no activities */}
