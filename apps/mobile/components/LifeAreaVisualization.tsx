@@ -65,6 +65,8 @@ interface LabelInfo {
   text: string;
   fontSize: number;
   inside: boolean;
+  /** Width in viewBox units for textLength (keeps text on one line on Android). */
+  textLength: number;
 }
 
 /**
@@ -78,7 +80,12 @@ function fitLabel(name: string, radius: number): LabelInfo {
     // Try full name inside
     const fullSize = availableWidth / (name.length * CHAR_WIDTH_RATIO);
     if (fullSize >= FONT_MIN) {
-      return { text: name, fontSize: Math.min(FONT_MAX, fullSize), inside: true };
+      return {
+        text: name,
+        fontSize: Math.min(FONT_MAX, fullSize),
+        inside: true,
+        textLength: availableWidth,
+      };
     }
 
     // Try first word inside
@@ -86,7 +93,12 @@ function fitLabel(name: string, radius: number): LabelInfo {
     if (firstWord.length < name.length) {
       const wordSize = availableWidth / (firstWord.length * CHAR_WIDTH_RATIO);
       if (wordSize >= FONT_MIN) {
-        return { text: firstWord, fontSize: Math.min(FONT_MAX, wordSize), inside: true };
+        return {
+          text: firstWord,
+          fontSize: Math.min(FONT_MAX, wordSize),
+          inside: true,
+          textLength: availableWidth,
+        };
       }
     }
   }
@@ -94,7 +106,13 @@ function fitLabel(name: string, radius: number): LabelInfo {
   // External label below the circle — use first word for long names
   const firstWord = name.split(/[\s\/\-]/)[0];
   const displayText = name.length > 12 ? firstWord : name;
-  return { text: displayText, fontSize: EXTERNAL_FONT, inside: false };
+  const externalWidth = Math.max(2 * radius, 0.25);
+  return {
+    text: displayText,
+    fontSize: EXTERNAL_FONT,
+    inside: false,
+    textLength: externalWidth,
+  };
 }
 
 export function LifeAreaVisualization({
@@ -185,6 +203,8 @@ export function LifeAreaVisualization({
                   fill="#ffffff"
                   fillOpacity={0.9}
                   fontWeight="600"
+                  textLength={label.textLength}
+                  lengthAdjust="spacingAndGlyphs"
                   onPress={() => onSelect(item.id)}
                 >
                   {label.text}
@@ -204,6 +224,8 @@ export function LifeAreaVisualization({
                 fontFamily={FONT_FAMILY}
                 fill={Colors.light.textSecondary}
                 fontWeight="500"
+                textLength={label.textLength}
+                lengthAdjust="spacingAndGlyphs"
                 onPress={() => onSelect(item.id)}
               >
                 {label.text}
