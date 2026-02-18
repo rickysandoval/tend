@@ -7,7 +7,7 @@
  */
 
 import type { LifeAreaGroup } from "./life-areas";
-import type { LifeAreaColor } from "@/constants/Colors";
+import { LifeAreaColors, type LifeAreaColor } from "@/constants/Colors";
 
 /** Number of days of touchpoints used to compute life-area weight. */
 export const TOUCHPOINT_WEIGHT_WINDOW_DAYS = 14;
@@ -102,6 +102,46 @@ export function lifeAreaGroupsToWeights(
       id: g.id,
       name: g.name,
       color: g.color,
+      weight,
+      touchpointCount,
+    };
+  });
+}
+
+/** Minimal activity shape for activity-level weight computation. */
+export interface ActivityForWeight {
+  id: string;
+  name: string;
+}
+
+/**
+ * Convert activities to per-activity weights for visualization (e.g. bubbles by activity in a life area).
+ * Same inverse-decay logic as life areas; assigns a color per activity by index for differentiation.
+ */
+export function activitiesToWeights(
+  activities: ActivityForWeight[],
+  options: {
+    touchpoints: TouchpointForWeight[];
+    now?: Date;
+    windowDays?: number;
+  }
+): Array<{ id: string; name: string; color: LifeAreaColor; weight: number; touchpointCount: number }> {
+  const { touchpoints, now = new Date(), windowDays = TOUCHPOINT_WEIGHT_WINDOW_DAYS } = options;
+  const cutoff = new Date(now);
+  cutoff.setUTCDate(cutoff.getUTCDate() - windowDays);
+  const cutoffIso = cutoff.toISOString();
+
+  return activities.map((activity, index) => {
+    const timestamps = touchpoints
+      .filter((tp) => tp.activityId === activity.id)
+      .map((tp) => tp.timestamp);
+    const weight = weightFromTouchpointTimestamps(timestamps, { now, windowDays });
+    const touchpointCount = timestamps.filter((ts) => ts >= cutoffIso).length;
+    const color = LifeAreaColors[index % LifeAreaColors.length];
+    return {
+      id: activity.id,
+      name: activity.name,
+      color,
       weight,
       touchpointCount,
     };

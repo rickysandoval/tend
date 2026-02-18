@@ -123,15 +123,15 @@ function truncateToFit(
 /**
  * Determine label text, font size, and placement (inside circle vs external above/below).
  *
- * 1. Empty (outline-only) circles always get an external label.
- * 2. Unless the circle is very small (radius < INSIDE_LABEL_MIN_R), render the label inside the circle.
+ * 1. Only very small circles (radius < INSIDE_LABEL_MIN_R) get an external label.
+ * 2. Otherwise render the label inside the circle (including empty/outline-only circles).
  * 3. Font size is chosen to fit the label, clamped to FONT_MIN (readable) and FONT_MAX.
  * 4. If the label is too long to fit at the readable minimum, it is truncated with ellipsis inside the circle.
  */
-function fitLabel(name: string, radius: number, empty?: boolean): LabelInfo {
+function fitLabel(name: string, radius: number, _empty?: boolean): LabelInfo {
   const availableWidth = 2 * radius * LABEL_WIDTH_FRACTION;
 
-  if (empty || radius < INSIDE_LABEL_MIN_R) {
+  if (radius < INSIDE_LABEL_MIN_R) {
     const firstWord = name.split(/[\s\/\-]/)[0];
     const displayText = name.length > 12 ? firstWord : name;
     return {
@@ -274,6 +274,7 @@ export function LifeAreaVisualization({
       name: item.name,
       text: label.text,
       inside: label.inside,
+      empty: item.empty === true,
       px,
       py,
       fontSizePx,
@@ -366,7 +367,9 @@ export function LifeAreaVisualization({
                   styles.labelText,
                   {
                     fontSize: layout.fontSizePx,
-                    color: layout.inside ? "#ffffff" : Colors.light.textSecondary,
+                    color: layout.inside
+                      ? (layout.empty ? "#6b7280" : "#ffffff")
+                      : Colors.light.textSecondary,
                     fontWeight: layout.inside ? "600" : "500",
                   },
                 ]}

@@ -24,7 +24,10 @@ import { useLifeArea } from "@/hooks/use-life-areas";
 import { useActivities } from "@/hooks/use-activities";
 import { listTouchpoints } from "@/lib/api/touchpoints";
 import { ActivityCard } from "@/components/ActivityCard";
+import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
+import { activitiesToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
+import { packCircles } from "@/lib/circle-packing";
 import type { Activity, ActivityState, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
 
 // ─── State section config ─────────────────────────────
@@ -114,6 +117,56 @@ export default function LifeAreaDetailScreen() {
         activityId: tp.activityId,
       }));
   }, [touchpointsQuery.data, activityIds, activityNameById]);
+
+  const activeActivities = useMemo(
+    () => activities.filter((a) => a.state === "active"),
+    [activities]
+  );
+
+  // Activity-level bubble viz: same as overview but circles = active activities in this area. Only when >1 active.
+  const activityVizItems = useMemo(() => {
+    if (activeActivities.length <= 1) return [];
+    const activeIds = new Set(activeActivities.map((a) => a.id));
+    const allTouchpoints = touchpointsQuery.data?.data ?? [];
+    const cutoff = new Date();
+    cutoff.setUTCDate(cutoff.getUTCDate() - TOUCHPOINT_WEIGHT_WINDOW_DAYS);
+    const cutoffIso = cutoff.toISOString();
+    const touchpointsForWeight = allTouchpoints
+      .filter((tp) => activeIds.has(tp.activityId) && tp.timestamp >= cutoffIso)
+      .map((tp) => ({ activityId: tp.activityId, timestamp: tp.timestamp }));
+    const weights = activitiesToWeights(
+      activeActivities.map((a) => ({ id: a.id, name: a.name })),
+      { touchpoints: touchpointsForWeight }
+    );
+    const minR = 0.15;
+    const maxR = 0.65;
+    const minREmpty = 0.11;
+    const scaled = weights.map((w) => Math.sqrt(w.weight));
+    const scaleMin = Math.min(...scaled);
+    const scaleMax = Math.max(...scaled);
+    const scaleRange = scaleMax - scaleMin;
+    const radii = weights.map((w) => {
+      if (w.weight === 0) return minREmpty;
+      const s = Math.sqrt(w.weight);
+      const t = scaleRange === 0 ? 0.5 : (s - scaleMin) / scaleRange;
+      return minR + t * (maxR - minR);
+    });
+    const packed = packCircles(radii, {
+      maxRadius: 1.5,
+      padding: 0.01,
+      repulsionIterations: 12,
+    });
+    const overlapFactor = 0.99;
+    return weights.map((w, i) => ({
+      id: w.id,
+      name: w.name,
+      color: w.color,
+      x: packed[i].x,
+      y: packed[i].y,
+      r: packed[i].r * overlapFactor,
+      empty: w.weight === 0,
+    }));
+  }, [activeActivities, touchpointsQuery.data?.data]);
 
   const color = useMemo(
     () => resolveLifeAreaColor(lifeArea),
@@ -257,6 +310,21 @@ export default function LifeAreaDetailScreen() {
         ) : null}
 
         {/* ════════════════════════════════════════════
+            ACTIVITY BUBBLES (when more than one activity)
+            ════════════════════════════════════════════ */}
+        {activityVizItems.length > 0 ? (
+          <View style={styles.vizSection}>
+            <LifeAreaVisualization
+              items={activityVizItems}
+              onSelect={(activityId) => {
+                if (activityId) router.push(`/thread/${activityId}`);
+              }}
+              subtitle={`${lifeArea.name} at a glance`}
+            />
+          </View>
+        ) : null}
+
+        {/* ════════════════════════════════════════════
             ACTIVITIES BY STATE
             ════════════════════════════════════════════ */}
         {totalActivities === 0 ? (
@@ -351,6 +419,12 @@ const styles = StyleSheet.create({
 
   // ─── Recent Activity (timeline style) ────────────────
   recentSection: {
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.depthVerticalPadding,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.borderLight,
+  },
+  vizSection: {
     paddingHorizontal: Spacing.screenPadding,
     paddingTop: Spacing.depthVerticalPadding,
     borderTopWidth: 1,
