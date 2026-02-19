@@ -4,7 +4,6 @@ import {
   DomainTransitionError,
   type ThreadState,
   validateThreadName,
-  validateCategory,
 } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
@@ -56,12 +55,12 @@ export async function threadRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // ── Create thread ──────────────────────
-  app.post<{ Body: { name: string; state: string; category?: string; lifeAreaId?: string; gentleIntervalDays?: number } }>(
+  app.post<{ Body: { name: string; state: string; lifeAreaId?: string; gentleIntervalDays?: number } }>(
     "/threads",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { name, state, category, lifeAreaId, gentleIntervalDays } = request.body;
+      const { name, state, lifeAreaId, gentleIntervalDays } = request.body;
 
       if (!state) {
         return reply.status(400).send(badRequest("state is required."));
@@ -69,10 +68,6 @@ export async function threadRoutes(app: FastifyInstance): Promise<void> {
       const nameResult = validateThreadName(name ?? "");
       if (!nameResult.ok) {
         return reply.status(400).send(badRequest(nameResult.error));
-      }
-      const categoryResult = validateCategory(category);
-      if (!categoryResult.ok) {
-        return reply.status(400).send(badRequest(categoryResult.error));
       }
 
       const validStates: ThreadState[] = ["idea", "active", "completed", "archived"];
@@ -85,7 +80,6 @@ export async function threadRoutes(app: FastifyInstance): Promise<void> {
         name: nameResult.value,
         state,
       };
-      if (categoryResult.value !== "") insertData.category = categoryResult.value;
       if (lifeAreaId !== undefined) insertData.life_area_id = lifeAreaId;
       if (gentleIntervalDays !== undefined) insertData.gentle_interval_days = gentleIntervalDays;
 
@@ -129,25 +123,20 @@ export async function threadRoutes(app: FastifyInstance): Promise<void> {
   // ── Update thread ──────────────────────
   app.patch<{
     Params: { threadId: string };
-    Body: { name?: string; category?: string; lifeAreaId?: string | null; gentleIntervalDays?: number };
+    Body: { name?: string; lifeAreaId?: string | null; gentleIntervalDays?: number };
   }>(
     "/threads/:threadId",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
       const { threadId } = request.params;
-      const { name, category, lifeAreaId, gentleIntervalDays } = request.body;
+      const { name, lifeAreaId, gentleIntervalDays } = request.body;
 
       const updateData: Record<string, unknown> = {};
       if (name !== undefined) {
         const r = validateThreadName(name);
         if (!r.ok) return reply.status(400).send(badRequest(r.error));
         updateData.name = r.value;
-      }
-      if (category !== undefined) {
-        const r = validateCategory(category);
-        if (!r.ok) return reply.status(400).send(badRequest(r.error));
-        updateData.category = r.value === "" ? null : r.value;
       }
       if (lifeAreaId !== undefined) updateData.life_area_id = lifeAreaId;
       if (gentleIntervalDays !== undefined) updateData.gentle_interval_days = gentleIntervalDays;

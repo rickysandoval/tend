@@ -18,19 +18,19 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
 import { isGentlyInactive } from "@/lib/thread-helpers";
-import type { Activity, LifeArea } from "@/lib/api/types";
+import type { Thread, LifeArea } from "@/lib/api/types";
 
 interface WhatsNextSectionProps {
-  activities: Activity[];
+  activities: Thread[];
   lifeAreas?: LifeArea[];
 }
 
 interface QuietArea {
   areaName: string;
-  activities: Activity[];
+  activities: Thread[];
   accentColor: string;
   /** For single-activity areas, use activity name as display name */
-  isSingleActivity: boolean;
+  isSingleThread: boolean;
 }
 
 function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): string {
@@ -48,9 +48,9 @@ function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): s
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Show if (A) has nudges and is past nudge time, or (B) untouched 30+ days. */
-function isQuietForWhatsNext(activity: Activity, now: Date): boolean {
-  if (isGentlyInactive(activity, now)) return true;
-  const baseline = activity.lastTouchedAt ?? activity.createdAt;
+function isQuietForWhatsNext(thread: Thread, now: Date): boolean {
+  if (isGentlyInactive(thread, now)) return true;
+  const baseline = thread.lastTouchedAt ?? thread.createdAt;
   return now.getTime() - new Date(baseline).getTime() > THIRTY_DAYS_MS;
 }
 
@@ -60,7 +60,7 @@ function isQuietForWhatsNext(activity: Activity, now: Date): boolean {
  * Uses lifeAreaId for consistent color mapping.
  */
 function getQuietAreas(
-  activities: Activity[],
+  activities: Thread[],
   lifeAreas: LifeArea[],
   now: Date = new Date()
 ): { quietAreas: QuietArea[]; hasLifeAreas: boolean } {
@@ -76,7 +76,7 @@ function getQuietAreas(
     };
   }
 
-  const groupMap = new Map<string | null, Activity[]>();
+  const groupMap = new Map<string | null, Thread[]>();
   for (const a of untouched) {
     const key = a.lifeAreaId ?? null;
     const existing = groupMap.get(key);
@@ -98,7 +98,7 @@ function getQuietAreas(
       areaName,
       activities: areaActivities,
       accentColor: color.accent,
-      isSingleActivity: areaActivities.length === 1,
+      isSingleThread: areaActivities.length === 1,
     });
   }
 
@@ -146,7 +146,7 @@ export function WhatsNextSection({
 
       {quietAreas.map((area) => (
         <View key={area.areaName} style={styles.areaGroup}>
-          {area.isSingleActivity ? (
+          {area.isSingleThread ? (
             <Pressable
               style={({ pressed }) => [
                 styles.chip,
@@ -220,7 +220,7 @@ function WhatsNextFallback({
   activities,
   onPress,
 }: {
-  activities: Activity[];
+  activities: Thread[];
   onPress: (id: string) => void;
 }) {
   const now = new Date();

@@ -45,7 +45,7 @@ import {
   type LifeAreaGroup,
 } from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/thread-helpers";
-import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
+import type { Thread, ThreadState, LifeArea } from "@/lib/api/types";
 
 interface CreateThreadSheetProps {
   visible: boolean;
@@ -65,15 +65,15 @@ export function CreateThreadSheet({
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
   const activitiesQuery = useThreads();
-  const allActivities: Activity[] = activitiesQuery.data?.data ?? [];
+  const allThreads: Thread[] = activitiesQuery.data?.data ?? [];
   // Show active activities first, then ideas — skip completed/archived
-  const touchableActivities = allActivities.filter(
+  const touchableThreads = allThreads.filter(
     (a) => a.state === "active" || a.state === "idea"
   );
-  const canLogTouch = touchableActivities.length > 0;
+  const canLogTouch = touchableThreads.length > 0;
 
   const [step, setStep] = useState<Step>("choose");
-  const [selectedState, setSelectedState] = useState<ActivityState>("active");
+  const [selectedState, setSelectedState] = useState<ThreadState>("active");
   const [name, setName] = useState("");
   const [selectedLifeAreaId, setSelectedLifeAreaId] = useState<string | undefined>(undefined);
   const [newAreaName, setNewAreaName] = useState("");
@@ -81,20 +81,20 @@ export function CreateThreadSheet({
   const [error, setError] = useState<string | null>(null);
 
   // Touch logging state
-  const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
+  const [selectedThread, setSelectedThread] = useState<Thread | null>(null);
   const [touchNote, setTouchNote] = useState("");
   const [showNoteInput, setShowNoteInput] = useState(false);
-  const [activitySearch, setActivitySearch] = useState("");
+  const [threadSearch, setThreadSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
 
   // Filter by search, group by life area, sort alphabetically within each group
-  const filteredAndGrouped = useMemo((): (LifeAreaGroup & { activities: Activity[] })[] => {
-    const searchLower = activitySearch.toLowerCase().trim();
+  const filteredAndGrouped = useMemo((): (LifeAreaGroup & { activities: Thread[] })[] => {
+    const searchLower = threadSearch.toLowerCase().trim();
     const filtered = searchLower
-      ? touchableActivities.filter((a) =>
+      ? touchableThreads.filter((a) =>
           a.name.toLowerCase().includes(searchLower)
         )
-      : touchableActivities;
+      : touchableThreads;
     const groups = groupActivitiesByLifeArea(filtered, lifeAreas);
     return groups.map((g: LifeAreaGroup) => ({
       ...g,
@@ -102,12 +102,12 @@ export function CreateThreadSheet({
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
       ),
     }));
-  }, [touchableActivities, activitySearch, lifeAreas]);
+  }, [touchableThreads, threadSearch, lifeAreas]);
 
   const nameInputRef = useRef<TextInput>(null);
   const newAreaInputRef = useRef<TextInput>(null);
   const touchNoteInputRef = useRef<TextInput>(null);
-  const activitySearchRef = useRef<TextInput>(null);
+  const threadSearchRef = useRef<TextInput>(null);
   const slideAnim = useRef(new Animated.Value(0)).current;
 
   // Animate in when visible
@@ -144,11 +144,11 @@ export function CreateThreadSheet({
     }
   }, [showNewAreaInput]);
 
-  // Auto-focus activity search when entering pick step
+  // Auto-focus thread search when entering pick step
   useEffect(() => {
     if (step === "pick-activity") {
       const timer = setTimeout(() => {
-        activitySearchRef.current?.focus();
+        threadSearchRef.current?.focus();
       }, 100);
       return () => clearTimeout(timer);
     }
@@ -172,10 +172,10 @@ export function CreateThreadSheet({
     setNewAreaName("");
     setShowNewAreaInput(false);
     setError(null);
-    setSelectedActivity(null);
+    setSelectedThread(null);
     setTouchNote("");
     setShowNoteInput(false);
-    setActivitySearch("");
+    setThreadSearch("");
     createThread.reset();
     createTouchpoint.reset();
   }, [createThread, createTouchpoint]);
@@ -185,7 +185,7 @@ export function CreateThreadSheet({
     onClose();
   }, [resetState, onClose]);
 
-  const handleChoose = useCallback((state: ActivityState) => {
+  const handleChoose = useCallback((state: ThreadState) => {
     setSelectedState(state);
     setStep("name");
   }, []);
@@ -287,16 +287,16 @@ export function CreateThreadSheet({
 
   // ─── Touch Logging Handlers ───────────────────────
 
-  const handlePickActivity = useCallback((activity: Activity) => {
-    setSelectedActivity(activity);
+  const handlePickThread = useCallback((thread: Thread) => {
+    setSelectedThread(thread);
     setStep("touch-action");
   }, []);
 
   const handleQuickTouch = useCallback(() => {
-    if (!selectedActivity) return;
+    if (!selectedThread) return;
     createTouchpoint.mutate(
       {
-        threadId: selectedActivity.id,
+        threadId: selectedThread.id,
         timestamp: new Date().toISOString(),
         source: "mva",
       },
@@ -305,10 +305,10 @@ export function CreateThreadSheet({
         onError: (err) => setError(err.message || "Couldn't log touch — try again"),
       }
     );
-  }, [selectedActivity, createTouchpoint, handleClose]);
+  }, [selectedThread, createTouchpoint, handleClose]);
 
   const handleTouchWithNote = useCallback(() => {
-    if (!selectedActivity) return;
+    if (!selectedThread) return;
     const trimmedNote = touchNote.trim();
     if (!trimmedNote) {
       setError("Add a note or use Quick Touch instead");
@@ -316,7 +316,7 @@ export function CreateThreadSheet({
     }
     createTouchpoint.mutate(
       {
-        threadId: selectedActivity.id,
+        threadId: selectedThread.id,
         timestamp: new Date().toISOString(),
         note: trimmedNote,
         source: "manual",
@@ -326,7 +326,7 @@ export function CreateThreadSheet({
         onError: (err) => setError(err.message || "Couldn't log touch — try again"),
       }
     );
-  }, [selectedActivity, touchNote, createTouchpoint, handleClose]);
+  }, [selectedThread, touchNote, createTouchpoint, handleClose]);
 
   const translateY = slideAnim.interpolate({
     inputRange: [0, 1],
@@ -607,7 +607,7 @@ export function CreateThreadSheet({
             <View style={[styles.stepContainer, styles.pickActivityStep]}>
               <Text style={styles.title}>Which thread?</Text>
 
-              {touchableActivities.length === 0 ? (
+              {touchableThreads.length === 0 ? (
                 <View style={styles.emptyPickerContainer}>
                   <Text style={styles.emptyPickerText}>
                     No active threads yet
@@ -632,21 +632,21 @@ export function CreateThreadSheet({
                       style={styles.searchIcon}
                     />
                     <TextInput
-                      ref={activitySearchRef}
+                      ref={threadSearchRef}
                       style={styles.searchInput}
                       placeholder="Search threads…"
                       placeholderTextColor={Colors.light.textMuted}
-                      value={activitySearch}
-                      onChangeText={setActivitySearch}
+                      value={threadSearch}
+                      onChangeText={setThreadSearch}
                       onFocus={() => setSearchFocused(true)}
                       onBlur={() => setSearchFocused(false)}
                       returnKeyType="done"
                       autoCapitalize="none"
                       autoCorrect={false}
                     />
-                    {activitySearch ? (
+                    {threadSearch ? (
                       <Pressable
-                        onPress={() => setActivitySearch("")}
+                        onPress={() => setThreadSearch("")}
                         hitSlop={8}
                         style={styles.searchClear}
                       >
@@ -682,7 +682,7 @@ export function CreateThreadSheet({
                                 styles.activityPickerItem,
                                 pressed && styles.activityPickerItemPressed,
                               ]}
-                              onPress={() => handlePickActivity(activity)}
+                              onPress={() => handlePickThread(activity)}
                               accessibilityRole="button"
                               accessibilityLabel={`Select ${activity.name}`}
                             >
@@ -706,7 +706,7 @@ export function CreateThreadSheet({
                       (g) => g.activities.length === 0
                     ) ? (
                       <Text style={styles.noResultsText}>
-                        No threads matching "{activitySearch}"
+                        No threads matching "{threadSearch}"
                       </Text>
                     ) : null}
                   </ScrollView>
@@ -716,7 +716,7 @@ export function CreateThreadSheet({
               <Pressable
                 style={styles.cancelButton}
                 onPress={() => {
-                  setActivitySearch("");
+                  setThreadSearch("");
                   setStep("choose");
                 }}
               >
@@ -726,12 +726,12 @@ export function CreateThreadSheet({
           ) : null}
 
           {/* ─── Step: Touch action (quick / note) ───── */}
-          {step === "touch-action" && selectedActivity ? (
+          {step === "touch-action" && selectedThread ? (
             <View style={styles.stepContainer}>
-              <Text style={styles.title}>{selectedActivity.name}</Text>
+              <Text style={styles.title}>{selectedThread.name}</Text>
               <Text style={styles.touchSubtext}>
-                {selectedActivity.lastTouchedAt
-                  ? `Last touched ${formatLastTouched(selectedActivity.lastTouchedAt)}`
+                {selectedThread.lastTouchedAt
+                  ? `Last touched ${formatLastTouched(selectedThread.lastTouchedAt)}`
                   : "No touch history yet"}
               </Text>
 
@@ -796,11 +796,11 @@ export function CreateThreadSheet({
               <Pressable
                 style={styles.cancelButton}
                 onPress={() => {
-                  setSelectedActivity(null);
+                  setSelectedThread(null);
                   setTouchNote("");
                   setShowNoteInput(false);
                   setError(null);
-                  setActivitySearch("");
+                  setThreadSearch("");
                   setStep("pick-activity");
                 }}
               >

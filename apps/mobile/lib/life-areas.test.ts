@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LifeArea } from "@tldr/domain";
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 import {
   getLifeAreaColor,
   resolveLifeAreaColor,
@@ -11,11 +11,11 @@ import { LifeAreaColors } from "@/constants/Colors";
 
 // ─── Test Helpers ─────────────────────────────────
 
-function makeActivity(overrides: Partial<Activity> = {}): Activity {
+function makeThread(overrides: Partial<Thread> = {}): Thread {
   return {
     id: "test-id",
     userId: "user-1",
-    name: "Test Activity",
+    name: "Test Thread",
     state: "active",
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
@@ -115,9 +115,9 @@ describe("groupActivitiesByLifeArea", () => {
       makeLifeArea({ id: "la-2", name: "Health", color: "sage" }),
     ];
     const activities = [
-      makeActivity({ id: "1", lifeAreaId: "la-1" }),
-      makeActivity({ id: "2", lifeAreaId: "la-1" }),
-      makeActivity({ id: "3", lifeAreaId: "la-2" }),
+      makeThread({ id: "1", lifeAreaId: "la-1" }),
+      makeThread({ id: "2", lifeAreaId: "la-1" }),
+      makeThread({ id: "3", lifeAreaId: "la-2" }),
     ];
 
     const groups = groupActivitiesByLifeArea(activities, lifeAreas);
@@ -135,8 +135,8 @@ describe("groupActivitiesByLifeArea", () => {
   it("puts uncategorized activities under 'Other'", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music" })];
     const activities = [
-      makeActivity({ id: "1", lifeAreaId: undefined }),
-      makeActivity({ id: "2", lifeAreaId: "la-1" }),
+      makeThread({ id: "1", lifeAreaId: undefined }),
+      makeThread({ id: "2", lifeAreaId: "la-1" }),
     ];
 
     const groups = groupActivitiesByLifeArea(activities, lifeAreas);
@@ -155,10 +155,10 @@ describe("groupActivitiesByLifeArea", () => {
       makeLifeArea({ id: "la-3", name: "Music" }),
     ];
     const activities = [
-      makeActivity({ id: "1", lifeAreaId: "la-1" }),
-      makeActivity({ id: "2", lifeAreaId: undefined }),
-      makeActivity({ id: "3", lifeAreaId: "la-2" }),
-      makeActivity({ id: "4", lifeAreaId: "la-3" }),
+      makeThread({ id: "1", lifeAreaId: "la-1" }),
+      makeThread({ id: "2", lifeAreaId: undefined }),
+      makeThread({ id: "3", lifeAreaId: "la-2" }),
+      makeThread({ id: "4", lifeAreaId: "la-3" }),
     ];
 
     const groups = groupActivitiesByLifeArea(activities, lifeAreas);
@@ -171,17 +171,17 @@ describe("groupActivitiesByLifeArea", () => {
   it("computes lastTouchedAt as the most recent across area activities", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music" })];
     const activities = [
-      makeActivity({
+      makeThread({
         id: "1",
         lifeAreaId: "la-1",
         lastTouchedAt: "2026-02-01T00:00:00Z",
       }),
-      makeActivity({
+      makeThread({
         id: "2",
         lifeAreaId: "la-1",
         lastTouchedAt: "2026-02-10T00:00:00Z",
       }),
-      makeActivity({
+      makeThread({
         id: "3",
         lifeAreaId: "la-1",
         lastTouchedAt: undefined,
@@ -197,7 +197,7 @@ describe("groupActivitiesByLifeArea", () => {
   it("returns undefined lastTouchedAt when no activities have been touched", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music" })];
     const activities = [
-      makeActivity({ id: "1", lifeAreaId: "la-1", lastTouchedAt: undefined }),
+      makeThread({ id: "1", lifeAreaId: "la-1", lastTouchedAt: undefined }),
     ];
 
     const groups = groupActivitiesByLifeArea(activities, lifeAreas);
@@ -205,7 +205,7 @@ describe("groupActivitiesByLifeArea", () => {
   });
 
   it("assigns 'Other' the first palette color (stable default)", () => {
-    const activities = [makeActivity({ id: "1", lifeAreaId: undefined })];
+    const activities = [makeThread({ id: "1", lifeAreaId: undefined })];
     const groups = groupActivitiesByLifeArea(activities);
     const other = groups.find((g) => g.isUncategorized)!;
 
@@ -215,7 +215,7 @@ describe("groupActivitiesByLifeArea", () => {
 
   it("uses stored color from life area entity", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music", color: "ocean" })];
-    const activities = [makeActivity({ id: "1", lifeAreaId: "la-1" })];
+    const activities = [makeThread({ id: "1", lifeAreaId: "la-1" })];
 
     const groups = groupActivitiesByLifeArea(activities, lifeAreas);
     expect("name" in groups[0].color && groups[0].color.name).toBe("ocean");

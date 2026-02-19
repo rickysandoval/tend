@@ -22,7 +22,7 @@ import {
   type LifeAreaGroup,
 } from "@/lib/life-areas";
 import type {
-  Activity,
+  Thread,
   LifeArea,
   LifeAreaListResponse,
   LifeAreaResponse,
@@ -111,7 +111,7 @@ export function useUpdateLifeArea() {
 export function useActivitiesByLifeArea() {
   const threadQuery = useThreads({ limit: 100 }); // all states, enough for overview/all-threads
   const lifeAreaQuery = useLifeAreas();
-  const activities: Activity[] = threadQuery.data?.data ?? [];
+  const activities: Thread[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
@@ -142,7 +142,7 @@ export function useActivitiesByLifeArea() {
 export function useActiveActivitiesByLifeArea() {
   const threadQuery = useActiveThreads();
   const lifeAreaQuery = useLifeAreas();
-  const activities: Activity[] = threadQuery.data?.data ?? [];
+  const activities: Thread[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
@@ -172,7 +172,7 @@ export function useActiveActivitiesByLifeArea() {
 export function useShelfActivitiesByLifeArea() {
   const threadQuery = useShelfThreads();
   const lifeAreaQuery = useLifeAreas();
-  const activities: Activity[] = threadQuery.data?.data ?? [];
+  const activities: Thread[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(

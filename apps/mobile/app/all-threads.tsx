@@ -24,11 +24,11 @@ import { useActivitiesByLifeArea } from "@/hooks/use-life-areas";
 import { groupActivitiesByLifeArea } from "@/lib/life-areas";
 import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/thread-helpers";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
-import type { Activity, ActivityState } from "@/lib/api/types";
+import type { Thread, ThreadState } from "@/lib/api/types";
 
 // ─── Filter Chip Definitions ─────────────────────────
 
-type FilterValue = "all" | ActivityState;
+type FilterValue = "all" | ThreadState;
 
 interface FilterChip {
   label: string;
@@ -45,14 +45,14 @@ const FILTER_CHIPS: FilterChip[] = [
 
 // ─── State Badge Styles ──────────────────────────────
 
-const STATE_BADGE_COLORS: Record<ActivityState, string> = {
+const STATE_BADGE_COLORS: Record<ThreadState, string> = {
   active: Colors.light.statusActive,
   idea: Colors.light.statusIdea,
   completed: Colors.light.statusCompleted,
   archived: Colors.light.statusArchived,
 };
 
-const STATE_LABELS: Record<ActivityState, string> = {
+const STATE_LABELS: Record<ThreadState, string> = {
   active: "Active",
   idea: "Idea",
   completed: "Completed",
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.xs,
   },
 
-  // ─── Activity Card (internal type still Activity) ────────────────
+  // ─── Thread Card ────────────────
   activityCard: {
     backgroundColor: Colors.light.surface,
     borderRadius: Spacing.cardRadius,

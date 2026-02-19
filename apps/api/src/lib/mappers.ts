@@ -62,7 +62,6 @@ export function mapThread(row: ThreadRow): Thread {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-  if (row.category != null) result.category = row.category;
   if (row.life_area_id != null) result.lifeAreaId = row.life_area_id;
   if (row.last_touched_at != null) result.lastTouchedAt = row.last_touched_at;
   if (row.gentle_interval_days != null) result.gentleIntervalDays = row.gentle_interval_days;

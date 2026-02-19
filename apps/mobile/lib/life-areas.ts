@@ -13,7 +13,7 @@
  */
 
 import type { LifeArea } from "@tldr/domain";
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 import { LifeAreaColors, type LifeAreaColor } from "@/constants/Colors";
 import { isValidHex, normalizeHex, hexToTint } from "@/lib/color-utils";
 
@@ -34,7 +34,7 @@ export interface LifeAreaGroup {
   /** Resolved color (palette or custom hex) for section headers, borders, badges */
   color: ResolvedLifeAreaColor;
   /** Activities in this area */
-  activities: Activity[];
+  activities: Thread[];
   /** Number of activities */
   activityCount: number;
   /** Most recent touch across all activities in this area */
@@ -103,7 +103,7 @@ export function resolveLifeAreaColor(lifeArea?: LifeArea): ResolvedLifeAreaColor
  * @returns Array of LifeAreaGroup objects, sorted with "Other" last
  */
 export function groupActivitiesByLifeArea(
-  activities: Activity[],
+  activities: Thread[],
   lifeAreas: LifeArea[] = []
 ): LifeAreaGroup[] {
   // Build a lookup map: id → LifeArea
@@ -113,7 +113,7 @@ export function groupActivitiesByLifeArea(
   }
 
   // Group activities by lifeAreaId (null → "Other")
-  const groupMap = new Map<string | null, Activity[]>();
+  const groupMap = new Map<string | null, Thread[]>();
 
   for (const activity of activities) {
     const key = activity.lifeAreaId ?? null;
@@ -185,7 +185,7 @@ export function groupActivitiesByLifeArea(
  * Get the most recent `lastTouchedAt` from a set of activities.
  * Returns undefined if none have been touched.
  */
-function getMostRecentTouch(activities: Activity[]): string | undefined {
+function getMostRecentTouch(activities: Thread[]): string | undefined {
   let latest: string | undefined;
   for (const a of activities) {
     if (!a.lastTouchedAt) continue;

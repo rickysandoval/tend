@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   LIMITS,
   validateThreadName,
-  validateCategory,
   validateObjectiveLabel,
   validateTouchpointNote,
   validateLifeAreaName,
@@ -28,20 +27,6 @@ describe("validation", () => {
       const result = validateThreadName("a".repeat(LIMITS.threadName.max + 1));
       expect(result.ok).toBe(false);
       expect((result as { error: string }).error).toContain("500");
-    });
-  });
-
-  describe("validateCategory", () => {
-    it("accepts undefined or empty", () => {
-      expect(validateCategory(undefined)).toEqual({ ok: true, value: "" });
-      expect(validateCategory("")).toEqual({ ok: true, value: "" });
-    });
-    it("accepts within max and trims", () => {
-      expect(validateCategory("  Health  ")).toEqual({ ok: true, value: "Health" });
-    });
-    it("rejects over max", () => {
-      const result = validateCategory("a".repeat(LIMITS.category.max + 1));
-      expect(result.ok).toBe(false);
     });
   });
 

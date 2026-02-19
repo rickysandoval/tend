@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 import {
   formatLastTouched,
   isGentlyInactive,
@@ -8,12 +8,12 @@ import {
 
 // ─── Test Helpers ─────────────────────────────────
 
-/** Build a minimal Activity for testing. */
-function makeActivity(overrides: Partial<Activity> = {}): Activity {
+/** Build a minimal Thread for testing. */
+function makeThread(overrides: Partial<Thread> = {}): Thread {
   return {
     id: "test-id",
     userId: "user-1",
-    name: "Test Activity",
+    name: "Test Thread",
     state: "active",
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
@@ -102,82 +102,82 @@ describe("isGentlyInactive", () => {
   const now = new Date("2026-02-11T12:00:00Z");
 
   it("returns false when gentleIntervalDays is undefined (No nudges)", () => {
-    const activity = makeActivity({ lastTouchedAt: undefined });
-    expect(isGentlyInactive(activity, now)).toBe(false);
+    const thread = makeThread({ lastTouchedAt: undefined });
+    expect(isGentlyInactive(thread, now)).toBe(false);
   });
 
   it("returns false when gentleIntervalDays is null (No nudges)", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-01-01T00:00:00Z",
       gentleIntervalDays: undefined,
     });
-    expect(isGentlyInactive(activity, now)).toBe(false);
+    expect(isGentlyInactive(thread, now)).toBe(false);
   });
 
   it("uses createdAt as baseline when lastTouchedAt is undefined", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: undefined,
       createdAt: "2026-02-08T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    expect(isGentlyInactive(activity, now)).toBe(false);
+    expect(isGentlyInactive(thread, now)).toBe(false);
   });
 
   it("returns true when createdAt exceeds interval and no touchpoints", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: undefined,
       createdAt: "2026-02-01T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    expect(isGentlyInactive(activity, now)).toBe(true);
+    expect(isGentlyInactive(thread, now)).toBe(true);
   });
 
   it("returns false when touched within explicit interval", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-02-06T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    expect(isGentlyInactive(activity, now)).toBe(false);
+    expect(isGentlyInactive(thread, now)).toBe(false);
   });
 
   it("returns true when touched beyond explicit interval", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-02-01T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    expect(isGentlyInactive(activity, now)).toBe(true);
+    expect(isGentlyInactive(thread, now)).toBe(true);
   });
 
   it("respects custom gentleIntervalDays", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-02-06T12:00:00Z",
       gentleIntervalDays: 3,
     });
-    expect(isGentlyInactive(activity, now)).toBe(true);
+    expect(isGentlyInactive(thread, now)).toBe(true);
   });
 
   it("respects long gentleIntervalDays (30 days)", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-01-20T12:00:00Z",
       gentleIntervalDays: 30,
     });
-    expect(isGentlyInactive(activity, now)).toBe(false);
+    expect(isGentlyInactive(thread, now)).toBe(false);
   });
 
   it("returns false when touched exactly at the threshold boundary", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-02-04T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    expect(isGentlyInactive(activity, now)).toBe(false);
+    expect(isGentlyInactive(thread, now)).toBe(false);
   });
 
   it("returns true when touched just past the threshold", () => {
-    const activity = makeActivity({
+    const thread = makeThread({
       lastTouchedAt: "2026-02-04T11:59:59Z",
       gentleIntervalDays: 7,
     });
-    expect(isGentlyInactive(activity, now)).toBe(true);
+    expect(isGentlyInactive(thread, now)).toBe(true);
   });
 });
 
@@ -193,17 +193,17 @@ describe("categorizeActiveThreads", () => {
   });
 
   it("separates recently active from gently inactive", () => {
-    const recent = makeActivity({
+    const recent = makeThread({
       id: "recent",
       lastTouchedAt: "2026-02-10T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    const inactive = makeActivity({
+    const inactive = makeThread({
       id: "inactive",
       lastTouchedAt: "2026-02-01T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    const neverTouched = makeActivity({
+    const neverTouched = makeThread({
       id: "never",
       lastTouchedAt: undefined,
     });
@@ -221,7 +221,7 @@ describe("categorizeActiveThreads", () => {
   });
 
   it("treats threads with no interval as never quiet", () => {
-    const old = makeActivity({
+    const old = makeThread({
       id: "old-no-interval",
       lastTouchedAt: "2025-01-01T00:00:00Z",
     });

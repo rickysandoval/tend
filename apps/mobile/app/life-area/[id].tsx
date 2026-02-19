@@ -30,12 +30,12 @@ import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import { activitiesToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
 import { packCircles } from "@/lib/circle-packing";
-import type { Activity, ActivityState, LifeArea, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
+import type { Thread, ThreadState, LifeArea, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
 
 // ─── State section config ─────────────────────────────
 
 interface StateSection {
-  state: ActivityState;
+  state: ThreadState;
   label: string;
 }
 
@@ -46,7 +46,7 @@ const STATE_SECTIONS: StateSection[] = [
   { state: "archived", label: "Archived" },
 ];
 
-const STATE_BADGE_COLORS: Record<ActivityState, string> = {
+const STATE_BADGE_COLORS: Record<ThreadState, string> = {
   active: Colors.light.statusActive,
   idea: Colors.light.statusIdea,
   completed: Colors.light.statusCompleted,
@@ -81,7 +81,7 @@ export default function LifeAreaDetailScreen() {
 
   const lifeArea = lifeAreaQuery.data?.data;
   const lifeAreas: LifeArea[] = lifeAreasQuery.data?.data ?? [];
-  const activities: Activity[] = activitiesQuery.data?.data ?? [];
+  const activities: Thread[] = activitiesQuery.data?.data ?? [];
 
   // Build a set of activity IDs for filtering touchpoints
   const activityIds = useMemo(
@@ -183,7 +183,7 @@ export default function LifeAreaDetailScreen() {
 
   // Group activities by state
   const groupedByState = useMemo(() => {
-    const groups: Record<ActivityState, Activity[]> = {
+    const groups: Record<ThreadState, Thread[]> = {
       active: [],
       idea: [],
       completed: [],

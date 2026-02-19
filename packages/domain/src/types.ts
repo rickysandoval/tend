@@ -8,8 +8,6 @@ export interface Thread {
   id: string;
   userId: string;
   name: string;
-  /** @deprecated Use lifeAreaId instead. Kept for backward compatibility during transition. */
-  category?: string;
   /** References a LifeArea entity. Null/undefined means uncategorized ("Other"). */
   lifeAreaId?: string;
   state: ThreadState;

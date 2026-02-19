@@ -14,7 +14,7 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -22,7 +22,7 @@ import { Spacing } from "@/constants/Spacing";
 import { formatLastTouched } from "@/lib/thread-helpers";
 
 interface QuietThreadPromptCardProps {
-  thread: Activity;
+  thread: Thread;
   onQuickTouch: (threadId: string, note: string | undefined) => void;
   onDismiss: (threadId: string) => void;
   isMutating?: boolean;

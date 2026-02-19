@@ -5,7 +5,6 @@
 
 export const LIMITS = {
   threadName: { min: 1, max: 500 },
-  category: { max: 200 },
   objectiveLabel: { min: 1, max: 500 },
   touchpointNote: { max: 2000 },
   lifeAreaName: { min: 1, max: 200 },
@@ -61,16 +60,6 @@ export function validateThreadName(raw: string): ValidationResult {
   }
   if (value.length > LIMITS.threadName.max) {
     return resultErr(`name must be at most ${LIMITS.threadName.max} characters.`);
-  }
-  return resultOk(value);
-}
-
-/** Optional category string. Trimmed; max length only. Empty allowed. */
-export function validateCategory(raw: string | undefined): ValidationResult {
-  if (raw === undefined || raw === null) return resultOk("");
-  const value = trim(raw);
-  if (value.length > LIMITS.category.max) {
-    return resultErr(`category must be at most ${LIMITS.category.max} characters.`);
   }
   return resultOk(value);
 }

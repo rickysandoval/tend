@@ -23,11 +23,6 @@ export type {
   TouchpointSource,
 };
 
-/** @deprecated Use Thread. Kept for backward compat during migration. */
-export type Activity = Thread;
-/** @deprecated Use ThreadState. Kept for backward compat during migration. */
-export type ActivityState = ThreadState;
-
 // --- Pagination ---
 
 export interface PageMeta {
@@ -69,8 +64,6 @@ export interface TouchpointResponse {
 
 export interface CreateThreadRequest {
   name: string;
-  /** @deprecated Use lifeAreaId instead */
-  category?: string;
   lifeAreaId?: string;
   state: ThreadState;
   gentleIntervalDays?: number;
@@ -78,8 +71,6 @@ export interface CreateThreadRequest {
 
 export interface UpdateThreadRequest {
   name?: string;
-  /** @deprecated Use lifeAreaId instead */
-  category?: string;
   lifeAreaId?: string | null;
   gentleIntervalDays?: number;
 }

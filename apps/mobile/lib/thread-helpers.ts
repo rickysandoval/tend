@@ -3,11 +3,11 @@
  * No UI or side effects — used by hooks and components.
  */
 
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 
 export interface CategorizedThreads {
-  recentlyActive: Activity[];
-  gentlyInactive: Activity[];
+  recentlyActive: Thread[];
+  gentlyInactive: Thread[];
 }
 
 /**
@@ -20,11 +20,11 @@ export interface CategorizedThreads {
  * Baseline date: `(lastTouchedAt ?? createdAt)`.
  */
 export function categorizeActiveThreads(
-  threads: Activity[],
+  threads: Thread[],
   now: Date = new Date()
 ): CategorizedThreads {
-  const recentlyActive: Activity[] = [];
-  const gentlyInactive: Activity[] = [];
+  const recentlyActive: Thread[] = [];
+  const gentlyInactive: Thread[] = [];
 
   for (const thread of threads) {
     if (isGentlyInactive(thread, now)) {
@@ -46,7 +46,7 @@ export function categorizeActiveThreads(
  *   - Otherwise compare `(lastTouchedAt ?? createdAt)` against the interval
  */
 export function isGentlyInactive(
-  thread: Activity,
+  thread: Thread,
   now: Date = new Date()
 ): boolean {
   // "No nudges" — user opted out of quiet reminders

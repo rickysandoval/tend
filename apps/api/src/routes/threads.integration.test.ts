@@ -30,14 +30,13 @@ describe("threads endpoints", () => {
       method: "POST",
       url: "/threads",
       headers: authHeader,
-      payload: { name: "Guitar", state: "active", category: "Creative" },
+      payload: { name: "Guitar", state: "active" },
     });
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
     expect(body.data.name).toBe("Guitar");
     expect(body.data.state).toBe("active");
-    expect(body.data.category).toBe("Creative");
     expect(body.data.userId).toBe(userId);
     expect(body.data.id).toBeDefined();
     expect(body.data.createdAt).toBeDefined();

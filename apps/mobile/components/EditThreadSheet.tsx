@@ -30,7 +30,7 @@ import { Spacing } from "@/constants/Spacing";
 import { useUpdateThread, useDeleteThread, useTransitionThread } from "@/hooks/use-threads";
 import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
-import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
+import type { Thread, ThreadState, LifeArea } from "@/lib/api/types";
 import { BottomSheet } from "@/components/BottomSheet";
 
 // --- Gentle interval presets ---
@@ -61,13 +61,13 @@ function getIntervalLabel(days: number | undefined): string {
 // --- Transition definitions (calm copy from Phase 7) ---
 
 interface TransitionOption {
-  toState: ActivityState;
+  toState: ThreadState;
   label: string;
   icon: ComponentProps<typeof FontAwesome>["name"];
   color: string;
 }
 
-const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
+const TRANSITION_MAP: Record<ThreadState, TransitionOption[]> = {
   active: [
     {
       toState: "completed",
@@ -135,7 +135,7 @@ const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
 // --- Props ---
 
 interface EditThreadSheetProps {
-  thread: Activity;
+  thread: Thread;
   visible: boolean;
   onClose: () => void;
 }
@@ -240,7 +240,7 @@ export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetPro
   }, [thread.name, handleCollapseAllEditors]);
 
   const handleTransition = useCallback(
-    (toState: ActivityState) => {
+    (toState: ThreadState) => {
       transitionMutation.mutate({
         id: thread.id,
         body: { toState },

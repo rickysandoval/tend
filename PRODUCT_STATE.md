@@ -99,7 +99,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 
 **What it shows:**
 - All threads in `idea` state
-- Each card shows name, category badge, last touched timestamp
+- Each card shows name, life area badge, last touched timestamp
 
 **Empty state:** "No ideas yet" + "Tap + to capture one whenever inspiration strikes"
 
@@ -209,8 +209,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 | id | uuid | Stable identifier |
 | userId | uuid | Owner (user-scoped) |
 | name | string | Required |
-| lifeAreaId | uuid? | FK to `life_areas`, nullable, `on delete set null` |
-| category | string? | **Deprecated** — kept for transition; use `lifeAreaId` |
+| lifeAreaId | uuid? | FK to life_areas; null = uncategorized ("Other") |
 | state | `idea \| active \| completed \| archived` | Lifecycle state |
 | lastTouchedAt | datetime? | Updated when touchpoint created/edited |
 | gentleIntervalDays | integer? | Default: 7 days |
@@ -367,7 +366,7 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 
 ### Remaining Gaps (see ROADMAP.md for full details)
 - **Life area management UI** — No standalone screen to rename, recolor, reorder, or delete life areas. Changes happen implicitly through activity create/edit flows. The life area detail page shows activities but has no edit/admin capabilities for the area itself.
-- **Drop `activities.category`** — Deprecated field still in schema; can be removed once all clients use `lifeAreaId` exclusively.
+- **Drop `threads.category` (DB column)** — API and types use `lifeAreaId` only; DB column can be dropped in a future migration if desired.
 - ~~**`ThisWeekCard` / `WhatsNextSection` migration**~~ — Migrated to `lifeAreaId` + `lifeAreas` for consistent color mapping.
 - **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; deferred to roadmap. Current quiet-activity prompt is a generic quick-touch affordance.
 - **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.

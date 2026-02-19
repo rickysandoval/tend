@@ -8,7 +8,7 @@
 
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -17,7 +17,7 @@ import { formatLastTouched } from "@/lib/thread-helpers";
 import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
 interface ThreadCardProps {
-  thread: Activity;
+  thread: Thread;
   /** Show a left accent strip using the thread's life area color */
   accentColor?: ResolvedLifeAreaColor;
   /** Visual dimming for gently inactive threads */

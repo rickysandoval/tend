@@ -58,7 +58,7 @@ paths:
                       - id: thr_123
                         userId: usr_1
                         name: Guitar
-                        category: Creative
+                        lifeAreaId: la_1
                         state: active
                         lastTouchedAt: "2026-02-10T15:45:00.000Z"
                         createdAt: "2026-02-01T10:00:00.000Z"
@@ -925,10 +925,6 @@ components:
           type: string
         name:
           type: string
-        category:
-          type: string
-          deprecated: true
-          description: Deprecated — use lifeAreaId instead. Kept for backward compatibility during transition.
         lifeAreaId:
           type: string
           description: References a life area entity. Null means uncategorized ("Other").
@@ -1053,11 +1049,6 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        category:
-          type: string
-          maxLength: 200
-          deprecated: true
-          description: Deprecated — use lifeAreaId instead.
         lifeAreaId:
           type: string
           description: Life area to assign. If omitted, thread is uncategorized.
@@ -1074,11 +1065,6 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        category:
-          type: string
-          maxLength: 200
-          deprecated: true
-          description: Deprecated — use lifeAreaId instead.
         lifeAreaId:
           type: string
           description: Life area to assign. Set to null to uncategorize.

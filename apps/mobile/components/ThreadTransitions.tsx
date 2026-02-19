@@ -26,18 +26,18 @@ import type { ComponentProps } from "react";
 
 import Colors from "@/constants/Colors";
 import { useTransitionThread } from "@/hooks/use-threads";
-import type { Activity, ActivityState } from "@/lib/api/types";
+import type { Thread, ThreadState } from "@/lib/api/types";
 
 // --- Transition definitions ---
 
 interface TransitionOption {
-  toState: ActivityState;
+  toState: ThreadState;
   label: string;
   icon: ComponentProps<typeof FontAwesome>["name"];
   color: string;
 }
 
-const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
+const TRANSITION_MAP: Record<ThreadState, TransitionOption[]> = {
   active: [
     {
       toState: "completed",
@@ -105,7 +105,7 @@ const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
 // --- Props ---
 
 interface ThreadTransitionsProps {
-  thread: Activity;
+  thread: Thread;
 }
 
 export function ThreadTransitions({ thread }: ThreadTransitionsProps) {
@@ -114,7 +114,7 @@ export function ThreadTransitions({ thread }: ThreadTransitionsProps) {
   const transitions = TRANSITION_MAP[thread.state] ?? [];
 
   const handleTransition = useCallback(
-    (toState: ActivityState) => {
+    (toState: ThreadState) => {
       transitionMutation.mutate({
         id: thread.id,
         body: { toState },

@@ -40,7 +40,6 @@ export const config = {
   fitbit: {
     clientId: process.env.FITBIT_CLIENT_ID ?? "",
     clientSecret: process.env.FITBIT_CLIENT_SECRET ?? "",
-    // Backward compatible single URI (legacy)
     redirectUri: process.env.FITBIT_REDIRECT_URI ?? "tend://fitbit-callback",
     // Preferred dual-platform URIs
     redirectUriNative:

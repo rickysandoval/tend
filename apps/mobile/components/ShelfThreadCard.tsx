@@ -12,7 +12,7 @@
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import type { Activity } from "@/lib/api/types";
+import type { Thread } from "@/lib/api/types";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -23,7 +23,7 @@ import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
 interface ShelfThreadCardProps {
-  thread: Activity;
+  thread: Thread;
   /** Life area color for left accent strip (when grouped) */
   accentColor?: ResolvedLifeAreaColor;
   onMutationError?: (message: string) => void;

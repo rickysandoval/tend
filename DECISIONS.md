@@ -226,8 +226,7 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - Use `category` as FK name directly (no separate table): rejected — free-text strings are poor join keys, case-sensitive, and don't support metadata.
 - Consequences:
   - All layers (domain, contracts, DB, API, mobile) require updates — executed as a vertical slice across P12-T02 through P12-T07.
-  - `category` field is deprecated in domain types and OpenAPI schema but preserved in DB and API for backward compatibility during transition.
-  - A future cleanup ticket will drop `category` once mobile is fully migrated and the field is no longer read.
+  - Post Phase 19 cleanup: `category` removed from domain types, OpenAPI, and API (no longer accepted or returned). DB column `threads.category` retained for optional future DROP migration.
   - Mobile color rendering should prefer `life_areas.color` (stored); fall back to deterministic hashing only when color is null.
   - Name uniqueness is enforced at DB level — API must handle the unique constraint violation gracefully (return existing area on conflict).
 

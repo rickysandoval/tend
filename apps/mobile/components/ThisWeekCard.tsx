@@ -17,15 +17,15 @@ import Colors, { LifeAreaColors } from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
-import type { Activity, LifeArea } from "@/lib/api/types";
+import type { Thread, LifeArea } from "@/lib/api/types";
 
 interface ThisWeekCardProps {
-  activities: Activity[];
+  activities: Thread[];
   lifeAreas?: LifeArea[];
 }
 
 /** Check if an activity was actually touched in the last 7 days. */
-function wasTouchedThisWeek(a: Activity, sevenDaysAgo: number): boolean {
+function wasTouchedThisWeek(a: Thread, sevenDaysAgo: number): boolean {
   // Only count real touchpoints — creating an activity ≠ connecting with it
   if (!a.lastTouchedAt) return false;
   return new Date(a.lastTouchedAt).getTime() >= sevenDaysAgo;
@@ -47,7 +47,7 @@ interface AreaWeekSummary {
  * Uses lifeAreaId for consistent color mapping.
  */
 function summarizeWeekByArea(
-  activities: Activity[],
+  activities: Thread[],
   lifeAreas: LifeArea[],
   now: Date = new Date()
 ): { areas: AreaWeekSummary[]; hasLifeAreas: boolean } {
@@ -62,7 +62,7 @@ function summarizeWeekByArea(
 
   const groupMap = new Map<
     string | null,
-    { activities: Activity[]; touched: boolean }
+    { activities: Thread[]; touched: boolean }
   >();
 
   for (const a of activities) {
@@ -209,7 +209,7 @@ export function ThisWeekCard({
  * Fallback "This Week" card when no categories are assigned.
  * Uses the old activity-level language.
  */
-function ThisWeekFallback({ activities }: { activities: Activity[] }) {
+function ThisWeekFallback({ activities }: { activities: Thread[] }) {
   const now = new Date();
   const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
 
