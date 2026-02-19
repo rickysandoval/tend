@@ -8,6 +8,7 @@ import type {
   LifeAreaListResponse,
   LifeAreaResponse,
   CreateLifeAreaRequest,
+  UpdateLifeAreaRequest,
 } from "./types";
 
 /** GET /life-areas — list life areas for current user */
@@ -28,6 +29,17 @@ export function createLifeArea(
 ): Promise<LifeAreaResponse> {
   return apiFetch<LifeAreaResponse>("/life-areas", {
     method: "POST",
+    body,
+  });
+}
+
+/** PATCH /life-areas/:id — update name and/or color */
+export function updateLifeArea(
+  id: string,
+  body: UpdateLifeAreaRequest
+): Promise<LifeAreaResponse> {
+  return apiFetch<LifeAreaResponse>(`/life-areas/${id}`, {
+    method: "PATCH",
     body,
   });
 }

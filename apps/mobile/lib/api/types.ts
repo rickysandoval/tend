@@ -95,6 +95,11 @@ export interface CreateLifeAreaRequest {
   color?: string;
 }
 
+export interface UpdateLifeAreaRequest {
+  name?: string;
+  color?: string;
+}
+
 export interface TransitionActivityRequest {
   toState: ActivityState;
 }

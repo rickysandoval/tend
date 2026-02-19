@@ -19,12 +19,12 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import type { LifeAreaColor } from "@/constants/Colors";
+import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
 export interface LifeAreaVisualizationItem {
   id: string | null;
   name: string;
-  color: LifeAreaColor;
+  color: ResolvedLifeAreaColor;
   x: number;
   y: number;
   r: number;

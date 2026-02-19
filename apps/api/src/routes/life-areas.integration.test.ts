@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { createTestContext, destroyTestContext } from "../test-helpers.js";
+import { supabaseAdmin } from "../lib/supabase.js";
 
 describe("life-areas endpoints", () => {
   let app: FastifyInstance;
@@ -72,6 +73,69 @@ describe("life-areas endpoints", () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it("returns 400 for invalid color", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Some Area", color: "notacolor" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toContain("color");
+  });
+
+  it("accepts valid hex and stores it", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Hex Area", color: "#B85A3D" },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().data.color).toBe("#B85A3D");
+  });
+
+  it("assigns first palette color when creating without color", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "NoColor First" },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().data.color).toBe("terra");
+  });
+
+  it("assigns next available palette and reuses after delete", async () => {
+    const a = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "NextAvail A" },
+    });
+    expect(a.statusCode).toBe(201);
+    const colorA = a.json().data.color;
+    const idA = a.json().data.id;
+
+    await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "NextAvail B" },
+    });
+
+    await supabaseAdmin.from("life_areas").delete().eq("id", idA).eq("user_id", userId);
+
+    const c = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "NextAvail C" },
+    });
+    expect(c.statusCode).toBe(201);
+    expect(c.json().data.color).toBe(colorA);
+  });
+
   // ── IDEMPOTENT CREATE ────────────────────
   it("returns existing life area on duplicate name (idempotent)", async () => {
     // Create the area
@@ -138,6 +202,116 @@ describe("life-areas endpoints", () => {
       headers: authHeader,
     });
 
+    expect(res.statusCode).toBe(404);
+  });
+
+  // ── PATCH ─────────────────────────────────
+  it("rejects unauthenticated PATCH /life-areas/:id", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "PatchTarget" },
+    });
+    const id = createRes.json().data.id;
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/life-areas/${id}`,
+      payload: { name: "Updated" },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("PATCH updates name only", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Original", color: "sage" },
+    });
+    const id = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/life-areas/${id}`,
+      headers: authHeader,
+      payload: { name: "Renamed" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.name).toBe("Renamed");
+    expect(res.json().data.color).toBe("sage");
+  });
+
+  it("PATCH updates color only", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "ColorOnly", color: "ocean" },
+    });
+    const id = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/life-areas/${id}`,
+      headers: authHeader,
+      payload: { color: "plum" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.name).toBe("ColorOnly");
+    expect(res.json().data.color).toBe("plum");
+  });
+
+  it("PATCH updates both name and color", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "Both", color: "amber" },
+    });
+    const id = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/life-areas/${id}`,
+      headers: authHeader,
+      payload: { name: "BothUpdated", color: "#B85A3D" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.name).toBe("BothUpdated");
+    expect(res.json().data.color).toBe("#B85A3D");
+  });
+
+  it("PATCH returns 400 for invalid color", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "InvalidColorTarget" },
+    });
+    const id = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/life-areas/${id}`,
+      headers: authHeader,
+      payload: { color: "notacolor" },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toContain("color");
+  });
+
+  it("PATCH returns 404 for non-existent id", async () => {
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/life-areas/00000000-0000-0000-0000-000000000000",
+      headers: authHeader,
+      payload: { name: "Noop" },
+    });
     expect(res.statusCode).toBe(404);
   });
 

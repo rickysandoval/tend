@@ -163,6 +163,10 @@ export default function RootLayout() {
             name="fitbit-callback"
             options={{ title: "Fitbit", headerShown: false }}
           />
+          <Stack.Screen
+            name="palette"
+            options={{ title: "Life Area Palette" }}
+          />
         </Stack>
         <FeedbackButton />
         <FitbitAutoSyncEffect />

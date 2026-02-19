@@ -27,8 +27,14 @@ import type {
   LifeAreaListResponse,
   LifeAreaResponse,
   CreateLifeAreaRequest,
+  UpdateLifeAreaRequest,
 } from "@/lib/api/types";
-import { listLifeAreas, getLifeArea, createLifeArea } from "@/lib/api/life-areas";
+import {
+  listLifeAreas,
+  getLifeArea,
+  createLifeArea,
+  updateLifeArea,
+} from "@/lib/api/life-areas";
 
 // --- Query keys ---
 
@@ -71,6 +77,25 @@ export function useCreateLifeArea() {
   });
 }
 
+/** Update a life area (name and/or color). Invalidates list and detail on success. */
+export function useUpdateLifeArea() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    LifeAreaResponse,
+    Error,
+    { id: string; body: UpdateLifeAreaRequest }
+  >({
+    mutationFn: ({ id, body }) => updateLifeArea(id, body),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: lifeAreaKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: lifeAreaKeys.detail(variables.id),
+      });
+    },
+  });
+}
+
 // --- Activity grouping hooks (now using backend life areas) ---
 
 /**
@@ -84,7 +109,7 @@ export function useCreateLifeArea() {
  *   - loading/error states
  */
 export function useActivitiesByLifeArea() {
-  const activityQuery = useActivities(); // all states
+  const activityQuery = useActivities({ limit: 100 }); // all states, enough for overview/all-threads
   const lifeAreaQuery = useLifeAreas();
   const activities: Activity[] = activityQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];

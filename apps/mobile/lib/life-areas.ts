@@ -7,12 +7,22 @@
  *
  * Color mapping is deterministic: the same life area name always maps to
  * the same color across sessions (hash-based fallback).
+ *
+ * Stored color may be a palette name or a hex string (#RRGGBB / #RGB). Custom hex
+ * is resolved to { accent, tint } via hexToTint for display everywhere.
  */
 
 import type { Activity, LifeArea } from "@tldr/domain";
 import { LifeAreaColors, type LifeAreaColor } from "@/constants/Colors";
+import { isValidHex, normalizeHex, hexToTint } from "@/lib/color-utils";
 
 // ─── Types ──────────────────────────────────────────────
+
+/**
+ * Resolved life area color: either a palette entry (with name) or a custom hex
+ * (accent + derived tint). All consumers use only accent and tint for display.
+ */
+export type ResolvedLifeAreaColor = LifeAreaColor | { accent: string; tint: string };
 
 /** A life area group with its activities and rendering metadata. */
 export interface LifeAreaGroup {
@@ -20,8 +30,8 @@ export interface LifeAreaGroup {
   id: string | null;
   /** The life area name (or "Other" for uncategorized) */
   name: string;
-  /** Assigned palette color */
-  color: LifeAreaColor;
+  /** Resolved color (palette or custom hex) for section headers, borders, badges */
+  color: ResolvedLifeAreaColor;
   /** Activities in this area */
   activities: Activity[];
   /** Number of activities */
@@ -59,10 +69,16 @@ export function getLifeAreaColor(areaName: string): LifeAreaColor {
 }
 
 /**
- * Resolve color for a life area: prefer stored color, fall back to hash.
+ * Resolve color for a life area: stored color (palette name or hex) or hash fallback.
+ * If stored color is hex (#RRGGBB or #RGB), returns { accent, tint } with derived tint.
  */
-export function resolveLifeAreaColor(lifeArea?: LifeArea): LifeAreaColor {
+export function resolveLifeAreaColor(lifeArea?: LifeArea): ResolvedLifeAreaColor {
   if (lifeArea?.color) {
+    const raw = lifeArea.color.trim();
+    if (isValidHex(raw)) {
+      const accent = normalizeHex(raw);
+      return { accent, tint: hexToTint(accent) };
+    }
     const stored = LifeAreaColors.find((c) => c.name === lifeArea.color);
     if (stored) return stored;
   }
@@ -132,6 +148,20 @@ export function groupActivitiesByLifeArea(
       activityCount: areaActivities.length,
       lastTouchedAt,
       isUncategorized,
+    });
+  }
+
+  // Include life areas that have no activities so they still appear on overview/all-threads
+  for (const lifeArea of lifeAreas) {
+    if (groupMap.has(lifeArea.id)) continue;
+    groups.push({
+      id: lifeArea.id,
+      name: lifeArea.name,
+      color: resolveLifeAreaColor(lifeArea),
+      activities: [],
+      activityCount: 0,
+      lastTouchedAt: undefined,
+      isUncategorized: false,
     });
   }
 

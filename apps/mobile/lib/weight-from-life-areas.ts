@@ -6,8 +6,8 @@
  * in the window get weight 0.
  */
 
-import type { LifeAreaGroup } from "./life-areas";
-import { LifeAreaColors, type LifeAreaColor } from "@/constants/Colors";
+import type { LifeAreaGroup, ResolvedLifeAreaColor } from "./life-areas";
+import { LifeAreaColors } from "@/constants/Colors";
 
 /** Number of days of touchpoints used to compute life-area weight. */
 export const TOUCHPOINT_WEIGHT_WINDOW_DAYS = 14;
@@ -15,7 +15,7 @@ export const TOUCHPOINT_WEIGHT_WINDOW_DAYS = 14;
 export interface LifeAreaWeight {
   id: string | null;
   name: string;
-  color: LifeAreaColor;
+  color: ResolvedLifeAreaColor;
   weight: number;
   /** Number of touchpoints in the window that contributed to this area's weight (for debugging). */
   touchpointCount: number;
@@ -125,7 +125,7 @@ export function activitiesToWeights(
     now?: Date;
     windowDays?: number;
   }
-): Array<{ id: string; name: string; color: LifeAreaColor; weight: number; touchpointCount: number }> {
+): LifeAreaWeight[] {
   const { touchpoints, now = new Date(), windowDays = TOUCHPOINT_WEIGHT_WINDOW_DAYS } = options;
   const cutoff = new Date(now);
   cutoff.setUTCDate(cutoff.getUTCDate() - windowDays);

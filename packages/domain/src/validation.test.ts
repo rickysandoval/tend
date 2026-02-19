@@ -82,9 +82,31 @@ describe("validation", () => {
   });
 
   describe("validateLifeAreaColor", () => {
-    it("accepts undefined or within max", () => {
+    it("accepts undefined or empty", () => {
       expect(validateLifeAreaColor(undefined)).toEqual({ ok: true, value: "" });
+      expect(validateLifeAreaColor("")).toEqual({ ok: true, value: "" });
+    });
+    it("accepts valid palette names (case-sensitive)", () => {
+      expect(validateLifeAreaColor("terra")).toEqual({ ok: true, value: "terra" });
       expect(validateLifeAreaColor("sage")).toEqual({ ok: true, value: "sage" });
+      expect(validateLifeAreaColor("slate")).toEqual({ ok: true, value: "slate" });
+    });
+    it("accepts valid hex (#RRGGBB and #RGB)", () => {
+      expect(validateLifeAreaColor("#FF0000")).toEqual({ ok: true, value: "#FF0000" });
+      expect(validateLifeAreaColor("#abc")).toEqual({ ok: true, value: "#abc" });
+      expect(validateLifeAreaColor("#AbCdEf")).toEqual({ ok: true, value: "#AbCdEf" });
+    });
+    it("rejects invalid color format", () => {
+      expect(validateLifeAreaColor("unknown")).toEqual({ ok: false, error: expect.stringContaining("palette name") });
+      expect(validateLifeAreaColor("Terra")).toEqual({ ok: false, error: expect.stringContaining("palette name") });
+      expect(validateLifeAreaColor("#gggggg")).toEqual({ ok: false, error: expect.stringContaining("palette name") });
+      expect(validateLifeAreaColor("#12")).toEqual({ ok: false, error: expect.stringContaining("palette name") });
+      expect(validateLifeAreaColor("FF0000")).toEqual({ ok: false, error: expect.stringContaining("palette name") });
+    });
+    it("rejects over max length", () => {
+      const result = validateLifeAreaColor("a".repeat(LIMITS.lifeAreaColor.max + 1));
+      expect(result.ok).toBe(false);
+      expect((result as { error: string }).error).toContain("50");
     });
   });
 

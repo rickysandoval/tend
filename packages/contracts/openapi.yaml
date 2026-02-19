@@ -550,6 +550,29 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+    patch:
+      tags: [LifeAreas]
+      summary: Update life area (name and/or color)
+      description: Updates only the provided fields. Same validation as create for name and color.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLifeAreaRequest'
+      responses:
+        '200':
+          description: Life area updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifeAreaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
   /touchpoints/{touchpointId}:
     parameters:
@@ -1187,7 +1210,7 @@ components:
           type: string
         color:
           type: string
-          description: Palette key for consistent color rendering
+          description: Palette name (terra, amber, sage, teal, ocean, lavender, plum, rose, forest, slate) or hex (#RRGGBB or #RGB)
         sortOrder:
           type: integer
           description: Optional sort order for manual reordering
@@ -1228,7 +1251,20 @@ components:
         color:
           type: string
           maxLength: 50
-          description: Optional palette key for the area color
+          description: Optional. Palette name or hex (#RRGGBB or #RGB). If omitted, server assigns next available palette color.
+
+    UpdateLifeAreaRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Life area name. Same validation as create (trimmed).
+        color:
+          type: string
+          maxLength: 50
+          description: Palette name or hex (#RRGGBB or #RGB). Same validation as create.
 
     CreateFeedbackRequest:
       type: object

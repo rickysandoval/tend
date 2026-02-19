@@ -421,5 +421,64 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 - Files changed: `apps/mobile/components/ChartFilterSheet.tsx` (new), `apps/mobile/components/LifeAreaVisualization.tsx`, `apps/mobile/app/(tabs)/index.tsx`
 - Validation: `pnpm --filter @tldr/mobile typecheck` — pass
 - Next: Phase 17 complete (single ticket). No follow-up in TASKS for P17.
+
+---
+
+## Handoff — 2026-02-18 (Phase 18 start: archive + palette + migration)
+
+- **Tickets:** Archive setup; P18-T01, P18-T08, P18-T02 (done).
+- **Summary:** (1) Created **TASKS_ARCHIVE.md** with Phases 1–17; trimmed **TASKS.md** to Status legend + pointer to archive + Phase 18. Added **TASKS_ARCHIVE.md** to `.cursorindexingignore`; updated **AGENT_WORKFLOW_TIERS.md** so agents don’t load the archive. (2) **P18-T01:** Replaced 8-color `LifeAreaColors` with 10 colors (terra, amber, sage, teal, ocean, lavender, plum, rose, forest, slate), ordered for distinguishability (warm→cool spread; forest/slate at end). (3) **P18-T08:** Palette preview screen at **/palette** (no in-app links); `app/palette.tsx` + Stack.Screen in `_layout.tsx`. (4) **P18-T02:** Migration `20260218100000_life_areas_color_not_null.sql` backfills all `life_areas.color` in order (sort_order, name, id) with the 10 palette names, sets default `'terra'`, adds NOT NULL.
+- **Files:** `TASKS_ARCHIVE.md` (new), `TASKS.md` (trimmed), `.cursorindexingignore`, `AGENT_WORKFLOW_TIERS.md`, `apps/mobile/constants/Colors.ts`, `apps/mobile/app/palette.tsx` (new), `apps/mobile/app/_layout.tsx`, `apps/api/supabase/migrations/20260218100000_life_areas_color_not_null.sql` (new).
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` and `test` pass; `pnpm --filter @tldr/api db:migrate` applies new migration.
+- **Next:** P18-T03 (domain + API: validate color palette/hex, “next available” on create).
+---
+
+## Handoff — 2026-02-19 (Light)
+
+- Ticket: `P18-T03` — done
+- Summary: Domain validates life area color as one of 10 palette names (case-sensitive) or hex (#RRGGBB / #RGB); API POST /life-areas assigns next available palette color when color omitted (first in order not used by user; reuse first when all 10 used). Contract and API tests updated.
+- Files changed: `packages/domain/src/validation.ts`, `packages/domain/src/validation.test.ts`, `packages/contracts/openapi.yaml`, `apps/api/src/routes/life-areas.ts`, `apps/api/src/routes/life-areas.integration.test.ts`, `apps/api/package.json`, `apps/api/vitest.integration.config.ts` (new).
+- Validation: `pnpm --filter @tldr/domain typecheck` + `test`, `pnpm --filter @tldr/contracts validate`, `pnpm --filter @tldr/api typecheck` + `test` pass; life-areas integration tests (15) pass via `pnpm --filter @tldr/api test:integration` (vitest.integration.config.ts added for Vitest 4; script fixed).
+- Next: P18-T04 (PATCH /life-areas/:id and mobile client for name + color).
+---
+
+## Handoff — 2026-02-19 (Light)
+
+- Ticket: `P18-T04` — done
+- Summary: PATCH /life-areas/:id with optional name and color (same validation as create); API updates only provided fields and rejects empty color; mobile client `updateLifeArea(id, body)` and `useUpdateLifeArea()` with invalidation of list and detail.
+- Files changed: `packages/contracts/openapi.yaml`, `apps/api/src/routes/life-areas.ts`, `apps/api/src/routes/life-areas.integration.test.ts`, `apps/mobile/lib/api/types.ts`, `apps/mobile/lib/api/life-areas.ts`, `apps/mobile/hooks/use-life-areas.ts`.
+- Validation: `pnpm --filter @tldr/contracts validate`, `pnpm --filter @tldr/domain typecheck` + `test`, `pnpm --filter @tldr/api typecheck` + `test` pass; life-areas integration tests (21) pass via `pnpm exec vitest run --config vitest.integration.config.ts src/routes/life-areas.integration.test.ts`. Full `test:integration` has pre-existing failures in activities and fitbit (unchanged by this ticket). `pnpm --filter @tldr/mobile typecheck` pass.
+- Next: P18-T05 (Life area settings screen/sheet: name + color with picker, hex, palette).
+
+---
+
+## Handoff — 2026-02-19 (Light)
+
+- Ticket: `P18-T05` — done
+- Summary: Life area settings from Detail screen: header Settings (cog) opens LifeAreaSettingsSheet. Sheet has editable name, color (hex input, 10-color palette strip with greyed-out when used by another area, hue+lightness picker); contrast warning for too-light colors; "also set to this color" when palette shared; Save/Cancel calls PATCH and invalidates.
+- Files changed: `apps/mobile/lib/color-utils.ts` (new), `apps/mobile/components/LifeAreaSettingsSheet.tsx` (new), `apps/mobile/app/life-area/[id].tsx`.
+- Validation: `pnpm --filter @tldr/mobile typecheck` pass.
+- Next: P18-T06 (Resolve and display custom hex color across the app).
+
+---
+
+## Handoff — 2026-02-19 (Light)
+
+- Ticket: `P18-T06` — done
+- Summary: resolveLifeAreaColor now treats hex (#RRGGBB/#RGB) as custom color: returns { accent, tint } with hexToTint-derived tint. ResolvedLifeAreaColor type (palette entry or { accent, tint }); all consumers (LifeAreaGroup, ActivityCard, ShelfActivityCard, LifeAreaVisualization, weight-from-life-areas, chart filter, thread detail, create/edit activity) use same resolve so custom hex displays everywhere.
+- Files changed: `apps/mobile/lib/color-utils.ts`, `apps/mobile/lib/life-areas.ts`, `apps/mobile/lib/life-areas.test.ts`, `apps/mobile/lib/weight-from-life-areas.ts`, `apps/mobile/components/ActivityCard.tsx`, `apps/mobile/components/ShelfActivityCard.tsx`, `apps/mobile/components/ShelfLifeAreaSection.tsx`, `apps/mobile/components/LifeAreaVisualization.tsx`.
+- Validation: `pnpm --filter @tldr/mobile typecheck` and `test` pass (66 tests).
+- Next: P18-T07 (Life area detail bubble colors stable, optional cleanup).
+
+---
+
+## Handoff — 2026-02-19 (Light)
+
+- Ticket: `P18-T07` — done
+- Summary: Life Area Detail bubble viz now uses the life area’s resolved color for every bubble (one color per area). Color is computed before activityVizItems and passed into the mapped items instead of index-based LifeAreaColors; adding/removing threads no longer reshuffles bubble colors.
+- Files changed: `apps/mobile/app/life-area/[id].tsx`.
+- Validation: `pnpm --filter @tldr/mobile typecheck` pass.
+- Next: Phase 18 has no further `todo` tickets in TASKS.md; next phase or backlog.
+
 ---
 

@@ -14,12 +14,12 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { formatLastTouched } from "@/lib/activity-helpers";
-import type { LifeAreaColor } from "@/constants/Colors";
+import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
 interface ActivityCardProps {
   activity: Activity;
   /** Show a left accent strip using the activity's life area color */
-  accentColor?: LifeAreaColor;
+  accentColor?: ResolvedLifeAreaColor;
   /** Visual dimming for gently inactive activities */
   dimmed?: boolean;
 }

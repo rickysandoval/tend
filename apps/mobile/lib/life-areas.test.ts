@@ -69,7 +69,18 @@ describe("resolveLifeAreaColor", () => {
   it("returns stored color when it matches palette", () => {
     const area = makeLifeArea({ color: "ocean" });
     const result = resolveLifeAreaColor(area);
-    expect(result.name).toBe("ocean");
+    expect("name" in result && result.name).toBe("ocean");
+    expect(result.accent).toBe(LifeAreaColors.find((c) => c.name === "ocean")!.accent);
+  });
+
+  it("returns accent and tint when stored color is hex", () => {
+    const area = makeLifeArea({ color: "#B85A3D" });
+    const result = resolveLifeAreaColor(area);
+    expect(result.accent).toBe("#B85A3D");
+    expect(result.tint).toBeDefined();
+    expect(typeof result.tint).toBe("string");
+    expect(result.tint).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect("name" in result).toBe(false);
   });
 
   it("falls back to hash-based color when stored color is not in palette", () => {
@@ -197,7 +208,8 @@ describe("groupActivitiesByLifeArea", () => {
     const groups = groupActivitiesByLifeArea(activities);
     const other = groups.find((g) => g.isUncategorized)!;
 
-    expect(other.color).toBe(LifeAreaColors[0]);
+    expect(other.color.accent).toBe(LifeAreaColors[0].accent);
+    expect(other.color.tint).toBe(LifeAreaColors[0].tint);
   });
 
   it("uses stored color from life area entity", () => {
@@ -205,6 +217,6 @@ describe("groupActivitiesByLifeArea", () => {
     const activities = [makeActivity({ id: "1", lifeAreaId: "la-1" })];
 
     const groups = groupActivitiesByLifeArea(activities, lifeAreas);
-    expect(groups[0].color.name).toBe("ocean");
+    expect("name" in groups[0].color && groups[0].color.name).toBe("ocean");
   });
 });

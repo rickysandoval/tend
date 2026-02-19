@@ -10,25 +10,27 @@
  * Entry points: tapping a life area header on Overview or All Activities.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { useLocalSearchParams, Stack, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/activity-helpers";
-import { useLifeArea } from "@/hooks/use-life-areas";
+import { useLifeArea, useLifeAreas, useUpdateLifeArea } from "@/hooks/use-life-areas";
 import { useActivities } from "@/hooks/use-activities";
+import { LifeAreaSettingsSheet } from "@/components/LifeAreaSettingsSheet";
 import { listTouchpoints } from "@/lib/api/touchpoints";
 import { ActivityCard } from "@/components/ActivityCard";
 import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import { activitiesToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
 import { packCircles } from "@/lib/circle-packing";
-import type { Activity, ActivityState, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
+import type { Activity, ActivityState, LifeArea, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
 
 // ─── State section config ─────────────────────────────
 
@@ -70,11 +72,15 @@ export default function LifeAreaDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const lifeAreaId = id ?? "";
   const router = useRouter();
+  const [settingsSheetVisible, setSettingsSheetVisible] = useState(false);
 
   const lifeAreaQuery = useLifeArea(lifeAreaId);
+  const lifeAreasQuery = useLifeAreas();
   const activitiesQuery = useActivities({ lifeAreaId });
+  const updateLifeArea = useUpdateLifeArea();
 
   const lifeArea = lifeAreaQuery.data?.data;
+  const lifeAreas: LifeArea[] = lifeAreasQuery.data?.data ?? [];
   const activities: Activity[] = activitiesQuery.data?.data ?? [];
 
   // Build a set of activity IDs for filtering touchpoints
@@ -123,7 +129,14 @@ export default function LifeAreaDetailScreen() {
     [activities]
   );
 
-  // Activity-level bubble viz: same as overview but circles = active activities in this area. Only when >1 active.
+  // Resolved life area color (used for hero, badges, and stable bubble colors).
+  const color = useMemo(
+    () => resolveLifeAreaColor(lifeArea),
+    [lifeArea]
+  );
+
+  // Activity-level bubble viz: circles = active activities in this area. Stable color: all bubbles
+  // use the life area's resolved color so adding/removing threads does not reshuffle colors.
   const activityVizItems = useMemo(() => {
     if (activeActivities.length <= 1) return [];
     const activeIds = new Set(activeActivities.map((a) => a.id));
@@ -160,18 +173,13 @@ export default function LifeAreaDetailScreen() {
     return weights.map((w, i) => ({
       id: w.id,
       name: w.name,
-      color: w.color,
+      color,
       x: packed[i].x,
       y: packed[i].y,
       r: packed[i].r * overlapFactor,
       empty: w.weight === 0,
     }));
-  }, [activeActivities, touchpointsQuery.data?.data]);
-
-  const color = useMemo(
-    () => resolveLifeAreaColor(lifeArea),
-    [lifeArea]
-  );
+  }, [activeActivities, touchpointsQuery.data?.data, color]);
 
   // Group activities by state
   const groupedByState = useMemo(() => {
@@ -204,6 +212,23 @@ export default function LifeAreaDetailScreen() {
   const isError = lifeAreaQuery.isError || activitiesQuery.isError;
   const error = lifeAreaQuery.error || activitiesQuery.error;
 
+  const openSettings = useCallback(() => setSettingsSheetVisible(true), []);
+  const closeSettings = useCallback(() => setSettingsSheetVisible(false), []);
+  const handleSettingsSave = useCallback(
+    (name: string, color: string) => {
+      if (!lifeArea) return;
+      updateLifeArea.mutate(
+        { id: lifeArea.id, body: { name, color } },
+        {
+          onSuccess: () => {
+            closeSettings();
+          },
+        }
+      );
+    },
+    [lifeArea, updateLifeArea, closeSettings]
+  );
+
   if (isLoading) {
     return (
       <>
@@ -224,7 +249,16 @@ export default function LifeAreaDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: lifeArea.name }} />
+      <Stack.Screen
+        options={{
+          title: lifeArea.name,
+          headerRight: () => (
+            <Pressable onPress={openSettings} style={headerStyles.settingsBtn}>
+              <FontAwesome name="cog" size={20} color={Colors.light.text} />
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -369,6 +403,14 @@ export default function LifeAreaDetailScreen() {
           </View>
         )}
       </ScrollView>
+      <LifeAreaSettingsSheet
+        visible={settingsSheetVisible}
+        onClose={closeSettings}
+        lifeArea={lifeArea}
+        allLifeAreas={lifeAreas}
+        onSave={handleSettingsSave}
+        isSaving={updateLifeArea.isPending}
+      />
     </>
   );
 }
@@ -522,5 +564,12 @@ const styles = StyleSheet.create({
     ...Typography.metadata,
     color: "rgba(255, 255, 255, 0.9)",
     fontWeight: "600",
+  },
+});
+
+const headerStyles = StyleSheet.create({
+  settingsBtn: {
+    padding: Spacing.sm,
+    marginRight: Spacing.xs,
   },
 });

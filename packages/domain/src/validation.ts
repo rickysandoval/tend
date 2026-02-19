@@ -16,6 +16,27 @@ export const LIMITS = {
   feedbackPlatform: { max: 20 },
 } as const;
 
+/** Life area palette names in assignment order (first unused is chosen on create). Must match mobile LifeAreaColors. */
+export const LIFE_AREA_PALETTE_NAMES = [
+  "terra",
+  "amber",
+  "sage",
+  "rose",
+  "ocean",
+  "lavender",
+  "teal",
+  "plum",
+  "forest",
+  "slate",
+] as const;
+
+const HEX_FULL = /^#[0-9A-Fa-f]{6}$/;
+const HEX_SHORT = /^#[0-9A-Fa-f]{3}$/;
+
+function isHex(value: string): boolean {
+  return HEX_FULL.test(value) || HEX_SHORT.test(value);
+}
+
 export type ValidationOk = { ok: true; value: string };
 export type ValidationErr = { ok: false; error: string };
 export type ValidationResult = ValidationOk | ValidationErr;
@@ -88,14 +109,20 @@ export function validateLifeAreaName(raw: string): ValidationResult {
   return resultOk(value);
 }
 
-/** Optional life area color (palette key). */
+/** Optional life area color: palette name (one of LIFE_AREA_PALETTE_NAMES) or hex (#RRGGBB or #RGB). */
 export function validateLifeAreaColor(raw: string | undefined): ValidationResult {
   if (raw === undefined || raw === null) return resultOk("");
   const value = trim(raw);
+  if (value.length === 0) return resultOk("");
   if (value.length > LIMITS.lifeAreaColor.max) {
     return resultErr(`color must be at most ${LIMITS.lifeAreaColor.max} characters.`);
   }
-  return resultOk(value);
+  if (isHex(value)) return resultOk(value);
+  const paletteSet = new Set(LIFE_AREA_PALETTE_NAMES);
+  if (paletteSet.has(value as (typeof LIFE_AREA_PALETTE_NAMES)[number])) return resultOk(value);
+  return resultErr(
+    "color must be a palette name (terra, amber, sage, rose, ocean, lavender, teal, plum, forest, slate) or a hex string (#RRGGBB or #RGB)."
+  );
 }
 
 /** Required feedback message. */

@@ -61,7 +61,7 @@ Use **focused reads** so large docs don't force loading old content. Read only w
 | Doc | What to read (focused) |
 |-----|------------------------|
 | **AGENT_HANDOFF.md** | The **template** (from top through "Minimal Example") + only the **last 2–3 handoff entries** (from the bottom, blocks separated by `---`). Treat everything above that as history; do not load. |
-| **TASKS.md** | **Status legend**; then find the **current phase** (first phase that has a `todo`). Read that phase in full. Read the **next phase** header and first 1–2 tickets for context. For **done phases**, read only the phase header and ticket IDs (e.g. `P5-T01`, `P5-T02`) to see sequence—skip deliverables and acceptance criteria. |
+| **TASKS.md** | **Status legend**; then find the **current phase** (first phase that has a `todo`). Read that phase in full. Read the **next phase** header and first 1–2 tickets for context. Do **not** load `TASKS_ARCHIVE.md` — it holds archived phases (1–17) for history only. |
 | **ARCHITECTURE.md** | **Guiding Principles**, **Monorepo Structure**, and the **sections that apply to your ticket** (e.g. Backend and Data, API and Contracts, Auth, State Management). Skip sections that don't apply. |
 | **DECISIONS.md** | **Skim** ADR titles/IDs; **read full text** only for ADRs that touch your area or when you need to add a new decision. |
 | **IMPLEMENTATION_PLAN.md** | **Execution Mode**, **Delivery Gates**, and the **current phase** block; skim phase headers only for other phases. |

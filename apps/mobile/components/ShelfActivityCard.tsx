@@ -20,12 +20,12 @@ import { Spacing } from "@/constants/Spacing";
 import { formatLastTouched } from "@/lib/activity-helpers";
 import { useTransitionActivity } from "@/hooks/use-activities";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
-import type { LifeAreaColor } from "@/constants/Colors";
+import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
 interface ShelfActivityCardProps {
   activity: Activity;
   /** Life area color for left accent strip (when grouped) */
-  accentColor?: LifeAreaColor;
+  accentColor?: ResolvedLifeAreaColor;
   onMutationError?: (message: string) => void;
 }
 

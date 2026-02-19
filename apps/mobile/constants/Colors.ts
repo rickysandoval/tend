@@ -93,10 +93,11 @@ const Colors = {
 } as const;
 
 /**
- * Life area color palette — 8 harmonious muted accents.
+ * Life area color palette — 10 harmonious muted accents.
  *
- * Chosen for maximum differentiation on small UI (e.g. thin left bars).
- * Avoids similar greens (sage vs teal) and purples (lavender vs plum).
+ * Ordered for "choose from front": the first N colors are maximally distinguishable
+ * (spread across hue); similar hues (e.g. second green, neutral) are toward the end.
+ * New life areas get the first unused palette color in this order.
  *
  * USE ONLY FOR: section headers, activity card left border, life area badges.
  * DO NOT USE FOR: timeline dots, status dots, chips, summaries — use app palette.
@@ -106,14 +107,16 @@ const Colors = {
  *   `tint`    — very light wash for card backgrounds, section highlights
  */
 export const LifeAreaColors = [
-  { name: "sage", accent: "#5A7D5A", tint: "#EBF3EB" }, // olive-green — distinct from teal
-  { name: "rose", accent: "#B86B7A", tint: "#F5EDEF" }, // dusty rose
-  { name: "ocean", accent: "#4E7BA5", tint: "#EDF2F7" }, // blue
-  { name: "amber", accent: "#B08248", tint: "#F5F0E6" }, // golden
-  { name: "lavender", accent: "#7A6BB8", tint: "#F0EDF7" }, // violet — distinct from plum
-  { name: "terra", accent: "#B85A3D", tint: "#F5EDEB" }, // rust/coral
-  { name: "teal", accent: "#3E8B8B", tint: "#EBF3F3" }, // cyan-teal — distinct from sage
-  { name: "plum", accent: "#9B5A7A", tint: "#F3EDF0" }, // magenta-mauve — distinct from lavender
+  { name: "terra", accent: "#B85A3D", tint: "#F5EDEB" },   // 1 — rust/coral (warm)
+  { name: "amber", accent: "#B08248", tint: "#F5F0E6" },   // 2 — golden (warm)
+  { name: "sage", accent: "#5A7D5A", tint: "#EBF3EB" },   // 3 — green
+  { name: "rose", accent: "#B86B7A", tint: "#F5EDEF" },   // 4 — dusty rose
+  { name: "ocean", accent: "#4E7BA5", tint: "#EDF2F7" },  // 5 — blue
+  { name: "lavender", accent: "#7A6BB8", tint: "#F0EDF7" }, // 6 — violet
+  { name: "teal", accent: "#3E8B8B", tint: "#EBF3F3" },   // 7 — cyan-teal
+  { name: "plum", accent: "#9B5A7A", tint: "#F3EDF0" },   // 8 — mauve
+  { name: "forest", accent: "#2D5A3D", tint: "#E8F0EA" },  // 9 — dark green (similar to sage → later)
+  { name: "slate", accent: "#5A6B7A", tint: "#EEF1F3" },  // 10 — blue-gray (neutral → end)
 ] as const;
 
 /** Type for a single life area color entry */

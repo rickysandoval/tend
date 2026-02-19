@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { validateLifeAreaName, validateLifeAreaColor } from "@tldr/domain";
+import { validateLifeAreaName, validateLifeAreaColor, LIFE_AREA_PALETTE_NAMES } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapLifeArea, type LifeAreaRow } from "../lib/mappers.js";
@@ -71,12 +71,30 @@ export async function lifeAreaRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(200).send({ data: mapLifeArea(existing as LifeAreaRow) });
       }
 
-      // Create new life area
+      // Resolve color: use provided value or "next available" palette color (first in order not used by this user)
+      let colorToInsert: string;
+      if (colorResult.value !== "") {
+        colorToInsert = colorResult.value;
+      } else {
+        const { data: existingAreas } = await supabaseAdmin
+          .from("life_areas")
+          .select("color")
+          .eq("user_id", userId);
+        const usedPaletteColors = new Set(
+          (existingAreas ?? [])
+            .map((r: { color: string | null }) => r.color)
+            .filter((c): c is string => c != null && LIFE_AREA_PALETTE_NAMES.includes(c as (typeof LIFE_AREA_PALETTE_NAMES)[number]))
+        );
+        const next =
+          LIFE_AREA_PALETTE_NAMES.find((name) => !usedPaletteColors.has(name)) ?? LIFE_AREA_PALETTE_NAMES[0];
+        colorToInsert = next;
+      }
+
       const insertData: Record<string, unknown> = {
         user_id: userId,
         name: trimmedName,
+        color: colorToInsert,
       };
-      if (colorResult.value !== "") insertData.color = colorResult.value;
 
       const { data, error } = await supabaseAdmin
         .from("life_areas")
@@ -128,4 +146,68 @@ export async function lifeAreaRoutes(app: FastifyInstance): Promise<void> {
       return { data: mapLifeArea(data as LifeAreaRow) };
     }
   );
+
+  // ── Update life area (name and/or color) ───
+  app.patch<{
+    Params: { lifeAreaId: string };
+    Body: { name?: string; color?: string };
+  }>("/life-areas/:lifeAreaId", { preHandler: [requireAuth] }, async (request, reply) => {
+    const userId = request.user!.id;
+    const { lifeAreaId } = request.params;
+    const { name, color } = request.body ?? {};
+
+    if (name === undefined && color === undefined) {
+      return reply.status(400).send(badRequest("Provide at least one of name or color"));
+    }
+
+    const { data: existing, error: fetchError } = await supabaseAdmin
+      .from("life_areas")
+      .select("*")
+      .eq("id", lifeAreaId)
+      .eq("user_id", userId)
+      .single();
+
+    if (fetchError || !existing) {
+      return reply.status(404).send(notFound("Life area"));
+    }
+
+    const updates: Record<string, unknown> = {};
+
+    if (name !== undefined) {
+      const nameResult = validateLifeAreaName(name);
+      if (!nameResult.ok) {
+        return reply.status(400).send(badRequest(nameResult.error));
+      }
+      updates.name = nameResult.value;
+    }
+
+    if (color !== undefined) {
+      const colorResult = validateLifeAreaColor(color);
+      if (!colorResult.ok) {
+        return reply.status(400).send(badRequest(colorResult.error));
+      }
+      if (colorResult.value === "") {
+        return reply.status(400).send(badRequest("color must be a palette name or hex (#RRGGBB or #RGB)."));
+      }
+      updates.color = colorResult.value;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return reply.status(200).send({ data: mapLifeArea(existing as LifeAreaRow) });
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("life_areas")
+      .update(updates)
+      .eq("id", lifeAreaId)
+      .eq("user_id", userId)
+      .select()
+      .single();
+
+    if (updateError) {
+      return handleDbError(updateError, reply);
+    }
+
+    return reply.status(200).send({ data: mapLifeArea(updated as LifeAreaRow) });
+  });
 }

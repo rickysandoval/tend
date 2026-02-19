@@ -94,7 +94,7 @@ export function useActiveActivities(
     "queryKey" | "queryFn"
   >
 ) {
-  return useActivities({ state: "active" }, options);
+  return useActivities({ state: "active", limit: 100 }, options);
 }
 
 /** Shelf/idea activities only — for the Shelf screen. */
@@ -104,7 +104,7 @@ export function useShelfActivities(
     "queryKey" | "queryFn"
   >
 ) {
-  return useActivities({ state: "idea" }, options);
+  return useActivities({ state: "idea", limit: 100 }, options);
 }
 
 // --- Mutation hooks ---
