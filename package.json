@@ -13,5 +13,10 @@
   },
   "devDependencies": {
     "playwright": "^1.58.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "ajv": "8.18.0"
+    }
   }
 }

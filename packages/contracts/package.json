@@ -6,9 +6,9 @@
     "lint": "pnpm run validate",
     "typecheck": "pnpm run validate",
     "test": "pnpm run validate",
-    "validate": "swagger-cli validate openapi.yaml"
+    "validate": "redocly lint --extends=minimal openapi.yaml"
   },
   "devDependencies": {
-    "@apidevtools/swagger-cli": "^4.0.4"
+    "@redocly/cli": "^2.19.0"
   }
 }

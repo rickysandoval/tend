@@ -9,8 +9,8 @@
     "build": "tsc",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude 'src/**/*.integration.test.ts'",
-    "test:integration": "vitest run",
+    "test": "vitest run",
+    "test:integration": "vitest run --include '**/*.integration.test.ts'",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
@@ -20,9 +20,9 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.2.0",
-    "@supabase/supabase-js": "^2.95.3",
+    "@supabase/supabase-js": "^2.97.0",
     "@tldr/domain": "workspace:*",
-    "dotenv": "^16.6.1",
+    "dotenv": "^17.3.1",
     "fastify": "^5.7.4",
     "jsonwebtoken": "^9.0.3",
     "jwks-rsa": "^3.2.2"
@@ -32,7 +32,7 @@
     "@types/node": "^22.19.11",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4",
+    "vitest": "^4.0.18",
     "yaml": "^2.8.2"
   }
 }
