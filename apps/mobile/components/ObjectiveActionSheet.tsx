@@ -1,30 +1,29 @@
 /**
  * ObjectiveActionSheet — contextual menu for an objective.
  *
- * Shows Edit | Archive | Delete (or Edit | Delete when in archived context).
+ * Activity-style: card rows (surfaceRaised, icon + label, semantic color),
+ * danger separate. When onUpdateLabel is provided: inline label edit (tap-to-edit,
+ * optimistic) + Archive/Reopen; otherwise Edit | Archive | Delete (or Reopen when archived).
  * Opened via long-press on mobile or via hover-revealed affordance on web.
  */
 
-import {
-  View,
-  Text,
-  Pressable,
-  Modal,
-  StyleSheet,
-} from "react-native";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import type { Objective } from "@/lib/api/types";
+import { BottomSheet } from "@/components/BottomSheet";
 
 interface Action {
   key: string;
   label: string;
   icon: "pencil" | "archive" | "trash-o" | "refresh";
   onPress: () => void;
-  destructive?: boolean;
+  color: string;
+  isDanger?: boolean;
 }
 
 interface ObjectiveActionSheetProps {
@@ -37,6 +36,11 @@ interface ObjectiveActionSheetProps {
   onDelete: () => void;
   /** When true, Archive is hidden and Reopen is shown (archived sheet context) */
   hideArchive?: boolean;
+  /**
+   * When provided, show inline label edit (tap-to-edit, optimistic) and omit Edit action.
+   * Same mental model as Activity sheet: properties + actions in one place.
+   */
+  onUpdateLabel?: (newLabel: string) => void;
 }
 
 export function ObjectiveActionSheet({
@@ -48,18 +52,28 @@ export function ObjectiveActionSheet({
   onReopen,
   onDelete,
   hideArchive,
+  onUpdateLabel,
 }: ObjectiveActionSheetProps) {
+  const [editingLabel, setEditingLabel] = useState(false);
+  const [labelValue, setLabelValue] = useState(objective?.label ?? "");
+  const labelInputRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    if (objective) setLabelValue(objective.label);
+  }, [objective?.id, objective?.label]);
+
   if (!objective) return null;
 
-  const actions: Action[] = [
-    { key: "edit", label: "Edit", icon: "pencil", onPress: onEdit },
+  const hasInlineEdit = onUpdateLabel != null;
+
+  const primaryActions: Action[] = [
+    ...(!hasInlineEdit ? [{ key: "edit" as const, label: "Edit", icon: "pencil" as const, onPress: onEdit, color: Colors.light.text }] : []),
     ...(!hideArchive && onArchive
-      ? [{ key: "archive", label: "Archive", icon: "archive" as const, onPress: onArchive }]
+      ? [{ key: "archive" as const, label: "Archive", icon: "archive" as const, onPress: onArchive, color: Colors.light.textMuted }]
       : []),
     ...(hideArchive && onReopen
-      ? [{ key: "reopen", label: "Reopen", icon: "refresh" as const, onPress: onReopen }]
+      ? [{ key: "reopen" as const, label: "Reopen", icon: "refresh" as const, onPress: onReopen, color: Colors.light.tint }]
       : []),
-    { key: "delete", label: "Delete", icon: "trash-o", onPress: onDelete, destructive: true },
   ];
 
   const handleAction = (action: Action) => {
@@ -67,98 +81,166 @@ export function ObjectiveActionSheet({
     action.onPress();
   };
 
+  const handleStartEditLabel = useCallback(() => {
+    setLabelValue(objective.label);
+    setEditingLabel(true);
+    setTimeout(() => labelInputRef.current?.focus(), 100);
+  }, [objective.label]);
+
+  const handleSaveLabel = useCallback(() => {
+    const trimmed = labelValue.trim();
+    if (trimmed && trimmed !== objective.label && onUpdateLabel) {
+      onUpdateLabel(trimmed);
+    } else {
+      setLabelValue(objective.label);
+    }
+    setEditingLabel(false);
+  }, [labelValue, objective.label, onUpdateLabel]);
+
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={<Text style={styles.title} numberOfLines={1}>{objective.label}</Text>}
     >
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
-          <Text style={styles.title} numberOfLines={1}>
-            {objective.label}
-          </Text>
-          {actions.map((action) => (
+      {hasInlineEdit ? (
+        <View style={styles.labelField}>
+          <Text style={styles.fieldLabel}>Label</Text>
+          {editingLabel ? (
+            <TextInput
+              ref={labelInputRef}
+              style={styles.textInput}
+              value={labelValue}
+              onChangeText={setLabelValue}
+              onBlur={handleSaveLabel}
+              onSubmitEditing={handleSaveLabel}
+              returnKeyType="done"
+              autoCapitalize="sentences"
+              maxLength={200}
+            />
+          ) : (
+            <Pressable onPress={handleStartEditLabel}>
+              <Text style={styles.fieldValue}>{objective.label}</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
+
+      {primaryActions.length > 0 ? (
+        <View style={styles.actionsSection}>
+          {primaryActions.map((action) => (
             <Pressable
               key={action.key}
               style={({ pressed }) => [
-                styles.actionRow,
-                pressed && styles.actionRowPressed,
-                action.destructive && styles.actionRowDestructive,
+                styles.actionCard,
+                pressed && styles.actionCardPressed,
               ]}
               onPress={() => handleAction(action)}
             >
               <FontAwesome
                 name={action.icon}
                 size={16}
-                color={action.destructive ? Colors.light.danger : Colors.light.text}
+                color={action.color}
+                style={styles.actionIcon}
               />
-              <Text
-                style={[
-                  styles.actionLabel,
-                  action.destructive && styles.actionLabelDestructive,
-                ]}
-              >
+              <Text style={[styles.actionLabel, { color: action.color }]} numberOfLines={2}>
                 {action.label}
               </Text>
             </Pressable>
           ))}
-          <Pressable style={styles.cancelRow} onPress={onClose}>
-            <Text style={styles.cancelText}>Cancel</Text>
-          </Pressable>
         </View>
-      </Pressable>
-    </Modal>
+      ) : null}
+
+      <View style={styles.dangerZone}>
+        <Pressable
+          style={styles.dangerRow}
+          onPress={() => {
+            onClose();
+            onDelete();
+          }}
+        >
+          <FontAwesome
+            name="trash-o"
+            size={14}
+            color={Colors.light.danger}
+            style={styles.dangerIcon}
+          />
+          <Text style={styles.dangerText}>Delete</Text>
+        </Pressable>
+      </View>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    backgroundColor: Colors.light.surface,
-    borderTopLeftRadius: Spacing.lg,
-    borderTopRightRadius: Spacing.lg,
-    padding: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-  },
   title: {
     ...Typography.bodyEmphasis,
     color: Colors.light.text,
-    marginBottom: Spacing.md,
-    paddingHorizontal: Spacing.sm,
   },
-  actionRow: {
+  actionsSection: {
+    marginBottom: Spacing.sm,
+  },
+  actionCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.md,
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     borderRadius: Spacing.cardRadius,
-  },
-  actionRowPressed: {
     backgroundColor: Colors.light.surfaceRaised,
+    marginBottom: Spacing.sm,
   },
-  actionRowDestructive: {},
+  actionCardPressed: {
+    opacity: 0.7,
+  },
+  actionIcon: {
+    marginRight: Spacing.md,
+    width: 20,
+    textAlign: "center",
+  },
   actionLabel: {
-    ...Typography.body,
-    color: Colors.light.text,
+    ...Typography.caption,
+    flex: 1,
   },
-  actionLabelDestructive: {
+  dangerZone: {
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.borderLight,
+  },
+  dangerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+  },
+  dangerIcon: {
+    marginRight: Spacing.sm,
+  },
+  dangerText: {
+    ...Typography.caption,
     color: Colors.light.danger,
   },
-  cancelRow: {
-    alignItems: "center",
-    paddingVertical: Spacing.md,
-    marginTop: Spacing.sm,
+  labelField: {
+    marginBottom: Spacing.lg,
   },
-  cancelText: {
-    ...Typography.body,
+  fieldLabel: {
+    ...Typography.overline,
     color: Colors.light.textSecondary,
-    fontWeight: "500",
+    marginBottom: Spacing.sm,
+  },
+  fieldValue: {
+    ...Typography.body,
+    color: Colors.light.text,
+    paddingVertical: Spacing.xs,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    ...Typography.body,
+    color: Colors.light.text,
+    backgroundColor: Colors.light.background,
   },
 });

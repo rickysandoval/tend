@@ -11,11 +11,12 @@ import {
   Text,
   TextInput,
   Pressable,
-  Modal,
   StyleSheet,
   Platform,
   Alert,
 } from "react-native";
+import { BottomSheet } from "@/components/BottomSheet";
+import { SheetActionsRow } from "@/components/SheetActionsRow";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
@@ -190,30 +191,38 @@ export function EditTouchpointSheet({
 
   if (!touchpoint) return null;
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay} dataSet={{ component: "EditTouchpointSheet" }}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.sheet}>
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>Edit Touchpoint</Text>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <FontAwesome
-                name="times"
-                size={18}
-                color={Colors.light.textSecondary}
-              />
-            </Pressable>
-          </View>
+  const actions = (
+    <>
+      <Pressable style={styles.cancelBtn} onPress={onClose} disabled={isSaving || isDeleting}>
+        <Text style={styles.cancelBtnText}>Cancel</Text>
+      </Pressable>
+      <Pressable
+        style={[styles.saveBtn, (isSaving || isDeleting) && styles.saveBtnDisabled]}
+        onPress={handleSave}
+        disabled={isSaving || isDeleting}
+      >
+        <Text style={styles.saveBtnText}>
+          {isSaving ? "Saving…" : "Save Changes"}
+        </Text>
+      </Pressable>
+      {onDelete ? (
+        <Pressable
+          style={[styles.removeBtn, (isSaving || isDeleting) && styles.removeBtnDisabled]}
+          onPress={handleRemove}
+          disabled={isSaving || isDeleting}
+        >
+          <Text style={styles.removeBtnText}>
+            {isDeleting ? "Removing…" : "Remove from timeline"}
+          </Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
 
-          {/* Source (read-only) */}
-          <View style={styles.field}>
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title="Edit Touchpoint">
+      {/* Source (read-only) */}
+      <View style={styles.field}>
             <Text style={styles.fieldLabel}>Source</Text>
             <Text style={styles.fieldReadOnly}>
               {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
@@ -320,50 +329,22 @@ export function EditTouchpointSheet({
             ) : null}
           </View>
 
-          {/* Note input */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Note</Text>
-            <TextInput
-              style={[styles.input, styles.noteInput]}
-              value={note}
-              onChangeText={setNote}
-              placeholder="Add a note…"
-              placeholderTextColor={Colors.light.textMuted}
-              multiline
-              numberOfLines={3}
-              editable={!isSaving}
-            />
-          </View>
-
-          {/* Save button */}
-          <Pressable
-            style={[styles.saveBtn, isSaving && styles.saveBtnDisabled]}
-            onPress={handleSave}
-            disabled={isSaving}
-          >
-            <Text style={styles.saveBtnText}>
-              {isSaving ? "Saving…" : "Save Changes"}
-            </Text>
-          </Pressable>
-
-          <Pressable style={styles.cancelBtn} onPress={onClose} disabled={isSaving || isDeleting}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </Pressable>
-
-          {onDelete ? (
-            <Pressable
-              style={[styles.removeBtn, (isSaving || isDeleting) && styles.removeBtnDisabled]}
-              onPress={handleRemove}
-              disabled={isSaving || isDeleting}
-            >
-              <Text style={styles.removeBtnText}>
-                {isDeleting ? "Removing…" : "Remove from timeline"}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+      {/* Note input */}
+      <View style={styles.field}>
+        <Text style={styles.fieldLabel}>Note</Text>
+        <TextInput
+          style={[styles.input, styles.noteInput]}
+          value={note}
+          onChangeText={setNote}
+          placeholder="Add a note…"
+          placeholderTextColor={Colors.light.textMuted}
+          multiline
+          numberOfLines={3}
+          editable={!isSaving}
+        />
       </View>
-    </Modal>
+      <SheetActionsRow>{actions}</SheetActionsRow>
+    </BottomSheet>
   );
 }
 
@@ -428,40 +409,6 @@ function formatTime(date: Date): string {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-  },
-  sheet: {
-    backgroundColor: Colors.light.surface,
-    borderTopLeftRadius: Spacing.lg,
-    borderTopRightRadius: Spacing.lg,
-    padding: Spacing.lg,
-    paddingBottom: Platform.OS === "ios" ? 40 : Spacing.xxl,
-    maxHeight: "85%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  title: {
-    ...Typography.sectionHeader,
-    color: Colors.light.text,
-  },
-  closeBtn: {
-    padding: Spacing.xs,
-  },
   field: {
     marginBottom: Spacing.lg,
   },

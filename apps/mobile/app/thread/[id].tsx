@@ -27,9 +27,8 @@ import {
 import { useCreateTouchpoint, useUpdateTouchpoint, useDeleteTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
-import { EditActivitySheet } from "@/components/EditActivitySection";
+import { EditActivitySheet } from "@/components/EditActivitySheet";
 import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
-import { EditObjectiveSheet } from "@/components/EditObjectiveSheet";
 import { ArchivedObjectivesSheet } from "@/components/ArchivedObjectivesSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
@@ -78,9 +77,8 @@ export default function ThreadDetailScreen() {
   // Edit touchpoint sheet state
   const [editingTouchpoint, setEditingTouchpoint] = useState<Touchpoint | null>(null);
 
-  // Objectives: add form hidden by default; edit sheet; archived sheet
+  // Objectives: add form hidden by default; archived sheet
   const [showObjectiveAddForm, setShowObjectiveAddForm] = useState(false);
-  const [editingObjective, setEditingObjective] = useState<Objective | null>(null);
   const [showArchivedSheet, setShowArchivedSheet] = useState(false);
 
   const handleTouchpointLongPress = useCallback((tp: Touchpoint) => {
@@ -136,23 +134,11 @@ export default function ThreadDetailScreen() {
     );
   };
 
-  const handleEditObjective = useCallback((objective: Objective) => {
-    setEditingObjective(objective);
-  }, []);
-
-  const handleObjectiveSave = useCallback(
-    (label: string) => {
-      if (!editingObjective) return;
-      updateObjective.mutate(
-        {
-          id: editingObjective.id,
-          activityId,
-          body: { label },
-        },
-        { onSuccess: () => setEditingObjective(null) }
-      );
+  const handleUpdateObjectiveLabel = useCallback(
+    (objectiveId: string, label: string) => {
+      updateObjective.mutate({ id: objectiveId, activityId, body: { label } });
     },
-    [editingObjective, activityId, updateObjective]
+    [activityId, updateObjective]
   );
 
   const handleArchiveObjective = useCallback(
@@ -304,15 +290,6 @@ export default function ThreadDetailScreen() {
         isDeleting={deleteTouchpointMutation.isPending}
       />
 
-      {/* Edit objective bottom sheet */}
-      <EditObjectiveSheet
-        objective={editingObjective}
-        visible={editingObjective !== null}
-        onClose={() => setEditingObjective(null)}
-        onSave={handleObjectiveSave}
-        isSaving={updateObjective.isPending}
-      />
-
       {/* Archived objectives sheet */}
       <ArchivedObjectivesSheet
         objectives={objectives.archived}
@@ -321,11 +298,11 @@ export default function ThreadDetailScreen() {
         onReopen={(id) => {
           updateObjective.mutate({ id, activityId, body: { status: "open" } });
         }}
-        onEdit={(obj) => {
+        onEdit={() => {
           setShowArchivedSheet(false);
-          handleEditObjective(obj);
         }}
         onDelete={handleDeleteObjective}
+        onUpdateLabel={handleUpdateObjectiveLabel}
       />
 
       <KeyboardAvoidingView
@@ -462,11 +439,12 @@ export default function ThreadDetailScreen() {
               objectives={objectives}
               onTransition={handleObjectiveTransition}
               onAdd={handleAddObjective}
-              onEdit={handleEditObjective}
+              onEdit={() => {}}
               onArchive={handleArchiveObjective}
               onDelete={handleDeleteObjective}
               onBatchArchiveCompleted={handleBatchArchiveCompleted}
               onOpenArchived={handleOpenArchived}
+              onUpdateLabel={handleUpdateObjectiveLabel}
               isMutating={isMutating}
               showAddForm={showObjectiveAddForm}
             />

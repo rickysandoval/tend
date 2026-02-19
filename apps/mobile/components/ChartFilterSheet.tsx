@@ -6,22 +6,13 @@
  * Closing sheet keeps selection (session-only; resets on app restart).
  */
 
-import {
-  View,
-  Text,
-  Pressable,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Platform,
-} from "react-native";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { View, Text, Pressable, ScrollView, StyleSheet, Switch, Dimensions } from "react-native";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import type { LifeAreaGroup } from "@/lib/life-areas";
+import { BottomSheet } from "@/components/BottomSheet";
 
 interface ChartFilterSheetProps {
   visible: boolean;
@@ -39,98 +30,54 @@ export function ChartFilterSheet({
   excludedIds,
   onToggle,
 }: ChartFilterSheetProps) {
+  const scrollMaxHeight = Dimensions.get("window").height * 0.5;
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, Platform.OS === "web" && styles.sheetWeb]}>
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>Show in chart</Text>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <FontAwesome
-                name="times"
-                size={18}
-                color={Colors.light.textSecondary}
-              />
-            </Pressable>
-          </View>
-          {areas.length === 0 ? (
-            <Text style={styles.empty}>No life areas to filter</Text>
-          ) : (
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {areas.map((area) => {
-                const key = area.id ?? area.name;
-                const included = !excludedIds.has(key);
-                return (
-                  <Pressable
-                    key={key}
-                    style={styles.row}
-                    onPress={() => onToggle(key, !included)}
-                  >
-                    <View style={[styles.swatch, { backgroundColor: area.color.accent }]} />
-                    <Text style={styles.rowLabel} numberOfLines={1}>
-                      {area.name}
-                    </Text>
-                    <Switch
-                      value={included}
-                      onValueChange={(value) => onToggle(key, value)}
-                      trackColor={{
-                        false: Colors.light.border,
-                        true: Colors.light.tint,
-                      }}
-                      thumbColor={Colors.light.surface}
-                    />
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
-      </View>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onClose} title="Show in chart">
+      <ScrollView
+        style={[styles.scroll, { maxHeight: scrollMaxHeight }]}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {areas.length === 0 ? (
+          <Text style={styles.empty}>No life areas to filter</Text>
+        ) : (
+          areas.map((area) => {
+            const key = area.id ?? area.name;
+            const included = !excludedIds.has(key);
+            return (
+              <Pressable
+                key={key}
+                style={styles.row}
+                onPress={() => onToggle(key, !included)}
+              >
+                <View style={[styles.swatch, { backgroundColor: area.color.accent }]} />
+                <Text style={styles.rowLabel} numberOfLines={1}>
+                  {area.name}
+                </Text>
+                <Switch
+                  value={included}
+                  onValueChange={(value) => onToggle(key, value)}
+                  trackColor={{
+                    false: Colors.light.border,
+                    true: Colors.light.tint,
+                  }}
+                  thumbColor={Colors.light.surface}
+                />
+              </Pressable>
+            );
+          })
+        )}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-  },
-  sheet: {
-    backgroundColor: Colors.light.surface,
-    borderTopLeftRadius: Spacing.lg,
-    borderTopRightRadius: Spacing.lg,
-    padding: Spacing.lg,
-    maxHeight: "70%",
-  },
-  sheetWeb: {
-    maxHeight: "50%",
-  },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.sm,
-  },
-  title: {
-    ...Typography.sectionHeader,
-    color: Colors.light.text,
-  },
-  closeBtn: {
-    padding: Spacing.xs,
+  scroll: {},
+  scrollContent: {
+    paddingBottom: Spacing.md,
   },
   empty: {
     ...Typography.body,
@@ -138,12 +85,6 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     textAlign: "center",
     paddingVertical: Spacing.lg,
-  },
-  scroll: {
-    maxHeight: 300,
-  },
-  scrollContent: {
-    paddingBottom: Spacing.lg,
   },
   row: {
     flexDirection: "row",

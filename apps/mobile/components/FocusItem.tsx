@@ -9,7 +9,7 @@
  */
 
 import { useRef, useState } from "react";
-import { View, Text, StyleSheet, Pressable, Platform } from "react-native";
+import { View, Text, StyleSheet, Pressable, Platform, type ViewProps } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import type { Objective, ObjectiveStatus } from "@/lib/api/types";
 import Colors from "@/constants/Colors";
@@ -23,6 +23,8 @@ interface FocusItemProps {
   onEdit: (objective: Objective) => void;
   onArchive: (objective: Objective) => void;
   onDelete: (objective: Objective) => void;
+  /** When provided, objective sheet shows inline label edit (Activity-style); no separate Edit flow */
+  onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
   disabled?: boolean;
 }
 
@@ -32,6 +34,7 @@ export function FocusItem({
   onEdit,
   onArchive,
   onDelete,
+  onUpdateLabel,
   disabled,
 }: FocusItemProps) {
   const isOpen = focus.status === "open";
@@ -58,44 +61,45 @@ export function FocusItem({
     setActionSheetVisible(true);
   };
 
+  /** Web-only hover props; not in RN View types but supported by react-native-web */
+  const webHoverProps: Partial<ViewProps & { onHoverIn?: () => void; onHoverOut?: () => void }> =
+    canWebEdit
+      ? {
+          onHoverIn: () => {
+            if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+            setRowHovered(true);
+          },
+          onHoverOut: () => {
+            if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+            hoverOutTimer.current = setTimeout(() => setRowHovered(false), 50);
+          },
+        }
+      : {};
+
   return (
     <>
-      <Pressable
-        style={({ pressed }) => [
-          styles.card,
-          isCompleted && styles.cardCompleted,
-          pressed && styles.cardPressed,
-        ]}
-        onPress={handleTap}
-        onLongPress={openActionMenu}
-        delayLongPress={400}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isOpen
-            ? `Complete objective: ${focus.label}`
-            : `Reopen objective: ${focus.label}`
-        }
-        accessibilityHint="Long press for more options"
-        onHoverIn={
-          canWebEdit
-            ? () => {
-                if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
-                setRowHovered(true);
-              }
-            : undefined
-        }
-        onHoverOut={
-          canWebEdit
-            ? () => {
-                if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
-                hoverOutTimer.current = setTimeout(() => setRowHovered(false), 50);
-              }
-            : undefined
-        }
+      <View
+        style={[styles.card, isCompleted && styles.cardCompleted]}
         dataSet={{ component: "FocusItem", objective: focus.label }}
+        {...webHoverProps}
       >
-        <View style={styles.contentRow}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.contentRow,
+            pressed && styles.cardPressed,
+          ]}
+          onPress={handleTap}
+          onLongPress={openActionMenu}
+          delayLongPress={400}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isOpen
+              ? `Complete objective: ${focus.label}`
+              : `Reopen objective: ${focus.label}`
+          }
+          accessibilityHint="Long press for more options"
+        >
           <View
             style={[
               styles.accent,
@@ -113,32 +117,32 @@ export function FocusItem({
               {focus.label}
             </Text>
           </View>
+        </Pressable>
 
-          {canWebEdit ? (
-            <Pressable
-              style={[styles.webEditButton, { opacity: showEditAffordance ? 1 : 0 }]}
-              onPress={(e) => {
-                e.stopPropagation();
-                openActionMenu();
-              }}
-              onHoverIn={() => {
-                if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
-                setEditHovered(true);
-              }}
-              onHoverOut={() => setEditHovered(false)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="More options"
-            >
-              <FontAwesome
-                name="ellipsis-h"
-                size={14}
-                color={Colors.light.textSecondary}
-              />
-            </Pressable>
-          ) : null}
-        </View>
-      </Pressable>
+        {canWebEdit ? (
+          <Pressable
+            style={[styles.webEditButton, { opacity: showEditAffordance ? 1 : 0 }]}
+            onPress={(e) => {
+              e.stopPropagation();
+              openActionMenu();
+            }}
+            onHoverIn={() => {
+              if (hoverOutTimer.current) clearTimeout(hoverOutTimer.current);
+              setEditHovered(true);
+            }}
+            onHoverOut={() => setEditHovered(false)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="More options"
+          >
+            <FontAwesome
+              name="ellipsis-h"
+              size={14}
+              color={Colors.light.textSecondary}
+            />
+          </Pressable>
+        ) : null}
+      </View>
 
       <ObjectiveActionSheet
         objective={focus}
@@ -156,6 +160,7 @@ export function FocusItem({
           setActionSheetVisible(false);
           onDelete(focus);
         }}
+        onUpdateLabel={onUpdateLabel ? (newLabel) => onUpdateLabel(focus.id, newLabel) : undefined}
       />
     </>
   );

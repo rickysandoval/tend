@@ -6,21 +6,14 @@
  */
 
 import { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  Modal,
-  StyleSheet,
-  Platform,
-} from "react-native";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import type { Objective } from "@/lib/api/types";
+import { BottomSheet } from "@/components/BottomSheet";
+import { SheetActionsRow } from "@/components/SheetActionsRow";
 
 interface EditObjectiveSheetProps {
   objective: Objective | null;
@@ -62,94 +55,49 @@ export function EditObjectiveSheet({
 
   if (!objective) return null;
 
+  const actions = (
+    <>
+      <Pressable style={styles.cancelBtn} onPress={onClose} disabled={isSaving}>
+        <Text style={styles.cancelBtnText}>Cancel</Text>
+      </Pressable>
+      <Pressable
+        style={[styles.saveBtn, isSaving && styles.saveBtnDisabled]}
+        onPress={handleSave}
+        disabled={isSaving}
+      >
+        <Text style={styles.saveBtnText}>
+          {isSaving ? "Saving…" : "Save Changes"}
+        </Text>
+      </Pressable>
+    </>
+  );
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay} dataSet={{ component: "EditObjectiveSheet" }}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>Edit Objective</Text>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <FontAwesome
-                name="times"
-                size={18}
-                color={Colors.light.textSecondary}
-              />
-            </Pressable>
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Label</Text>
-            <TextInput
-              style={styles.input}
-              value={label}
-              onChangeText={(v) => {
-                setLabel(v);
-                if (validationError) setValidationError(null);
-              }}
-              placeholder="Objective label…"
-              placeholderTextColor={Colors.light.textMuted}
-              editable={!isSaving}
-              autoFocus
-            />
-            {validationError ? (
-              <Text style={styles.validationError}>{validationError}</Text>
-            ) : null}
-          </View>
-
-          <Pressable
-            style={[styles.saveBtn, isSaving && styles.saveBtnDisabled]}
-            onPress={handleSave}
-            disabled={isSaving}
-          >
-            <Text style={styles.saveBtnText}>
-              {isSaving ? "Saving…" : "Save Changes"}
-            </Text>
-          </Pressable>
-
-          <Pressable style={styles.cancelBtn} onPress={onClose} disabled={isSaving}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </Pressable>
-        </View>
+    <BottomSheet visible={visible} onClose={onClose} title="Edit Objective">
+      <View style={styles.field}>
+        <Text style={styles.fieldLabel}>Label</Text>
+        <TextInput
+          style={styles.input}
+          value={label}
+          onChangeText={(v) => {
+            setLabel(v);
+            if (validationError) setValidationError(null);
+          }}
+          placeholder="Objective label…"
+          placeholderTextColor={Colors.light.textMuted}
+          editable={!isSaving}
+          autoFocus
+        />
+        {validationError ? (
+          <Text style={styles.validationError}>{validationError}</Text>
+        ) : null}
       </View>
-    </Modal>
+      <SheetActionsRow>{actions}</SheetActionsRow>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-  },
-  sheet: {
-    backgroundColor: Colors.light.surface,
-    borderTopLeftRadius: Spacing.lg,
-    borderTopRightRadius: Spacing.lg,
-    padding: Spacing.lg,
-    paddingBottom: Platform.OS === "ios" ? 40 : Spacing.xxl,
-  },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  title: {
-    ...Typography.sectionHeader,
-    color: Colors.light.text,
-  },
-  closeBtn: {
-    padding: Spacing.xs,
-  },
   field: {
     marginBottom: Spacing.lg,
   },

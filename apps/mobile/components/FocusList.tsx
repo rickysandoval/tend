@@ -27,6 +27,8 @@ interface FocusListProps {
   onDelete: (objective: Objective) => void;
   onBatchArchiveCompleted: () => void;
   onOpenArchived: () => void;
+  /** When provided, objective action sheet shows inline label edit (Activity-style). */
+  onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
   isMutating?: boolean;
   /** When false, the add-objective input is hidden. Default true. */
   showAddForm?: boolean;
@@ -41,6 +43,7 @@ export function FocusList({
   onDelete,
   onBatchArchiveCompleted,
   onOpenArchived,
+  onUpdateLabel,
   isMutating,
   showAddForm = true,
 }: FocusListProps) {
@@ -109,6 +112,7 @@ export function FocusList({
             onEdit={onEdit}
             onArchive={onArchive}
             onDelete={onDelete}
+            onUpdateLabel={onUpdateLabel}
             disabled={isMutating}
           />
         ))

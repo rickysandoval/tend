@@ -9,23 +9,15 @@
  */
 
 import { useState, useCallback, useEffect } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Platform,
-  KeyboardAvoidingView,
-} from "react-native";
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Dimensions } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { LifeAreaColors } from "@/constants/Colors";
+import { BottomSheet } from "@/components/BottomSheet";
+import { SheetActionsRow } from "@/components/SheetActionsRow";
 import {
   hexToHsl,
   hslToHex,
@@ -152,213 +144,157 @@ export function LifeAreaSettingsSheet({
 
   const contrastWarning = isTooLightForContrast(displayHex);
 
-  const content = (
-    <View style={[styles.sheet, Platform.OS === "web" && styles.sheetWeb]}>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>Edit life area</Text>
-        <Pressable onPress={onClose} style={styles.closeBtn}>
-          <FontAwesome name="times" size={18} color={Colors.light.textSecondary} />
-        </Pressable>
-      </View>
+  const actions = (
+    <>
+      <Pressable style={styles.cancelBtn} onPress={onClose}>
+        <Text style={styles.cancelBtnText}>Cancel</Text>
+      </Pressable>
+      <Pressable
+        style={[styles.saveBtn, (!draftName.trim() || isSaving) && styles.saveBtnDisabled]}
+        onPress={handleSave}
+        disabled={!draftName.trim() || isSaving}
+      >
+        <Text style={styles.saveBtnText}>{isSaving ? "Saving…" : "Save"}</Text>
+      </Pressable>
+    </>
+  );
 
+  const scrollMaxHeight = Dimensions.get("window").height * 0.7;
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title="Edit life area">
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
+        contentContainerStyle={styles.sheetScrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Name */}
         <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.input}
-          value={draftName}
-          onChangeText={setDraftName}
-          placeholder="Life area name"
-          placeholderTextColor={Colors.light.textMuted}
-          autoCapitalize="words"
-        />
+      <TextInput
+        style={styles.input}
+        value={draftName}
+        onChangeText={setDraftName}
+        placeholder="Life area name"
+        placeholderTextColor={Colors.light.textMuted}
+        autoCapitalize="words"
+      />
 
-        {/* Color: current swatch + label, expand to full editor via Change */}
-        <Text style={[styles.label, styles.labelTop]}>Color</Text>
-        <View style={styles.colorPreviewRow}>
-          <View style={[styles.colorSwatch, { backgroundColor: displayHex }]} />
-          <Text style={styles.colorSummary}>
-            {LifeAreaColors.some((c) => c.name === draftColor) ? draftColor : displayHex}
-          </Text>
-          <Pressable
-            onPress={() => setShowColorEditor((v) => !v)}
-            hitSlop={8}
-            style={styles.changeColorButton}
-          >
-            <Text style={styles.changeColorButtonText}>
-              {showColorEditor ? "Hide" : "Change"}
-            </Text>
-          </Pressable>
-        </View>
-
-        {showColorEditor ? (
-          <>
-            <View style={styles.colorEditorRow}>
-              <Text style={styles.hexLabel}>Hex</Text>
-              <TextInput
-                style={styles.hexInput}
-                value={hexInputValue}
-                onChangeText={handleHexChange}
-                onBlur={handleHexBlur}
-                placeholder="#RRGGBB"
-                placeholderTextColor={Colors.light.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            <Text style={styles.paletteLabel}>Palette</Text>
-            <View style={styles.paletteRow}>
-              {LifeAreaColors.map((c) => {
-                const usedByOther = paletteUsedByOther(c.name);
-                const isSelected = draftColor === c.name;
-                return (
-                  <Pressable
-                    key={c.name}
-                    style={[
-                      styles.paletteSwatch,
-                      { backgroundColor: c.accent },
-                      usedByOther && styles.paletteSwatchGreyed,
-                      isSelected && styles.paletteSwatchSelected,
-                    ]}
-                    onPress={() => handlePaletteSelect(c.name)}
-                    accessibilityLabel={`Color ${c.name}`}
-                    accessibilityState={{ selected: isSelected }}
-                  />
-                );
-              })}
-            </View>
-
-            <Text style={styles.pickerLabel}>Picker</Text>
-            <View style={styles.hueRow}>
-              {Array.from({ length: HUE_STEPS }, (_, i) => {
-                const h = (i / HUE_STEPS) * 360;
-                const hex = hslToHex(h, 1, 0.5);
-                return (
-                  <Pressable
-                    key={i}
-                    style={[styles.hueSegment, { backgroundColor: hex }, hueIndex === i && styles.hueSegmentSelected]}
-                    onPress={() => handleHueSelect(i)}
-                  />
-                );
-              })}
-            </View>
-            <View style={styles.lightnessRow}>
-              {Array.from({ length: LIGHTNESS_STEPS }, (_, i) => {
-                const l = i / (LIGHTNESS_STEPS - 1);
-                const h = hsl?.h ?? 0;
-                const hex = hslToHex(h, PICKER_SATURATION, l);
-                return (
-                  <Pressable
-                    key={i}
-                    style={[
-                      styles.lightnessSegment,
-                      { backgroundColor: hex },
-                      lightnessIndex === i && styles.lightnessSegmentSelected,
-                    ]}
-                    onPress={() => handleLightnessSelect(i)}
-                  />
-                );
-              })}
-            </View>
-
-            {contrastWarning ? (
-              <View style={styles.warningBox}>
-                <FontAwesome name="exclamation-triangle" size={14} color={Colors.light.warning} />
-                <Text style={styles.warningText}>This color may be hard to read on light backgrounds.</Text>
-              </View>
-            ) : null}
-            {otherAreaWithSameColor ? (
-              <View style={styles.warningBox}>
-                <FontAwesome name="info-circle" size={14} color={Colors.light.textSecondary} />
-                <Text style={styles.warningText}>
-                  {otherAreaWithSameColor.name} is also set to this color.
-                </Text>
-              </View>
-            ) : null}
-          </>
-        ) : null}
-      </ScrollView>
-
-      {/* Save / Cancel — fixed at bottom so always visible */}
-      <View style={styles.actions}>
-        <Pressable style={styles.cancelBtn} onPress={onClose}>
-          <Text style={styles.cancelBtnText}>Cancel</Text>
-        </Pressable>
+      {/* Color: current swatch + label, expand to full editor via Change */}
+      <Text style={[styles.label, styles.labelTop]}>Color</Text>
+      <View style={styles.colorPreviewRow}>
+        <View style={[styles.colorSwatch, { backgroundColor: displayHex }]} />
+        <Text style={styles.colorSummary}>
+          {LifeAreaColors.some((c) => c.name === draftColor) ? draftColor : displayHex}
+        </Text>
         <Pressable
-          style={[styles.saveBtn, (!draftName.trim() || isSaving) && styles.saveBtnDisabled]}
-          onPress={handleSave}
-          disabled={!draftName.trim() || isSaving}
+          onPress={() => setShowColorEditor((v) => !v)}
+          hitSlop={8}
+          style={styles.changeColorButton}
         >
-          <Text style={styles.saveBtnText}>{isSaving ? "Saving…" : "Save"}</Text>
+          <Text style={styles.changeColorButtonText}>
+            {showColorEditor ? "Hide" : "Change"}
+          </Text>
         </Pressable>
       </View>
-    </View>
-  );
 
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={styles.keyboardAvoid}
-        >
-          {content}
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+      {showColorEditor ? (
+        <>
+          <View style={styles.colorEditorRow}>
+            <Text style={styles.hexLabel}>Hex</Text>
+            <TextInput
+              style={styles.hexInput}
+              value={hexInputValue}
+              onChangeText={handleHexChange}
+              onBlur={handleHexBlur}
+              placeholder="#RRGGBB"
+              placeholderTextColor={Colors.light.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+
+          <Text style={styles.paletteLabel}>Palette</Text>
+          <View style={styles.paletteRow}>
+            {LifeAreaColors.map((c) => {
+              const usedByOther = paletteUsedByOther(c.name);
+              const isSelected = draftColor === c.name;
+              return (
+                <Pressable
+                  key={c.name}
+                  style={[
+                    styles.paletteSwatch,
+                    { backgroundColor: c.accent },
+                    usedByOther && styles.paletteSwatchGreyed,
+                    isSelected && styles.paletteSwatchSelected,
+                  ]}
+                  onPress={() => handlePaletteSelect(c.name)}
+                  accessibilityLabel={`Color ${c.name}`}
+                  accessibilityState={{ selected: isSelected }}
+                />
+              );
+            })}
+          </View>
+
+          <Text style={styles.pickerLabel}>Picker</Text>
+          <View style={styles.hueRow}>
+            {Array.from({ length: HUE_STEPS }, (_, i) => {
+              const h = (i / HUE_STEPS) * 360;
+              const hex = hslToHex(h, 1, 0.5);
+              return (
+                <Pressable
+                  key={i}
+                  style={[styles.hueSegment, { backgroundColor: hex }, hueIndex === i && styles.hueSegmentSelected]}
+                  onPress={() => handleHueSelect(i)}
+                />
+              );
+            })}
+          </View>
+          <View style={styles.lightnessRow}>
+            {Array.from({ length: LIGHTNESS_STEPS }, (_, i) => {
+              const l = i / (LIGHTNESS_STEPS - 1);
+              const h = hsl?.h ?? 0;
+              const hex = hslToHex(h, PICKER_SATURATION, l);
+              return (
+                <Pressable
+                  key={i}
+                  style={[
+                    styles.lightnessSegment,
+                    { backgroundColor: hex },
+                    lightnessIndex === i && styles.lightnessSegmentSelected,
+                  ]}
+                  onPress={() => handleLightnessSelect(i)}
+                />
+              );
+            })}
+          </View>
+
+          {contrastWarning ? (
+            <View style={styles.warningBox}>
+              <FontAwesome name="exclamation-triangle" size={14} color={Colors.light.warning} />
+              <Text style={styles.warningText}>This color may be hard to read on light backgrounds.</Text>
+            </View>
+          ) : null}
+          {otherAreaWithSameColor ? (
+            <View style={styles.warningBox}>
+              <FontAwesome name="info-circle" size={14} color={Colors.light.textSecondary} />
+              <Text style={styles.warningText}>
+                {otherAreaWithSameColor.name} is also set to this color.
+              </Text>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+      </ScrollView>
+      <SheetActionsRow>{actions}</SheetActionsRow>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-  },
-  keyboardAvoid: {
-    maxHeight: "85%",
-    alignSelf: "stretch",
-  },
-  sheet: {
-    backgroundColor: Colors.light.surface,
-    borderTopLeftRadius: Spacing.lg,
-    borderTopRightRadius: Spacing.lg,
-    padding: Spacing.lg,
+  sheetScroll: {},
+  sheetScrollContent: {
     paddingBottom: Spacing.md,
-    maxHeight: "85%",
-  },
-  sheetWeb: {
-    maxHeight: "75%",
-  },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  title: {
-    ...Typography.sectionHeader,
-    color: Colors.light.text,
-  },
-  closeBtn: {
-    padding: Spacing.xs,
-  },
-  scroll: {
-    maxHeight: 320,
-  },
-  scrollContent: {
-    paddingBottom: Spacing.md,
-    flexGrow: 0,
   },
   label: {
     ...Typography.caption,

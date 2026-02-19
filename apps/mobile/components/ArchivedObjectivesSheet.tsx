@@ -31,6 +31,8 @@ interface ArchivedObjectivesSheetProps {
   onReopen: (id: string) => void;
   onEdit: (objective: Objective) => void;
   onDelete: (objective: Objective) => void;
+  /** When provided, action sheet shows inline label edit (Activity-style). */
+  onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
 }
 
 function ArchivedEntry({
@@ -103,6 +105,7 @@ export function ArchivedObjectivesSheet({
   onReopen,
   onEdit,
   onDelete,
+  onUpdateLabel,
 }: ArchivedObjectivesSheetProps) {
   const [actionObjective, setActionObjective] = useState<Objective | null>(null);
 
@@ -177,6 +180,11 @@ export function ArchivedObjectivesSheet({
             closeActionMenu();
           }
         }}
+        onUpdateLabel={
+          actionObjective && onUpdateLabel
+            ? (newLabel) => onUpdateLabel(actionObjective.id, newLabel)
+            : undefined
+        }
         hideArchive
       />
     </>

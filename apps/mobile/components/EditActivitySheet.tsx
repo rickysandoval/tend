@@ -18,6 +18,7 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
+  Dimensions,
 } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useRouter } from "expo-router";
@@ -30,6 +31,7 @@ import { useUpdateActivity, useDeleteActivity, useTransitionActivity } from "@/h
 import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
 import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
+import { BottomSheet } from "@/components/BottomSheet";
 
 // --- Gentle interval presets ---
 
@@ -160,15 +162,6 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
 
   const transitions = TRANSITION_MAP[activity.state] ?? [];
 
-  const handleClose = useCallback(() => {
-    setEditingName(false);
-    setShowLifeAreaPicker(false);
-    setShowNewAreaInput(false);
-    setNewAreaName("");
-    setShowIntervalPicker(false);
-    onClose();
-  }, [onClose]);
-
   const handleSaveName = useCallback(() => {
     const trimmed = nameValue.trim();
     if (trimmed && trimmed !== activity.name) {
@@ -178,6 +171,17 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
     }
     setEditingName(false);
   }, [nameValue, activity.name, activity.id, updateActivity]);
+
+  const handleClose = useCallback(() => {
+    // Commit any in-progress name edit before closing (pattern: backdrop tap = save then close)
+    handleSaveName();
+    setEditingName(false);
+    setShowLifeAreaPicker(false);
+    setShowNewAreaInput(false);
+    setNewAreaName("");
+    setShowIntervalPicker(false);
+    onClose();
+  }, [onClose, handleSaveName]);
 
   const handleSelectLifeArea = useCallback((areaId: string | null) => {
     updateActivity.mutate({
@@ -219,11 +223,21 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
     [activity.gentleIntervalDays, activity.id, updateActivity]
   );
 
+  /** Collapse all expanded editors (and commit name). Use before opening one editor so only one is open at a time. */
+  const handleCollapseAllEditors = useCallback(() => {
+    handleSaveName();
+    setEditingName(false);
+    setShowLifeAreaPicker(false);
+    setShowNewAreaInput(false);
+    setShowIntervalPicker(false);
+  }, [handleSaveName]);
+
   const handleStartEditName = useCallback(() => {
+    handleCollapseAllEditors();
     setNameValue(activity.name);
     setEditingName(true);
     setTimeout(() => nameInputRef.current?.focus(), 100);
-  }, [activity.name]);
+  }, [activity.name, handleCollapseAllEditors]);
 
   const handleTransition = useCallback(
     (toState: ActivityState) => {
@@ -248,33 +262,22 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
     });
   }, [activity.id, deleteActivityMutation, router]);
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-    >
-      <View style={styles.sheetOverlay} dataSet={{ component: "EditActivitySheet" }}>
-        <Pressable style={styles.sheetBackdrop} onPress={handleClose} />
-        <View style={styles.sheetContainer}>
-          <ScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={styles.sheetContent}
-            bounces={false}
-          >
-      <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>Settings & Actions</Text>
-        <Pressable onPress={handleClose} style={styles.closeButton}>
-          <FontAwesome
-            name="times"
-            size={18}
-            color={Colors.light.textSecondary}
-          />
-        </Pressable>
-      </View>
+  /** Tap outside any expanded editor: commit name (if editing) and collapse all pickers (pattern: tap outside edit area = same as blur). */
+  const handleTapOutsideContent = handleCollapseAllEditors;
 
-      {/* ─── Settings ─────────────────────────────── */}
+  const scrollMaxHeight = Dimensions.get("window").height * 0.85;
+
+  return (
+    <>
+      <BottomSheet visible={visible} onClose={handleClose}>
+        <ScrollView
+          style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
+          contentContainerStyle={styles.sheetContent}
+          bounces={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Pressable onPress={handleTapOutsideContent} style={styles.tapOutsideTarget}>
+          {/* ─── Settings ─────────────────────────────── */}
 
       {/* Name field */}
       <View style={styles.field}>
@@ -375,7 +378,12 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
             ) : null}
           </View>
         ) : (
-          <Pressable onPress={() => setShowLifeAreaPicker(true)}>
+          <Pressable
+            onPress={() => {
+              handleCollapseAllEditors();
+              setShowLifeAreaPicker(true);
+            }}
+          >
             <Text
               style={[
                 styles.fieldValue,
@@ -428,7 +436,12 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
             })}
           </View>
         ) : (
-          <Pressable onPress={() => setShowIntervalPicker(true)}>
+          <Pressable
+            onPress={() => {
+              handleCollapseAllEditors();
+              setShowIntervalPicker(true);
+            }}
+          >
             <Text style={styles.fieldValue}>
               {getIntervalLabel(activity.gentleIntervalDays)}
             </Text>
@@ -501,8 +514,11 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
           <Text style={styles.deleteText}>Remove this thread</Text>
         </Pressable>
       </View>
+          </Pressable>
+        </ScrollView>
+      </BottomSheet>
 
-      {/* Delete confirmation modal */}
+      {/* Delete confirmation modal — sibling to BottomSheet */}
       <Modal
         visible={showDeleteConfirm}
         transparent
@@ -545,56 +561,21 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
           </View>
         </View>
       </Modal>
-
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  // ─── Bottom Sheet ──────────────────────────────
-  sheetOverlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-  },
-  sheetContainer: {
-    backgroundColor: Colors.light.surface,
-    borderTopLeftRadius: Spacing.lg,
-    borderTopRightRadius: Spacing.lg,
-    maxHeight: "85%",
-    minHeight: 200,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
-  },
+  // ─── Sheet body (chrome from BottomSheet; we keep scroll + content layout) ─
   sheetScroll: {
     flexGrow: 0,
     flexShrink: 1,
   },
   sheetContent: {
-    padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+    paddingBottom: Spacing.md,
   },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  sectionTitle: {
-    ...Typography.bodyEmphasis,
-    color: Colors.light.text,
-  },
-  closeButton: {
-    padding: Spacing.xs,
+  tapOutsideTarget: {
+    flexGrow: 1,
   },
   field: {
     marginBottom: Spacing.lg,
