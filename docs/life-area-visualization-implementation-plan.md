@@ -1,6 +1,6 @@
 # Life Area Visualization — Implementation Plan
 
-This plan implements the [Life Area Visualization Spec](./life-area-visualization-spec.md): a single, calm “where you’ve been lately” view as non-overlapping, size-weighted shapes (circles in v1) that pack into a bounded region. It is designed for handoff to the engineering agent.
+This plan implements the [Life Area Visualization Spec](./life-area-visualization-spec.md): a single, calm "where you've been lately" view as non-overlapping, size-weighted shapes (circles in v1) that pack into a bounded region. It is designed for handoff to the engineering agent.
 
 ---
 
@@ -14,9 +14,9 @@ This plan implements the [Life Area Visualization Spec](./life-area-visualizatio
 | No overlap | Circle packing algorithm; circles touch or sit close. |
 | Centered, bounded | Layout centered in container; scale to fit a max radius or bounding box. |
 | Tap → life area detail | `router.push(\`/life-area/${id}\`)` (existing route). |
-| Copy | “Where you’ve been lately” + optional “Your continuity at a glance.” |
+| Copy | "Where you've been lately" + optional "Your continuity at a glance." |
 | Location | Card on Overview (above life area sections). |
-| Empty state | “Touch activities to see them here” (no empty blobs). |
+| Empty state | "Touch activities to see them here" (no empty blobs). |
 | Scope | Active life areas only (same as Overview). |
 
 ---
@@ -50,15 +50,15 @@ See **ADR-0019** in `DECISIONS.md` for the recorded decision.
 ## 3. Data and Weight Formula
 
 - **Source:** Same as Overview: `useActiveActivitiesByLifeArea()`. We get `LifeAreaGroup[]` with `id`, `name`, `color`, `activities`, `lastTouchedAt`.
-- **Weight (v1):** Monotonic in “more recent activity → larger.” Suggested formula:
+- **Weight (v1):** Monotonic in "more recent activity → larger." Suggested formula:
   - Option A: **Recency-only.**  
-    `weight = max(0, 8 - daysSinceLastTouch)` so that “touched today” ≈ 8, “a week ago” ≈ 1, “never” = 0.  
+    `weight = max(0, 8 - daysSinceLastTouch)` so that "touched today" ≈ 8, "a week ago" ≈ 1, "never" = 0.  
   - Option B: **Inverse decay.**  
     `weight = 1 / (1 + daysSinceLastTouch)` (e.g. 1 when touched today, ~0.5 at 1 day, smaller after).
-- **Minimum size:** Use a small minimum radius for areas with no recent touches so “quiet” areas are still visible (no “zero” punishment).
+- **Minimum size:** Use a small minimum radius for areas with no recent touches so "quiet" areas are still visible (no "zero" punishment).
 - **Radii from weights:** Normalize weights to a target range (e.g. min radius 12pt, max 48pt), then run packing on those radii.
 
-**Out of scope for v1:** Touchpoint counts in last 7 days (would require API or client aggregation of touchpoints). We can add later if we want “sum of touches” instead of “recency of last touch.”
+**Out of scope for v1:** Touchpoint counts in last 7 days (would require API or client aggregation of touchpoints). We can add later if we want "sum of touches" instead of "recency of last touch."
 
 ---
 
@@ -66,7 +66,7 @@ See **ADR-0019** in `DECISIONS.md` for the recorded decision.
 
 1. **Input:** List of radii `r_1 … r_n` (sorted descending).
 2. **Place first circle** at origin (center of container).
-3. **For each next circle:** Place it so it is tangent to two already-placed circles (or one circle + container boundary) and does not overlap any other. Classic “front chain” or “place next to two” circle packing.
+3. **For each next circle:** Place it so it is tangent to two already-placed circles (or one circle + container boundary) and does not overlap any other. Classic "front chain" or "place next to two" circle packing.
 4. **Center the composition:** Compute centroid of circle centers; translate so centroid is at container center.
 5. **Scale to fit:** Scale all positions and radii so the whole composition fits inside a max radius (e.g. 0.45 * min(width, height) of the card).
 6. **Output:** `{ id, x, y, r }[]` in container coordinates (e.g. origin at center of SVG viewBox).
@@ -89,10 +89,10 @@ Implementation lives in `apps/mobile/lib/circle-packing.ts` (or similar). Unit t
   - Accepts `items: { id, name, color, x, y, r }[]` (or receives weights and runs packing internally).  
   - Renders an SVG (react-native-svg) with one circle per item; fill = life area color; optional subtle stroke.  
   - Tap on circle → `onSelect(id)` (Overview will call `router.push(\`/life-area/${id}\`)`).  
-  - Title: “Where you’ve been lately”; optional subtitle.  
-  - Empty state: no circles, show “Touch activities to see them here” (or reuse existing empty tone).
+  - Title: "Where you've been lately"; optional subtitle.  
+  - Empty state: no circles, show "Touch activities to see them here" (or reuse existing empty tone).
 
-- **Overview integration:** In `apps/mobile/app/(tabs)/index.tsx`, add a card (e.g. after “This Week” / “What’s Next?”, before life area sections).  
+- **Overview integration:** In `apps/mobile/app/(tabs)/index.tsx`, add a card (e.g. after "This Week" / "What's Next?", before life area sections).  
   - Data: `useActiveActivitiesByLifeArea()` → compute weights → run packing → pass to `LifeAreaVisualization`.  
   - If no areas or all weights zero, show empty state only.
 
@@ -116,9 +116,9 @@ Implementation lives in `apps/mobile/lib/circle-packing.ts` (or similar). Unit t
 
 ## 7. Acceptance Criteria (E2E)
 
-- On Overview, a “Where you’ve been lately” card appears (above life area sections).
+- On Overview, a "Where you've been lately" card appears (above life area sections).
 - Card shows one circle per active life area; size reflects recent activity (larger = more recent); color = life area accent; no overlap; composition centered and bounded.
-- Tapping a circle navigates to that life area’s detail screen.
+- Tapping a circle navigates to that life area's detail screen.
 - When there are no life areas or no recent touches, the card shows a calm empty state (no empty blobs).
 - Copy and visuals match the spec (calm, minimal, no numbers on shapes).
 
@@ -126,7 +126,7 @@ Implementation lives in `apps/mobile/lib/circle-packing.ts` (or similar). Unit t
 
 ## 8. Risks and Follow-ups
 
-- **Formula tuning:** v1 uses a simple recency formula; we may later switch to “touchpoints in last 7 days” and/or add a backend hint. Keep weight computation behind a small interface so we can swap.
+- **Formula tuning:** v1 uses a simple recency formula; we may later switch to "touchpoints in last 7 days" and/or add a backend hint. Keep weight computation behind a small interface so we can swap.
 - **Organic blobs:** Spec defers overlapping/organic blobs. If we add them later, we can keep the same layout positions and replace SVG circles with blob paths (e.g. superellipse or procedural blobs).
 - **Animation:** Spec says optional; we can add gentle resize/reposition on data change after layout is stable.
 

@@ -1,14 +1,12 @@
 /**
  * LifeAreaSettingsSheet — edit life area name and color.
  *
- * Entry: Life Area Detail screen (Settings/Edit). Contains:
- *   - Editable name
- *   - Color: palette strip (10 colors; greyed if used by another area), hex input, simple hue+lightness picker
- *   - Warnings: too-light contrast; "also set to this color" when palette shared
- *   - Save / Cancel
+ * Property pattern (§3): tap-to-edit, optimistic updates. No Save/Cancel.
+ * Entry: Life Area Detail screen (Settings/Edit). Name and color mutate on blur/select.
+ * Future: action section + danger zone can be added below properties.
  */
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Dimensions } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
@@ -17,7 +15,6 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { LifeAreaColors } from "@/constants/Colors";
 import { BottomSheet } from "@/components/BottomSheet";
-import { SheetActionsRow } from "@/components/SheetActionsRow";
 import {
   hexToHsl,
   hslToHex,
@@ -36,6 +33,7 @@ interface LifeAreaSettingsSheetProps {
   lifeArea: LifeArea;
   /** All life areas (to grey out palette entries used by others and show "also used" warning). */
   allLifeAreas: LifeArea[];
+  /** Called on each field commit (name blur, color change). Sheet stays open; parent does not close on success. */
   onSave: (name: string, color: string) => void;
   isSaving?: boolean;
 }
@@ -63,17 +61,19 @@ export function LifeAreaSettingsSheet({
   onSave,
   isSaving = false,
 }: LifeAreaSettingsSheetProps) {
+  const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(lifeArea.name);
   const [draftColor, setDraftColor] = useState(lifeArea.color ?? LifeAreaColors[0].name);
   const [hexInputValue, setHexInputValue] = useState("");
   const [showColorEditor, setShowColorEditor] = useState(false);
+  const nameInputRef = useRef<TextInput>(null);
 
   const displayHex = draftColorToHex(draftColor);
   const hsl = hexToHsl(displayHex);
   const hueIndex = hsl ? Math.min(Math.floor((hsl.h / 360) * HUE_STEPS), HUE_STEPS - 1) : 0;
   const lightnessIndex = hsl ? Math.min(Math.round(hsl.l * (LIGHTNESS_STEPS - 1)), LIGHTNESS_STEPS - 1) : 2;
 
-  // Sync from lifeArea when sheet opens; collapse color editor when closing
+  // Sync from lifeArea when sheet opens; collapse editors when closing
   useEffect(() => {
     if (visible) {
       setDraftName(lifeArea.name);
@@ -81,9 +81,38 @@ export function LifeAreaSettingsSheet({
       setDraftColor(color);
       setHexInputValue(draftColorToHex(color));
     } else {
+      setEditingName(false);
       setShowColorEditor(false);
     }
   }, [visible, lifeArea.id, lifeArea.name, lifeArea.color]);
+
+  const commitName = useCallback(() => {
+    const trimmed = draftName.trim();
+    if (trimmed && trimmed !== lifeArea.name) {
+      onSave(trimmed, draftColor);
+    } else if (!trimmed) {
+      setDraftName(lifeArea.name);
+    }
+    setEditingName(false);
+  }, [draftName, draftColor, lifeArea.name, onSave]);
+
+  /** Save current draft color and close color editor. (Color is not saved optimistically; only Save or backdrop close.) */
+  const handleSaveColor = useCallback(() => {
+    const name = draftName.trim() || lifeArea.name;
+    const color = lifeArea.color ?? LifeAreaColors[0].name;
+    if (draftColor && draftColor !== color) {
+      onSave(name, draftColor);
+    }
+    setShowColorEditor(false);
+  }, [draftName, draftColor, lifeArea.name, lifeArea.color, onSave]);
+
+  /** Revert color to last saved and close color editor. */
+  const handleCancelColor = useCallback(() => {
+    const saved = lifeArea.color ?? LifeAreaColors[0].name;
+    setDraftColor(saved);
+    setHexInputValue(draftColorToHex(saved));
+    setShowColorEditor(false);
+  }, [lifeArea.color]);
 
   const handleHexBlur = useCallback(() => {
     const trimmed = hexInputValue.trim();
@@ -123,12 +152,32 @@ export function LifeAreaSettingsSheet({
     setHexInputValue(hex);
   }, [hsl]);
 
-  const handleSave = useCallback(() => {
+  /** Collapse all editors. Name: commit if dirty. Color: revert (cancel) and close. */
+  const handleCollapseAllEditors = useCallback(() => {
+    commitName();
+    if (showColorEditor) {
+      const saved = lifeArea.color ?? LifeAreaColors[0].name;
+      setDraftColor(saved);
+      setHexInputValue(draftColorToHex(saved));
+    }
+    setShowColorEditor(false);
+  }, [commitName, showColorEditor, lifeArea.color]);
+
+  const handleStartEditName = useCallback(() => {
+    handleCollapseAllEditors();
+    setDraftName(lifeArea.name);
+    setEditingName(true);
+    setTimeout(() => nameInputRef.current?.focus(), 100);
+  }, [lifeArea.name, handleCollapseAllEditors]);
+
+  /** Backdrop tap: commit any in-progress edit then close (§1). */
+  const handleClose = useCallback(() => {
     const name = draftName.trim();
-    if (!name) return;
-    if (!draftColor) return;
-    onSave(name, draftColor);
-  }, [draftName, draftColor, onSave]);
+    if (name && (name !== lifeArea.name || draftColor !== (lifeArea.color ?? LifeAreaColors[0].name))) {
+      onSave(name, draftColor);
+    }
+    onClose();
+  }, [draftName, draftColor, lifeArea.name, lifeArea.color, onSave, onClose]);
 
   // Palette names used by other life areas (different id)
   const paletteUsedByOther = useCallback(
@@ -144,162 +193,202 @@ export function LifeAreaSettingsSheet({
 
   const contrastWarning = isTooLightForContrast(displayHex);
 
-  const actions = (
-    <>
-      <Pressable style={styles.cancelBtn} onPress={onClose}>
-        <Text style={styles.cancelBtnText}>Cancel</Text>
-      </Pressable>
-      <Pressable
-        style={[styles.saveBtn, (!draftName.trim() || isSaving) && styles.saveBtnDisabled]}
-        onPress={handleSave}
-        disabled={!draftName.trim() || isSaving}
-      >
-        <Text style={styles.saveBtnText}>{isSaving ? "Saving…" : "Save"}</Text>
-      </Pressable>
-    </>
-  );
-
   const scrollMaxHeight = Dimensions.get("window").height * 0.7;
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Edit life area">
+    <BottomSheet visible={visible} onClose={handleClose}>
       <ScrollView
         style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
         contentContainerStyle={styles.sheetScrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Name */}
-        <Text style={styles.label}>Name</Text>
-      <TextInput
-        style={styles.input}
-        value={draftName}
-        onChangeText={setDraftName}
-        placeholder="Life area name"
-        placeholderTextColor={Colors.light.textMuted}
-        autoCapitalize="words"
-      />
+        <Pressable onPress={handleCollapseAllEditors} style={styles.tapOutsideTarget}>
+          {/* Name — tap-to-edit */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Name</Text>
+            {editingName ? (
+              <TextInput
+                ref={nameInputRef}
+                style={styles.input}
+                value={draftName}
+                onChangeText={setDraftName}
+                onBlur={commitName}
+                onSubmitEditing={commitName}
+                returnKeyType="done"
+                placeholder="Life area name"
+                placeholderTextColor={Colors.light.textMuted}
+                autoCapitalize="words"
+              />
+            ) : (
+              <Pressable onPress={handleStartEditName}>
+                <Text style={[styles.fieldValue, !lifeArea.name && styles.fieldPlaceholder]}>
+                  {lifeArea.name || "Add a name"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
 
-      {/* Color: current swatch + label, expand to full editor via Change */}
-      <Text style={[styles.label, styles.labelTop]}>Color</Text>
-      <View style={styles.colorPreviewRow}>
-        <View style={[styles.colorSwatch, { backgroundColor: displayHex }]} />
-        <Text style={styles.colorSummary}>
-          {LifeAreaColors.some((c) => c.name === draftColor) ? draftColor : displayHex}
-        </Text>
-        <Pressable
-          onPress={() => setShowColorEditor((v) => !v)}
-          hitSlop={8}
-          style={styles.changeColorButton}
-        >
-          <Text style={styles.changeColorButtonText}>
-            {showColorEditor ? "Hide" : "Change"}
-          </Text>
+          {/* Color: tap to expand editor */}
+          <View style={styles.field}>
+            <Text style={[styles.label, styles.labelTop]}>Color</Text>
+            {showColorEditor ? (
+              <>
+                <View style={styles.colorPreviewRow}>
+                  <View style={[styles.colorSwatch, { backgroundColor: displayHex }]} />
+                  <Text style={styles.colorSummary}>
+                    {LifeAreaColors.some((c) => c.name === draftColor) ? draftColor : displayHex}
+                  </Text>
+                  <View style={styles.colorEditorActions}>
+                    <Pressable onPress={handleCancelColor} hitSlop={8} style={styles.changeColorButton}>
+                      <Text style={styles.colorCancelText}>Cancel</Text>
+                    </Pressable>
+                    <Pressable onPress={handleSaveColor} hitSlop={8} style={styles.changeColorButton}>
+                      <Text style={styles.changeColorButtonText}>Save</Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                <View style={styles.colorEditorRow}>
+                  <Text style={styles.hexLabel}>Hex</Text>
+                  <TextInput
+                    style={styles.hexInput}
+                    value={hexInputValue}
+                    onChangeText={handleHexChange}
+                    onBlur={handleHexBlur}
+                    placeholder="#RRGGBB"
+                    placeholderTextColor={Colors.light.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+
+                <Text style={styles.paletteLabel}>Palette</Text>
+                <View style={styles.paletteRow}>
+                  {LifeAreaColors.map((c) => {
+                    const usedByOther = paletteUsedByOther(c.name);
+                    const isSelected = draftColor === c.name;
+                    return (
+                      <Pressable
+                        key={c.name}
+                        style={[
+                          styles.paletteSwatch,
+                          { backgroundColor: c.accent },
+                          usedByOther && styles.paletteSwatchGreyed,
+                          isSelected && styles.paletteSwatchSelected,
+                        ]}
+                        onPress={() => handlePaletteSelect(c.name)}
+                        accessibilityLabel={`Color ${c.name}`}
+                        accessibilityState={{ selected: isSelected }}
+                      />
+                    );
+                  })}
+                </View>
+
+                <Text style={styles.pickerLabel}>Picker</Text>
+                <View style={styles.hueRow}>
+                  {Array.from({ length: HUE_STEPS }, (_, i) => {
+                    const h = (i / HUE_STEPS) * 360;
+                    const hex = hslToHex(h, 1, 0.5);
+                    return (
+                      <Pressable
+                        key={i}
+                        style={[styles.hueSegment, { backgroundColor: hex }, hueIndex === i && styles.hueSegmentSelected]}
+                        onPress={() => handleHueSelect(i)}
+                      />
+                    );
+                  })}
+                </View>
+                <View style={styles.lightnessRow}>
+                  {Array.from({ length: LIGHTNESS_STEPS }, (_, i) => {
+                    const l = i / (LIGHTNESS_STEPS - 1);
+                    const h = hsl?.h ?? 0;
+                    const hex = hslToHex(h, PICKER_SATURATION, l);
+                    return (
+                      <Pressable
+                        key={i}
+                        style={[
+                          styles.lightnessSegment,
+                          { backgroundColor: hex },
+                          lightnessIndex === i && styles.lightnessSegmentSelected,
+                        ]}
+                        onPress={() => handleLightnessSelect(i)}
+                      />
+                    );
+                  })}
+                </View>
+
+                {contrastWarning ? (
+                  <View style={styles.warningBox}>
+                    <FontAwesome name="exclamation-triangle" size={14} color={Colors.light.warning} />
+                    <Text style={styles.warningText}>This color may be hard to read on light backgrounds.</Text>
+                  </View>
+                ) : null}
+                {otherAreaWithSameColor ? (
+                  <View style={styles.warningBox}>
+                    <FontAwesome name="info-circle" size={14} color={Colors.light.textSecondary} />
+                    <Text style={styles.warningText}>
+                      {otherAreaWithSameColor.name} is also set to this color.
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <Pressable
+                onPress={() => {
+                  handleCollapseAllEditors();
+                  setShowColorEditor(true);
+                }}
+                style={styles.colorPreviewRow}
+              >
+                <View style={[styles.colorSwatch, { backgroundColor: displayHex }]} />
+                <Text style={styles.colorSummary}>
+                  {LifeAreaColors.some((c) => c.name === draftColor) ? draftColor : displayHex}
+                </Text>
+                <Text style={styles.changeColorButtonText}>Change</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {isSaving ? <Text style={styles.savingText}>Saving…</Text> : null}
         </Pressable>
-      </View>
-
-      {showColorEditor ? (
-        <>
-          <View style={styles.colorEditorRow}>
-            <Text style={styles.hexLabel}>Hex</Text>
-            <TextInput
-              style={styles.hexInput}
-              value={hexInputValue}
-              onChangeText={handleHexChange}
-              onBlur={handleHexBlur}
-              placeholder="#RRGGBB"
-              placeholderTextColor={Colors.light.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <Text style={styles.paletteLabel}>Palette</Text>
-          <View style={styles.paletteRow}>
-            {LifeAreaColors.map((c) => {
-              const usedByOther = paletteUsedByOther(c.name);
-              const isSelected = draftColor === c.name;
-              return (
-                <Pressable
-                  key={c.name}
-                  style={[
-                    styles.paletteSwatch,
-                    { backgroundColor: c.accent },
-                    usedByOther && styles.paletteSwatchGreyed,
-                    isSelected && styles.paletteSwatchSelected,
-                  ]}
-                  onPress={() => handlePaletteSelect(c.name)}
-                  accessibilityLabel={`Color ${c.name}`}
-                  accessibilityState={{ selected: isSelected }}
-                />
-              );
-            })}
-          </View>
-
-          <Text style={styles.pickerLabel}>Picker</Text>
-          <View style={styles.hueRow}>
-            {Array.from({ length: HUE_STEPS }, (_, i) => {
-              const h = (i / HUE_STEPS) * 360;
-              const hex = hslToHex(h, 1, 0.5);
-              return (
-                <Pressable
-                  key={i}
-                  style={[styles.hueSegment, { backgroundColor: hex }, hueIndex === i && styles.hueSegmentSelected]}
-                  onPress={() => handleHueSelect(i)}
-                />
-              );
-            })}
-          </View>
-          <View style={styles.lightnessRow}>
-            {Array.from({ length: LIGHTNESS_STEPS }, (_, i) => {
-              const l = i / (LIGHTNESS_STEPS - 1);
-              const h = hsl?.h ?? 0;
-              const hex = hslToHex(h, PICKER_SATURATION, l);
-              return (
-                <Pressable
-                  key={i}
-                  style={[
-                    styles.lightnessSegment,
-                    { backgroundColor: hex },
-                    lightnessIndex === i && styles.lightnessSegmentSelected,
-                  ]}
-                  onPress={() => handleLightnessSelect(i)}
-                />
-              );
-            })}
-          </View>
-
-          {contrastWarning ? (
-            <View style={styles.warningBox}>
-              <FontAwesome name="exclamation-triangle" size={14} color={Colors.light.warning} />
-              <Text style={styles.warningText}>This color may be hard to read on light backgrounds.</Text>
-            </View>
-          ) : null}
-          {otherAreaWithSameColor ? (
-            <View style={styles.warningBox}>
-              <FontAwesome name="info-circle" size={14} color={Colors.light.textSecondary} />
-              <Text style={styles.warningText}>
-                {otherAreaWithSameColor.name} is also set to this color.
-              </Text>
-            </View>
-          ) : null}
-        </>
-      ) : null}
       </ScrollView>
-      <SheetActionsRow>{actions}</SheetActionsRow>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetScroll: {},
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   sheetScrollContent: {
     paddingBottom: Spacing.md,
   },
+  tapOutsideTarget: {
+    flexGrow: 1,
+  },
+  field: {
+    marginBottom: Spacing.lg,
+  },
+  fieldValue: {
+    ...Typography.body,
+    color: Colors.light.text,
+    paddingVertical: Spacing.xs,
+  },
+  fieldPlaceholder: {
+    color: Colors.light.textMuted,
+    fontStyle: "italic",
+  },
+  savingText: {
+    ...Typography.metadata,
+    color: Colors.light.textMuted,
+    textAlign: "center",
+  },
   label: {
-    ...Typography.caption,
+    ...Typography.overline,
     color: Colors.light.textSecondary,
-    marginBottom: Spacing.xs,
+    marginBottom: Spacing.sm,
   },
   labelTop: {
     marginTop: Spacing.md,
@@ -309,9 +398,10 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     borderWidth: 1,
     borderColor: Colors.light.border,
-    borderRadius: Spacing.badgeRadius,
+    borderRadius: Spacing.sm,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    backgroundColor: Colors.light.background,
   },
   colorPreviewRow: {
     flexDirection: "row",
@@ -331,6 +421,11 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     flex: 1,
   },
+  colorEditorActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
   changeColorButton: {
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.sm,
@@ -339,6 +434,11 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.light.tint,
     fontWeight: "600",
+  },
+  colorCancelText: {
+    ...Typography.body,
+    color: Colors.light.textSecondary,
+    fontWeight: "500",
   },
   colorEditorRow: {
     flexDirection: "row",
@@ -356,10 +456,11 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     borderWidth: 1,
     borderColor: Colors.light.border,
-    borderRadius: Spacing.badgeRadius,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
+    borderRadius: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     minWidth: 100,
+    backgroundColor: Colors.light.background,
   },
   paletteLabel: {
     ...Typography.caption,
@@ -436,38 +537,5 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Colors.light.textSecondary,
     flex: 1,
-  },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingTop: Spacing.lg,
-    marginTop: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.light.border,
-    flexShrink: 0,
-  },
-  cancelBtn: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-  },
-  cancelBtnText: {
-    ...Typography.body,
-    color: Colors.light.textSecondary,
-  },
-  saveBtn: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.light.tint,
-    borderRadius: Spacing.badgeRadius,
-  },
-  saveBtnDisabled: {
-    opacity: 0.5,
-  },
-  saveBtnText: {
-    ...Typography.body,
-    fontWeight: "600",
-    color: "#ffffff",
   },
 });

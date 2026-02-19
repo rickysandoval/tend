@@ -37,10 +37,10 @@ CreateActivitySheet is a multi-step wizard with its own animation; we **exclude 
 | **title** | Keep (unify) | One prop: `title?: string \| ReactNode`. String → section header style + X. ReactNode → render as-is + X. Omit → no header. Replaces separate `header` prop. |
 | **header** | **Drop (unify)** | Merge into `title`: when caller needs custom header (e.g. objective label with numberOfLines), pass a node as `title`. Same row + X; only difference is who supplies the content. |
 | **showCloseButton** | **Drop** | Always show X when `title` is set (string or node). Revisit later if we ever need a case without X. |
-| **scrollable** | **Dropped** | Scroll is the sheet’s responsibility: each sheet wraps its content in a `ScrollView` with an appropriate max height (see SlideUpSheet-ideal-pattern). |
+| **scrollable** | **Dropped** | Scroll is the sheet's responsibility: each sheet wraps its content in a `ScrollView` with an appropriate max height (see SlideUpSheet-ideal-pattern). |
 | **scrollMaxHeight** | **Dropped** | Same: no scroll API on BottomSheet. |
 | **actions** | Keep | LifeArea has a fixed row; others have buttons in flow. We need the slot. Whether we *align* form sheets to use it is below. |
-| **keyboardAvoiding** | **Drop (align)** | Only LifeAreaSettingsSheet uses it today. EditObjectiveSheet and EditTouchpointSheet have text inputs but don’t use KeyboardAvoidingView — inconsistent. Align: always use keyboard avoiding for the sheet (wrap sheet in KeyboardAvoidingView when keyboard opens). Then no prop. |
+| **keyboardAvoiding** | **Drop (align)** | Only LifeAreaSettingsSheet uses it today. EditObjectiveSheet and EditTouchpointSheet have text inputs but don't use KeyboardAvoidingView — inconsistent. Align: always use keyboard avoiding for the sheet (wrap sheet in KeyboardAvoidingView when keyboard opens). Then no prop. |
 | **maxHeightPercent** | **Drop (align)** | Used by LifeArea (→ gap), EditTouchpoint, ChartFilter, EditActivity, Archived. The gap comes from combining % cap with fixed actions. Align: sheet is **always content-sized** (no % cap). Long content is wrapped in the sheet's own `ScrollView` with a pixel max height (e.g. `Dimensions.get("window").height * 0.85`). One behavior, no gap, simpler API. |
 | **children** | Keep | Body content. Required. |
 
@@ -56,7 +56,7 @@ These are cases where we can **standardize behavior** instead of encoding the in
 |---------------|---------------|-----------------|
 | **Animation** | ObjectiveActionSheet = fade; all others = slide | Use **slide** for all. No `animationType` prop. ObjectiveActionSheet migrates to slide. |
 | **Close button** | ObjectiveActionSheet has no X; rest have X | **Always show X** when there is a title (string or custom node). Same behavior for all. Revisit later if we need a case without X. |
-| **Keyboard avoiding** | Only LifeArea wraps in KeyboardAvoidingView; EditObjective / EditTouchpoint have inputs but don’t | **Always** wrap the sheet in KeyboardAvoidingView (or at least when sheet has focusable content). Improves all form sheets; no prop. |
+| **Keyboard avoiding** | Only LifeArea wraps in KeyboardAvoidingView; EditObjective / EditTouchpoint have inputs but don't | **Always** wrap the sheet in KeyboardAvoidingView (or at least when sheet has focusable content). Improves all form sheets; no prop. |
 | **Sheet height** | Mix of content-sized (EditObjective) vs % cap (LifeArea, EditTouchpoint, ChartFilter, EditActivity) | **Always content-sized.** No `maxHeightPercent`. Long content → scroll with a max height (pixel). EditActivitySheet wraps its content in a `ScrollView` with a max height derived from `Dimensions`. |
 | **Actions placement** | LifeArea = fixed row; EditObjective / EditTouchpoint = buttons in flow | **Align:** use fixed **actions** row for all form sheets (LifeArea, EditObjective, EditTouchpoint). Same layout, same gap-free behavior. Migrate EditObjective and EditTouchpoint to pass Save/Cancel/Remove into `actions`. |
 | **Scroll** | Was: BottomSheet `scrollable` + `scrollMaxHeight` | **Each sheet** wraps its content in `ScrollView` with its own max height (e.g. 50%–85% of window). No scroll props on BottomSheet. |

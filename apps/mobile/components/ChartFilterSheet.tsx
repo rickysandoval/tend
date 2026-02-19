@@ -33,7 +33,7 @@ export function ChartFilterSheet({
   const scrollMaxHeight = Dimensions.get("window").height * 0.5;
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Show in chart">
+    <BottomSheet visible={visible} onClose={onClose}>
       <ScrollView
         style={[styles.scroll, { maxHeight: scrollMaxHeight }]}
         contentContainerStyle={styles.scrollContent}
@@ -75,7 +75,10 @@ export function ChartFilterSheet({
 }
 
 const styles = StyleSheet.create({
-  scroll: {},
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   scrollContent: {
     paddingBottom: Spacing.md,
   },

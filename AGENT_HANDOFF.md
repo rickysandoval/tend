@@ -350,7 +350,7 @@ Current: shows anything untouched for 7 days, ignores `gentleIntervalDays`.
 
 **New rule:** show an activity only if:
 - **(A)** It has nudges (`gentleIntervalDays` set) and is past its nudge time, **or**
-- **(B)** It hasn’t been touched in 30+ days (regardless of nudges).
+- **(B)** It hasn't been touched in 30+ days (regardless of nudges).
 
 Use `isGentlyInactive` from `apps/mobile/lib/activity-helpers.ts` for (A). Add a separate 30-day fallback for (B). Activities with "No nudges" that were touched 2 weeks ago should NOT appear.
 
@@ -427,10 +427,10 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 ## Handoff — 2026-02-18 (Phase 18 start: archive + palette + migration)
 
 - **Tickets:** Archive setup; P18-T01, P18-T08, P18-T02 (done).
-- **Summary:** (1) Created **TASKS_ARCHIVE.md** with Phases 1–17; trimmed **TASKS.md** to Status legend + pointer to archive + Phase 18. Added **TASKS_ARCHIVE.md** to `.cursorindexingignore`; updated **AGENT_WORKFLOW_TIERS.md** so agents don’t load the archive. (2) **P18-T01:** Replaced 8-color `LifeAreaColors` with 10 colors (terra, amber, sage, teal, ocean, lavender, plum, rose, forest, slate), ordered for distinguishability (warm→cool spread; forest/slate at end). (3) **P18-T08:** Palette preview screen at **/palette** (no in-app links); `app/palette.tsx` + Stack.Screen in `_layout.tsx`. (4) **P18-T02:** Migration `20260218100000_life_areas_color_not_null.sql` backfills all `life_areas.color` in order (sort_order, name, id) with the 10 palette names, sets default `'terra'`, adds NOT NULL.
+- **Summary:** (1) Created **TASKS_ARCHIVE.md** with Phases 1–17; trimmed **TASKS.md** to Status legend + pointer to archive + Phase 18. Added **TASKS_ARCHIVE.md** to `.cursorindexingignore`; updated **AGENT_WORKFLOW_TIERS.md** so agents don't load the archive. (2) **P18-T01:** Replaced 8-color `LifeAreaColors` with 10 colors (terra, amber, sage, teal, ocean, lavender, plum, rose, forest, slate), ordered for distinguishability (warm→cool spread; forest/slate at end). (3) **P18-T08:** Palette preview screen at **/palette** (no in-app links); `app/palette.tsx` + Stack.Screen in `_layout.tsx`. (4) **P18-T02:** Migration `20260218100000_life_areas_color_not_null.sql` backfills all `life_areas.color` in order (sort_order, name, id) with the 10 palette names, sets default `'terra'`, adds NOT NULL.
 - **Files:** `TASKS_ARCHIVE.md` (new), `TASKS.md` (trimmed), `.cursorindexingignore`, `AGENT_WORKFLOW_TIERS.md`, `apps/mobile/constants/Colors.ts`, `apps/mobile/app/palette.tsx` (new), `apps/mobile/app/_layout.tsx`, `apps/api/supabase/migrations/20260218100000_life_areas_color_not_null.sql` (new).
 - **Validation:** `pnpm --filter @tldr/mobile typecheck` and `test` pass; `pnpm --filter @tldr/api db:migrate` applies new migration.
-- **Next:** P18-T03 (domain + API: validate color palette/hex, “next available” on create).
+- **Next:** P18-T03 (domain + API: validate color palette/hex, "next available" on create).
 ---
 
 ## Handoff — 2026-02-19 (Light)
@@ -475,7 +475,7 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 ## Handoff — 2026-02-19 (Light)
 
 - Ticket: `P18-T07` — done
-- Summary: Life Area Detail bubble viz now uses the life area’s resolved color for every bubble (one color per area). Color is computed before activityVizItems and passed into the mapped items instead of index-based LifeAreaColors; adding/removing threads no longer reshuffles bubble colors.
+- Summary: Life Area Detail bubble viz now uses the life area's resolved color for every bubble (one color per area). Color is computed before activityVizItems and passed into the mapped items instead of index-based LifeAreaColors; adding/removing threads no longer reshuffles bubble colors.
 - Files changed: `apps/mobile/app/life-area/[id].tsx`.
 - Validation: `pnpm --filter @tldr/mobile typecheck` pass.
 - Next: Phase 18 has no further `todo` tickets in TASKS.md; next phase or backlog.

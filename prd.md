@@ -22,7 +22,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * Re-enter neglected or shelved activities without stress, pressure, or punitive design
 
-* Effortlessly track “touchpoints” and reflect on activity logs, without having to remember everything
+* Effortlessly track "touchpoints" and reflect on activity logs, without having to remember everything
 
 * Manage not just recurring activities (e.g., Exercise, Guitar) but also promote ideas/projects from shelf to active and celebrate completion
 
@@ -40,11 +40,11 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 **Primary Persona: Creative Knowledge Worker**
 
-* As a user, I want a single system that gently reminds me what’s coming up, what I’ve recently touched, and what’s gone quiet, focused on *active* activities.
+* As a user, I want a single system that gently reminds me what's coming up, what I've recently touched, and what's gone quiet, focused on *active* activities.
 
-* As a user, I want to easily move ideas/projects from “shelf” to “active,” and mark them complete or archive when I’m done—with full activity logs.
+* As a user, I want to easily move ideas/projects from "shelf" to "active," and mark them complete or archive when I'm done—with full activity logs.
 
-* As a user, I want to have both quick MVAs (minimum viable actions) for continuity and deeper objectives (“quests”) to check off in each activity.
+* As a user, I want to have both quick MVAs (minimum viable actions) for continuity and deeper objectives ("quests") to check off in each activity.
 
 * As a user, I want to log touchpoints with notes, especially for ongoing projects, to see my progression over time.
 
@@ -62,7 +62,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
   * **Idea/Shelf:** Not active but visible, can log new touchpoints/notes and promote to Active at any time
 
-  * **Active:** Included in Continuity Overview and tracked for inactivity (“gently inactive” cues)
+  * **Active:** Included in Continuity Overview and tracked for inactivity ("gently inactive" cues)
 
   * **Completed:** Marked finished and archived from Active
 
@@ -72,7 +72,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 ### **Objective System**
 
-* Define, edit, complete, and archive Objectives (“quests”) *distinct from MVAs* per activity
+* Define, edit, complete, and archive Objectives ("quests") *distinct from MVAs* per activity
 
 * View full list of objectives with completion state in Activity Detail screen
 
@@ -80,11 +80,11 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 ### **Touchpoints with Notes**
 
-* Mark activity “touched” by:
+* Mark activity "touched" by:
 
   * Completing an MVA
 
-  * Logging manual entry (with optional note, e.g., “resumed project, updated README”)
+  * Logging manual entry (with optional note, e.g., "resumed project, updated README")
 
 * Store timestamp and notes per touchpoint in activity log
 
@@ -92,7 +92,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * **Overview Screen:**
 
-  * Filters to *Active* activities only for “Recently Active” and “Gently Inactive”
+  * Filters to *Active* activities only for "Recently Active" and "Gently Inactive"
 
   * Upcoming 7-day Google Calendar (event titles/times, density indicator)
 
@@ -100,7 +100,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * **Shelf/Idea View:**
 
-  * View, edit, and touch “shelved” ideas/projects
+  * View, edit, and touch "shelved" ideas/projects
 
   * Add notes and touchpoints without activating
 
@@ -156,13 +156,13 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
   * Display next 1-2 available objectives if defined (respects sequential ordering)
 
-3. **Gently Inactive:** Calm, neutral list (e.g., “Quiet lately”), tap expands to dismissable list of MVAs
+3. **Gently Inactive:** Calm, neutral list (e.g., "Quiet lately"), tap expands to dismissable list of MVAs
 
 4. **Navigation Buttons:**
 
-  * “Ideas/Shelf” (view and edit shelved/idea activities)
+  * "Ideas/Shelf" (view and edit shelved/idea activities)
 
-  * “All Activities” (archive/review, sort, filter)
+  * "All Activities" (archive/review, sort, filter)
 
 5. **MVA Interaction:** Selecting MVA is optional and dismissable; marks as touched if completed
 
@@ -174,13 +174,13 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * **Objective Section:**
 
-  * List open objectives with status (“In progress,” “Complete—hide/show”)
+  * List open objectives with status ("In progress," "Complete—hide/show")
 
   * Add/check off objective, archive completed with option to hide
 
 * **Touchpoint Log:**
 
-  * Timeline of all touch events, each with optional user note (“wrote chapter outline”)
+  * Timeline of all touch events, each with optional user note ("wrote chapter outline")
 
   * Quick add: Mark as touched and attach note in one UI
 
@@ -194,7 +194,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * Filtered view—shows only activities in Idea/Shelf state
 
-* Can add/edit activities, log new touchpoints/notes, or “graduate” to active
+* Can add/edit activities, log new touchpoints/notes, or "graduate" to active
 
 * No MVAs required, but user can brainstorm and capture re-entry ideas
 
@@ -210,7 +210,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * **Historical Review Frequency:** Track engagement with activity/objective history/logs
 
-* **Qualitative:** User reports lower cognitive/organizational burden; “Did you feel able to re-enter activities without guilt?” (in-app prompt)
+* **Qualitative:** User reports lower cognitive/organizational burden; "Did you feel able to re-enter activities without guilt?" (in-app prompt)
 
 ### **Technical**
 
@@ -302,7 +302,7 @@ Language Polish and Calm UX
 
 ## Narrative
 
-On Monday, I tap open the Personal Continuity app—not to be reminded of all I “should” do, but to see: Where am I? My upcoming week unfolds, not as a grind but as an environment. My creative project is gently waiting, “quiet lately” not “overdue.” I check a simple MVA—or dismiss it for now. Shelf projects and ideas are right there, ready for a note or an inspiration. At day’s end, I review objectives checked off (“finished the book,” “deployed that feature”) and see exactly when and what I touched, with notes to my future self. There’s no streak to break or shame to dodge—only continuity restored, again and again. The system adapts with me, and soon, even AI can help me keep my life in sync, gently.
+On Monday, I tap open the Personal Continuity app—not to be reminded of all I "should" do, but to see: Where am I? My upcoming week unfolds, not as a grind but as an environment. My creative project is gently waiting, "quiet lately" not "overdue." I check a simple MVA—or dismiss it for now. Shelf projects and ideas are right there, ready for a note or an inspiration. At day's end, I review objectives checked off ("finished the book," "deployed that feature") and see exactly when and what I touched, with notes to my future self. There's no streak to break or shame to dodge—only continuity restored, again and again. The system adapts with me, and soon, even AI can help me keep my life in sync, gently.
 
 ---
 

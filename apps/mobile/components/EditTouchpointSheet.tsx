@@ -11,9 +11,10 @@ import {
   Text,
   TextInput,
   Pressable,
+  ScrollView,
   StyleSheet,
   Platform,
-  Alert,
+  Dimensions,
 } from "react-native";
 import { BottomSheet } from "@/components/BottomSheet";
 import { SheetActionsRow } from "@/components/SheetActionsRow";
@@ -143,21 +144,8 @@ export function EditTouchpointSheet({
 
   const handleRemove = () => {
     if (!touchpoint || !onDelete) return;
-    Alert.alert(
-      "Remove touchpoint?",
-      "This will remove this entry from the timeline. You can't undo this.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => {
-            onDelete(touchpoint.id);
-            onClose();
-          },
-        },
-      ]
-    );
+    onDelete(touchpoint.id);
+    onClose();
   };
 
   const handleSave = () => {
@@ -202,148 +190,166 @@ export function EditTouchpointSheet({
         disabled={isSaving || isDeleting}
       >
         <Text style={styles.saveBtnText}>
-          {isSaving ? "Saving…" : "Save Changes"}
+          {isSaving ? "Saving…" : "Save"}
         </Text>
       </Pressable>
-      {onDelete ? (
-        <Pressable
-          style={[styles.removeBtn, (isSaving || isDeleting) && styles.removeBtnDisabled]}
-          onPress={handleRemove}
-          disabled={isSaving || isDeleting}
-        >
-          <Text style={styles.removeBtnText}>
-            {isDeleting ? "Removing…" : "Remove from timeline"}
-          </Text>
-        </Pressable>
-      ) : null}
     </>
   );
 
+  const scrollMaxHeight = Dimensions.get("window").height * 0.85;
+
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Edit Touchpoint">
-      {/* Source (read-only) */}
-      <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Source</Text>
-            <Text style={styles.fieldReadOnly}>
-              {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
+    <BottomSheet visible={visible} onClose={onClose}>
+      <ScrollView
+        style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
+        contentContainerStyle={styles.sheetContent}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Source (read-only) */}
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Source</Text>
+          <Text style={styles.fieldReadOnly}>
+            {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
+          </Text>
+        </View>
+
+        {/* Date input */}
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Date</Text>
+          {Platform.OS === "web" ? (
+            <View style={styles.webInputWrapper}>
+              <input
+                type="date"
+                value={dateStr}
+                onChange={(event) => {
+                  setDateStr(event.currentTarget.value);
+                  if (validationError) setValidationError(null);
+                }}
+                disabled={Boolean(isSaving)}
+                style={webInputStyle}
+              />
+            </View>
+          ) : (
+            <>
+              <Pressable
+                style={styles.pickerTrigger}
+                onPress={openNativeDatePicker}
+                disabled={isSaving}
+              >
+                <Text style={styles.pickerTriggerText}>{dateStr}</Text>
+                <FontAwesome
+                  name="calendar"
+                  size={14}
+                  color={Colors.light.textSecondary}
+                />
+              </Pressable>
+              {Platform.OS === "ios" && showIosDatePicker ? (
+                <View style={styles.iosPickerContainer}>
+                  <DateTimePicker
+                    mode="date"
+                    value={currentDateTime}
+                    display="spinner"
+                    onChange={(_event, selectedDate) => {
+                      if (selectedDate) {
+                        applyDate(selectedDate);
+                      }
+                    }}
+                  />
+                </View>
+              ) : null}
+            </>
+          )}
+        </View>
+
+        {/* Time input */}
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Time</Text>
+          {Platform.OS === "web" ? (
+            <View style={styles.webInputWrapper}>
+              <input
+                type="time"
+                value={timeStr}
+                onChange={(event) => {
+                  setTimeStr(event.currentTarget.value);
+                  if (validationError) setValidationError(null);
+                }}
+                disabled={Boolean(isSaving)}
+                style={webInputStyle}
+              />
+            </View>
+          ) : (
+            <>
+              <Pressable
+                style={styles.pickerTrigger}
+                onPress={openNativeTimePicker}
+                disabled={isSaving}
+              >
+                <Text style={styles.pickerTriggerText}>{timeStr}</Text>
+                <FontAwesome
+                  name="clock-o"
+                  size={14}
+                  color={Colors.light.textSecondary}
+                />
+              </Pressable>
+              {Platform.OS === "ios" && showIosTimePicker ? (
+                <View style={styles.iosPickerContainer}>
+                  <DateTimePicker
+                    mode="time"
+                    value={currentDateTime}
+                    display="spinner"
+                    is24Hour
+                    onChange={(_event, selectedDate) => {
+                      if (selectedDate) {
+                        applyTime(selectedDate);
+                      }
+                    }}
+                  />
+                </View>
+              ) : null}
+            </>
+          )}
+          {validationError ? (
+            <Text style={styles.validationError}>{validationError}</Text>
+          ) : null}
+        </View>
+
+        {/* Note input */}
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Note</Text>
+          <TextInput
+            style={[styles.input, styles.noteInput]}
+            value={note}
+            onChangeText={setNote}
+            placeholder="Add a note…"
+            placeholderTextColor={Colors.light.textMuted}
+            multiline
+            numberOfLines={3}
+            editable={!isSaving}
+          />
+        </View>
+      </ScrollView>
+      <SheetActionsRow noDivider>{actions}</SheetActionsRow>
+      {/* Danger zone (§5): below Cancel/Save — no confirmation for touchpoints */}
+      {onDelete ? (
+        <View style={styles.dangerZone}>
+          <Pressable
+            style={[styles.deleteButton, (isSaving || isDeleting) && styles.deleteButtonDisabled]}
+            onPress={handleRemove}
+            disabled={isSaving || isDeleting}
+          >
+            <FontAwesome
+              name="trash-o"
+              size={14}
+              color={Colors.light.danger}
+              style={styles.deleteIcon}
+            />
+            <Text style={styles.deleteText}>
+              {isDeleting ? "Removing…" : "Remove from timeline"}
             </Text>
-          </View>
-
-          {/* Date input */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Date</Text>
-            {Platform.OS === "web" ? (
-              <View style={styles.webInputWrapper}>
-                <input
-                  type="date"
-                  value={dateStr}
-                  onChange={(event) => {
-                    setDateStr(event.currentTarget.value);
-                    if (validationError) setValidationError(null);
-                  }}
-                  disabled={Boolean(isSaving)}
-                  style={webInputStyle}
-                />
-              </View>
-            ) : (
-              <>
-                <Pressable
-                  style={styles.pickerTrigger}
-                  onPress={openNativeDatePicker}
-                  disabled={isSaving}
-                >
-                  <Text style={styles.pickerTriggerText}>{dateStr}</Text>
-                  <FontAwesome
-                    name="calendar"
-                    size={14}
-                    color={Colors.light.textSecondary}
-                  />
-                </Pressable>
-                {Platform.OS === "ios" && showIosDatePicker ? (
-                  <View style={styles.iosPickerContainer}>
-                    <DateTimePicker
-                      mode="date"
-                      value={currentDateTime}
-                      display="spinner"
-                      onChange={(_event, selectedDate) => {
-                        if (selectedDate) {
-                          applyDate(selectedDate);
-                        }
-                      }}
-                    />
-                  </View>
-                ) : null}
-              </>
-            )}
-          </View>
-
-          {/* Time input */}
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Time</Text>
-            {Platform.OS === "web" ? (
-              <View style={styles.webInputWrapper}>
-                <input
-                  type="time"
-                  value={timeStr}
-                  onChange={(event) => {
-                    setTimeStr(event.currentTarget.value);
-                    if (validationError) setValidationError(null);
-                  }}
-                  disabled={Boolean(isSaving)}
-                  style={webInputStyle}
-                />
-              </View>
-            ) : (
-              <>
-                <Pressable
-                  style={styles.pickerTrigger}
-                  onPress={openNativeTimePicker}
-                  disabled={isSaving}
-                >
-                  <Text style={styles.pickerTriggerText}>{timeStr}</Text>
-                  <FontAwesome
-                    name="clock-o"
-                    size={14}
-                    color={Colors.light.textSecondary}
-                  />
-                </Pressable>
-                {Platform.OS === "ios" && showIosTimePicker ? (
-                  <View style={styles.iosPickerContainer}>
-                    <DateTimePicker
-                      mode="time"
-                      value={currentDateTime}
-                      display="spinner"
-                      is24Hour
-                      onChange={(_event, selectedDate) => {
-                        if (selectedDate) {
-                          applyTime(selectedDate);
-                        }
-                      }}
-                    />
-                  </View>
-                ) : null}
-              </>
-            )}
-            {validationError ? (
-              <Text style={styles.validationError}>{validationError}</Text>
-            ) : null}
-          </View>
-
-      {/* Note input */}
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Note</Text>
-        <TextInput
-          style={[styles.input, styles.noteInput]}
-          value={note}
-          onChangeText={setNote}
-          placeholder="Add a note…"
-          placeholderTextColor={Colors.light.textMuted}
-          multiline
-          numberOfLines={3}
-          editable={!isSaving}
-        />
-      </View>
-      <SheetActionsRow>{actions}</SheetActionsRow>
+          </Pressable>
+        </View>
+      ) : null}
     </BottomSheet>
   );
 }
@@ -409,6 +415,13 @@ function formatTime(date: Date): string {
 }
 
 const styles = StyleSheet.create({
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  sheetContent: {
+    paddingBottom: Spacing.md,
+  },
   field: {
     marginBottom: Spacing.lg,
   },
@@ -474,8 +487,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.tint,
     borderRadius: Spacing.cardRadius,
     paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     alignItems: "center",
-    marginTop: Spacing.sm,
+    justifyContent: "center",
+    elevation: 0,
+    shadowOpacity: 0,
   },
   saveBtnDisabled: {
     opacity: 0.5,
@@ -486,27 +502,35 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     alignItems: "center",
+    justifyContent: "center",
     paddingVertical: Spacing.md,
-    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
   },
   cancelBtnText: {
     ...Typography.caption,
     color: Colors.light.textSecondary,
     fontWeight: "500",
   },
-  removeBtn: {
-    alignItems: "center",
-    paddingVertical: Spacing.md,
+  dangerZone: {
     marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: Colors.light.borderLight,
   },
-  removeBtnDisabled: {
+  deleteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+  },
+  deleteButtonDisabled: {
     opacity: 0.5,
   },
-  removeBtnText: {
+  deleteIcon: {
+    marginRight: Spacing.sm,
+  },
+  deleteText: {
     ...Typography.caption,
-    color: Colors.light.warning,
-    fontWeight: "500",
+    color: Colors.light.danger,
   },
 });

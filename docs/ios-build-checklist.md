@@ -16,7 +16,7 @@ Everything that needs to be done so the app can be **built for iOS** and distrib
 
 - [x] **Extend `apps/mobile/eas.json` for iOS** — Done. `ios: {}` added to development, preview, and production; preview reuses the same env as Android. `eas submit` production has `ios: {}` for TestFlight.
 
-### 1.3 No code changes required for “does it run on iOS?”
+### 1.3 No code changes required for "does it run on iOS?"
 
 - The app is Expo/React Native; **Android/Web are already primary, iOS is secondary** per `ARCHITECTURE.md`.
 - Existing `Platform.OS === "ios"` usage (keyboard, date picker, etc.) is already in place.
@@ -37,7 +37,7 @@ Everything that needs to be done so the app can be **built for iOS** and distrib
 
 - [ ] **Run first iOS build:** `eas build --platform ios --profile preview`
   - EAS will prompt for **Apple Team ID** and can **generate and manage** distribution certificates and provisioning profiles (recommended).
-  - You’ll need to sign in with your Apple ID when prompted (same account as Developer Program).
+  - You'll need to sign in with your Apple ID when prompted (same account as Developer Program).
   - After the first successful build, EAS stores credentials for future builds.
 
 ### 2.3 Google OAuth (for Sign-In on iOS)
@@ -49,8 +49,8 @@ Everything that needs to be done so the app can be **built for iOS** and distrib
 
 - [ ] **Google Cloud Console (optional but recommended for iOS)**
   - You already have a **Web application** OAuth client for Supabase Google Sign-In.
-  - For **browser-based** flow, the redirect goes to Supabase first, then Supabase redirects to `tend://...`. So the **authorized redirect URIs** in Google must include Supabase’s URL (already set). No extra Google client is strictly required for the current flow.
-  - If you later add **native** Google Sign-In on iOS, you’d create an **iOS** OAuth client and add the iOS URL scheme there; not needed for current implementation.
+  - For **browser-based** flow, the redirect goes to Supabase first, then Supabase redirects to `tend://...`. So the **authorized redirect URIs** in Google must include Supabase's URL (already set). No extra Google client is strictly required for the current flow.
+  - If you later add **native** Google Sign-In on iOS, you'd create an **iOS** OAuth client and add the iOS URL scheme there; not needed for current implementation.
 
 ---
 

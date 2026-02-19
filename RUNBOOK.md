@@ -291,7 +291,7 @@ Sync runs in the API when:
 3. **Quick checks without logs:**
    - **User re-connect:** In the app, have the user open Settings → Fitbit → Disconnect, then connect again. If the refresh token was revoked, reconnecting fixes it.
    - **Fitbit developer app:** In [Fitbit Developer Portal](https://dev.fitbit.com/), confirm the app is in "Development" or "Published" and that the OAuth redirect URIs for production match exactly what the API uses (e.g. `https://your-api.up.railway.app/fitbit/callback` for web, or your native deep link).
-   - **Env in Railway:** Ensure `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`, and the redirect URIs used in production are set in Railway env vars (and match the Fitbit app’s redirect URIs).
+   - **Env in Railway:** Ensure `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`, and the redirect URIs used in production are set in Railway env vars (and match the Fitbit app's redirect URIs).
 
 4. **Token refresh logging:** When refresh fails, the API logs `Fitbit token refresh failed: status=... body=... userId=...` (and when tokens are missing, `Fitbit tokens missing or DB error: ...`). Check Railway logs for those messages.
 

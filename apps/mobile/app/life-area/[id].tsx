@@ -217,16 +217,10 @@ export default function LifeAreaDetailScreen() {
   const handleSettingsSave = useCallback(
     (name: string, color: string) => {
       if (!lifeArea) return;
-      updateLifeArea.mutate(
-        { id: lifeArea.id, body: { name, color } },
-        {
-          onSuccess: () => {
-            closeSettings();
-          },
-        }
-      );
+      updateLifeArea.mutate({ id: lifeArea.id, body: { name, color } });
+      // Sheet stays open; user closes via backdrop tap (pattern: optimistic, no Save/Cancel).
     },
-    [lifeArea, updateLifeArea, closeSettings]
+    [lifeArea, updateLifeArea]
   );
 
   if (isLoading) {

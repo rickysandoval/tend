@@ -8,7 +8,7 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Dimensions } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
@@ -97,88 +97,120 @@ export function ObjectiveActionSheet({
     setEditingLabel(false);
   }, [labelValue, objective.label, onUpdateLabel]);
 
+  /** Backdrop tap: commit in-progress edit then close (§1). */
+  const handleClose = useCallback(() => {
+    handleSaveLabel();
+    onClose();
+  }, [handleSaveLabel, onClose]);
+
+  const scrollMaxHeight = Dimensions.get("window").height * 0.85;
+
   return (
     <BottomSheet
       visible={visible}
-      onClose={onClose}
-      title={<Text style={styles.title} numberOfLines={1}>{objective.label}</Text>}
+      onClose={handleClose}
     >
-      {hasInlineEdit ? (
-        <View style={styles.labelField}>
-          <Text style={styles.fieldLabel}>Label</Text>
-          {editingLabel ? (
-            <TextInput
-              ref={labelInputRef}
-              style={styles.textInput}
-              value={labelValue}
-              onChangeText={setLabelValue}
-              onBlur={handleSaveLabel}
-              onSubmitEditing={handleSaveLabel}
-              returnKeyType="done"
-              autoCapitalize="sentences"
-              maxLength={200}
-            />
-          ) : (
-            <Pressable onPress={handleStartEditLabel}>
-              <Text style={styles.fieldValue}>{objective.label}</Text>
-            </Pressable>
-          )}
-        </View>
-      ) : null}
+      <ScrollView
+        style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
+        contentContainerStyle={styles.sheetContent}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Pressable onPress={handleSaveLabel} style={styles.tapOutsideTarget}>
+          {hasInlineEdit ? (
+            <View style={styles.labelField}>
+              <Text style={styles.fieldLabel}>Label</Text>
+              {editingLabel ? (
+                <TextInput
+                  ref={labelInputRef}
+                  style={styles.textInput}
+                  value={labelValue}
+                  onChangeText={setLabelValue}
+                  onBlur={handleSaveLabel}
+                  onSubmitEditing={handleSaveLabel}
+                  returnKeyType="done"
+                  autoCapitalize="sentences"
+                  maxLength={200}
+                />
+              ) : (
+                <Pressable onPress={handleStartEditLabel}>
+                  <Text style={styles.fieldValue}>{objective.label}</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : null}
 
-      {primaryActions.length > 0 ? (
-        <View style={styles.actionsSection}>
-          {primaryActions.map((action) => (
+          {primaryActions.length > 0 ? (
+            <View style={styles.actionsSection}>
+              <Text style={styles.actionsSectionLabel}>Actions</Text>
+              {primaryActions.map((action) => (
+                <Pressable
+                  key={action.key}
+                  style={({ pressed }) => [
+                    styles.actionCard,
+                    pressed && styles.actionCardPressed,
+                  ]}
+                  onPress={() => handleAction(action)}
+                >
+                  <FontAwesome
+                    name={action.icon}
+                    size={16}
+                    color={action.color}
+                    style={styles.actionIcon}
+                  />
+                  <Text style={[styles.actionLabel, { color: action.color }]} numberOfLines={2}>
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={styles.dangerZone}>
             <Pressable
-              key={action.key}
-              style={({ pressed }) => [
-                styles.actionCard,
-                pressed && styles.actionCardPressed,
-              ]}
-              onPress={() => handleAction(action)}
+              style={styles.dangerRow}
+              onPress={() => {
+                onClose();
+                onDelete();
+              }}
             >
               <FontAwesome
-                name={action.icon}
-                size={16}
-                color={action.color}
-                style={styles.actionIcon}
+                name="trash-o"
+                size={14}
+                color={Colors.light.danger}
+                style={styles.dangerIcon}
               />
-              <Text style={[styles.actionLabel, { color: action.color }]} numberOfLines={2}>
-                {action.label}
-              </Text>
+              <Text style={styles.dangerText}>Delete</Text>
             </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.dangerZone}>
-        <Pressable
-          style={styles.dangerRow}
-          onPress={() => {
-            onClose();
-            onDelete();
-          }}
-        >
-          <FontAwesome
-            name="trash-o"
-            size={14}
-            color={Colors.light.danger}
-            style={styles.dangerIcon}
-          />
-          <Text style={styles.dangerText}>Delete</Text>
+          </View>
         </Pressable>
-      </View>
+      </ScrollView>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...Typography.bodyEmphasis,
-    color: Colors.light.text,
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  sheetContent: {
+    paddingBottom: Spacing.md,
+  },
+  tapOutsideTarget: {
+    flexGrow: 1,
   },
   actionsSection: {
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.borderLight,
     marginBottom: Spacing.sm,
+  },
+  actionsSectionLabel: {
+    ...Typography.overline,
+    color: Colors.light.textSecondary,
+    marginBottom: Spacing.md,
   },
   actionCard: {
     flexDirection: "row",
