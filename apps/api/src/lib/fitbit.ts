@@ -204,13 +204,18 @@ export async function exchangeFitbitCodeForTokens(
 
 // --- Token refresh ---
 
+/** Optional logger for diagnostics (e.g. request.log from Fastify). */
+export type FitbitLogger = { error: (msg: string, ...args: unknown[]) => void };
+
 /**
  * Refresh an expired Fitbit access token using the stored refresh token.
  * Returns the new access token, or null if refresh fails.
+ * When refresh fails, logs status and body when logger is provided.
  */
 async function refreshFitbitAccessToken(
   userId: string,
-  refreshToken: string
+  refreshToken: string,
+  logger?: FitbitLogger
 ): Promise<string | null> {
   const basicAuth = Buffer.from(
     `${config.fitbit.clientId}:${config.fitbit.clientSecret}`
@@ -229,6 +234,13 @@ async function refreshFitbitAccessToken(
   });
 
   if (!response.ok) {
+    const body = await response.text();
+    logger?.error(
+      "Fitbit token refresh failed: status=%s body=%s userId=%s",
+      response.status,
+      body,
+      userId
+    );
     return null;
   }
 
@@ -253,9 +265,11 @@ async function refreshFitbitAccessToken(
  * Get a valid Fitbit access token for the user.
  * Automatically refreshes if expired.
  * Returns null if no tokens are stored or refresh fails.
+ * When no tokens exist, logs once when logger is provided.
  */
 export async function getValidFitbitAccessToken(
-  userId: string
+  userId: string,
+  logger?: FitbitLogger
 ): Promise<string | null> {
   const { data, error } = await supabaseAdmin
     .from("fitbit_tokens")
@@ -264,6 +278,11 @@ export async function getValidFitbitAccessToken(
     .single();
 
   if (error || !data) {
+    logger?.error(
+      "Fitbit tokens missing or DB error: userId=%s error=%s",
+      userId,
+      error?.message ?? "no row"
+    );
     return null;
   }
 
@@ -274,8 +293,8 @@ export async function getValidFitbitAccessToken(
     return tokens.access_token;
   }
 
-  // Token expired — try to refresh
-  return refreshFitbitAccessToken(userId, tokens.refresh_token);
+  // Token expired — try to refresh (refresh failure is logged inside)
+  return refreshFitbitAccessToken(userId, tokens.refresh_token, logger);
 }
 
 // --- Fitbit status ---

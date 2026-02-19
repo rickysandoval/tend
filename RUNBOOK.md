@@ -265,3 +265,34 @@ Before the first production build:
 - [ ] No `.env` files committed to git
 - [ ] Seed data / dev fixtures are NOT deployed to production DB
 
+## 15) Investigating Production Issues (Logs)
+
+### Where logs live
+
+- **API (Node/Fastify):** Logs go to **Railway**. The API uses Fastify with `logger: true` (Pino), which writes JSON log lines to stdout. Railway captures stdout/stderr for each deployment.
+- **How to view:** Railway dashboard → your project → **Deployments** → select the active deployment → **View Logs** (or **Logs** tab). You can filter by time and search.
+- **Mobile:** No server-side logs. Errors appear in the app (e.g. error toasts) or in device logs (Android: `adb logcat`; iOS: Xcode / Console.app) when debugging.
+
+### Fitbit sync failing in production
+
+Sync runs in the API when:
+
+1. The user taps "Sync" in the app (calls `POST /fitbit/sync`), or
+2. Auto-sync on app open runs (mobile calls the same endpoint).
+
+**Where to investigate:**
+
+1. **Railway → your API service → Logs.** Look for entries around the time the user tried to sync.
+2. **What to look for:**
+   - **`FITBIT_AUTH_FAILED`** — Sync throws this when `getValidFitbitAccessToken(userId)` returns `null`: no tokens in DB, or token expired and **refresh failed**. Fitbit can revoke refresh tokens (e.g. user revoked app access, or Fitbit app was re-authorized and invalidated the old refresh). The route returns 502 with body `FITBIT_AUTH_FAILED`; the request log will have `request.log.error(err)` with the context.
+   - **`FITBIT_API_ERROR`** — Fitbit API request failed (network, 4xx/5xx from Fitbit). The sync service logs with `logger?.error("Fitbit API fetch error:", err)`. The `err` includes the Fitbit response (e.g. 401, 429 rate limit, 5xx). Check the log line for the actual status and body.
+   - **DB/insert errors** — "Failed to insert Fitbit touchpoint" with Supabase error details in the log.
+
+3. **Quick checks without logs:**
+   - **User re-connect:** In the app, have the user open Settings → Fitbit → Disconnect, then connect again. If the refresh token was revoked, reconnecting fixes it.
+   - **Fitbit developer app:** In [Fitbit Developer Portal](https://dev.fitbit.com/), confirm the app is in "Development" or "Published" and that the OAuth redirect URIs for production match exactly what the API uses (e.g. `https://your-api.up.railway.app/fitbit/callback` for web, or your native deep link).
+   - **Env in Railway:** Ensure `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`, and the redirect URIs used in production are set in Railway env vars (and match the Fitbit app’s redirect URIs).
+
+4. **Token refresh logging:** When refresh fails, the API logs `Fitbit token refresh failed: status=... body=... userId=...` (and when tokens are missing, `Fitbit tokens missing or DB error: ...`). Check Railway logs for those messages.
+
+5. **Disconnect + reconnect:** Does not create duplicate touchpoints. Sync deduplicates by Fitbit workout `logId` (`external_id`). Existing touchpoints are preserved on disconnect; after reconnect, the same workouts are skipped on the next sync.

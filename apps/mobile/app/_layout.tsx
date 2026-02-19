@@ -159,6 +159,10 @@ export default function RootLayout() {
             name="settings"
             options={{ title: "Settings" }}
           />
+          <Stack.Screen
+            name="fitbit-callback"
+            options={{ title: "Fitbit", headerShown: false }}
+          />
         </Stack>
         <FeedbackButton />
         <FitbitAutoSyncEffect />

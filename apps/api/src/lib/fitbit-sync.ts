@@ -69,7 +69,7 @@ export async function syncFitbitWorkouts(
   logger?: { error: (msg: string, ...args: unknown[]) => void }
 ): Promise<SyncResult> {
   // 1. Get a valid access token (refreshes if expired)
-  const accessToken = await getValidFitbitAccessToken(userId);
+  const accessToken = await getValidFitbitAccessToken(userId, logger);
   if (!accessToken) {
     throw new Error("FITBIT_AUTH_FAILED");
   }
@@ -104,7 +104,8 @@ export async function syncFitbitWorkouts(
     return { synced: 0, alreadyImported: 0, lastSyncedAt: now };
   }
 
-  // 4. Check which workouts are already imported (dedup by external_id)
+  // 4. Check which workouts are already imported (dedup by Fitbit logId).
+  // Reconnecting Fitbit and syncing again does not create duplicate touchpoints.
   const externalIds = activities.map((a) => String(a.logId));
   const { data: existingRows } = await supabaseAdmin
     .from("touchpoints")

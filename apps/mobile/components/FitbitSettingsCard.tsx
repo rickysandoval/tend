@@ -33,6 +33,7 @@ import {
 } from "@/hooks/use-fitbit";
 import { useActivities } from "@/hooks/use-activities";
 import { getFitbitConsentUrl } from "@/lib/api/fitbit";
+import { ApiError } from "@/lib/api-client";
 
 // ---------------------------------------------------------------------------
 // Relative time formatting
@@ -269,15 +270,31 @@ export function FitbitSettingsCard() {
           )}
           {syncMutation.isError && (
             <Text style={styles.syncError}>
-              Couldn't reach Fitbit — try again in a moment
+              {(syncMutation.error as ApiError)?.code === "FITBIT_AUTH_FAILED"
+                ? "Connection expired. Tap Reconnect below to re-authorize (your activity link is kept)."
+                : "Couldn't reach Fitbit — try again in a moment"}
             </Text>
           )}
         </View>
       )}
 
-      {/* Disconnect */}
+      {/* Reconnect only when sync failed with auth expired; Disconnect always */}
       <View style={[styles.section, styles.disconnectSection]}>
-        <Pressable onPress={handleDisconnect}>
+        {syncMutation.isError &&
+          (syncMutation.error as ApiError)?.code === "FITBIT_AUTH_FAILED" && (
+            <Pressable
+              onPress={handleConnect}
+              disabled={isConnecting}
+              style={styles.reconnectRow}
+            >
+              {isConnecting ? (
+                <Text style={styles.disconnectText}>Connecting…</Text>
+              ) : (
+                <Text style={styles.reconnectText}>Reconnect</Text>
+              )}
+            </Pressable>
+          )}
+        <Pressable onPress={handleDisconnect} style={styles.disconnectRow}>
           <Text style={styles.disconnectText}>Disconnect</Text>
         </Pressable>
       </View>
@@ -476,6 +493,17 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Colors.light.borderLight,
     paddingTop: Spacing.md,
+    gap: Spacing.xs,
+  },
+  reconnectRow: {
+    paddingVertical: Spacing.xs,
+  },
+  reconnectText: {
+    ...Typography.caption,
+    color: Colors.light.tint,
+  },
+  disconnectRow: {
+    paddingVertical: Spacing.xs,
   },
   disconnectText: {
     ...Typography.caption,
