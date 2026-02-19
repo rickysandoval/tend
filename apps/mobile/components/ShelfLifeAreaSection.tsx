@@ -1,7 +1,7 @@
 /**
  * ShelfLifeAreaSection — collapsible section for shelf/idea activities by life area.
  *
- * Colored header + ShelfActivityCards. Simpler than LifeAreaSection (no quiet-activity prompts).
+ * Colored header + ShelfThreadCards. Simpler than LifeAreaSection (no quiet-thread prompts).
  */
 
 import { View, Text, Pressable, StyleSheet } from "react-native";
@@ -10,8 +10,8 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { formatLastTouched } from "@/lib/activity-helpers";
-import { ShelfActivityCard } from "./ShelfActivityCard";
+import { formatLastTouched } from "@/lib/thread-helpers";
+import { ShelfThreadCard } from "./ShelfThreadCard";
 import type { LifeAreaGroup } from "@/lib/life-areas";
 
 interface ShelfLifeAreaSectionProps {
@@ -100,9 +100,9 @@ export function ShelfLifeAreaSection({
       {expanded ? (
         <View style={styles.cardList}>
           {area.activities.map((activity) => (
-            <ShelfActivityCard
+            <ShelfThreadCard
               key={activity.id}
-              activity={activity}
+              thread={activity}
               accentColor={area.color}
               onMutationError={onMutationError}
             />

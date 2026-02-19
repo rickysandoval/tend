@@ -21,9 +21,9 @@ export interface LifeAreaWeight {
   touchpointCount: number;
 }
 
-/** Minimal touchpoint shape for weight computation (activityId + timestamp). */
+/** Minimal touchpoint shape for weight computation (threadId + timestamp). */
 export interface TouchpointForWeight {
-  activityId: string;
+  threadId: string;
   timestamp: string;
 }
 
@@ -94,7 +94,7 @@ export function lifeAreaGroupsToWeights(
   return groups.map((g) => {
     const activityIds = new Set(g.activities.map((a) => a.id));
     const timestamps = touchpoints
-      .filter((tp) => activityIds.has(tp.activityId))
+      .filter((tp) => activityIds.has(tp.threadId))
       .map((tp) => tp.timestamp);
     const weight = weightFromTouchpointTimestamps(timestamps, { now, windowDays });
     const touchpointCount = timestamps.filter((ts) => ts >= cutoffIso).length;
@@ -133,7 +133,7 @@ export function activitiesToWeights(
 
   return activities.map((activity, index) => {
     const timestamps = touchpoints
-      .filter((tp) => tp.activityId === activity.id)
+      .filter((tp) => tp.threadId === activity.id)
       .map((tp) => tp.timestamp);
     const weight = weightFromTouchpointTimestamps(timestamps, { now, windowDays });
     const touchpointCount = timestamps.filter((ts) => ts >= cutoffIso).length;

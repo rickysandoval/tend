@@ -32,7 +32,7 @@ A single, calm visualization that represents the user's life areas as shapes who
 ### Interaction
 
 - **Tap a shape** → navigate to that life area's detail screen (existing route).
-- No drag-to-reorder (layout is data-driven). Animation on data change is optional (e.g. shapes gently resize/reposition when activity data updates).
+- No drag-to-reorder (layout is data-driven). Animation on data change is optional (e.g. shapes gently resize/reposition when thread data updates).
 
 ---
 
@@ -48,7 +48,7 @@ A single, calm visualization that represents the user's life areas as shapes who
 
 ## Data
 
-- **Source:** Same as Overview — activities grouped by life area, with `lastTouchedAt` (and touchpoint counts if needed). Compute per–life area metric: e.g. "sum of recent touchpoints" or "most recent lastTouchedAt in area" or "count of activities touched in last 7 days." Exact formula can be tuned; must be monotonic in "more recent activity → larger."
+- **Source:** Same as Overview — threads grouped by life area, with `lastTouchedAt` (and touchpoint counts if needed). Compute per–life area metric: e.g. "sum of recent touchpoints" or "most recent lastTouchedAt in area" or "count of threads touched in last 7 days." Exact formula can be tuned; must be monotonic in "more recent activity → larger."
 - **Empty / no data:** If no life areas or no touchpoints, show a single calm state: e.g. "Touch activities to see them here" or reuse existing empty-state tone. No empty blobs.
 
 ---
@@ -56,7 +56,7 @@ A single, calm visualization that represents the user's life areas as shapes who
 ## Placement in app
 
 - **Where:** Either a dedicated screen/tab, or a **card/section on the Overview** (e.g. above or below "This Week" and life area sections). Recommendation: start as a card on Overview so it's optional and glanceable.
-- **Scope:** Active life areas only (areas that have at least one active activity). Or include all life areas with at least one activity in any state; quiet areas just appear smaller. Align with existing Overview filters.
+- **Scope:** Active life areas only (areas that have at least one active thread). Or include all life areas with at least one thread in any state; quiet areas just appear smaller. Align with existing Overview filters.
 
 ---
 

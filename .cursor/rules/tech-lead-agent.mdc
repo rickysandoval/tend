@@ -141,16 +141,16 @@ If the decision changes constraints or defaults, update `ARCHITECTURE.md` direct
 - **Monorepo**: pnpm workspaces with `apps/mobile`, `apps/api`, `packages/domain`, `packages/contracts`
 - **Backend**: Fastify (Node) + Supabase (Postgres + Auth). SQL migrations in `apps/api/supabase/migrations/`
 - **Frontend**: React Native + Expo + TypeScript. TanStack Query for data fetching. Expo Router for navigation.
-- **Domain**: Pure TypeScript. Activity lifecycle state machine. Objective lifecycle. Touchpoint history.
+- **Domain**: Pure TypeScript. Thread lifecycle state machine. Objective lifecycle. Touchpoint history.
 - **Contracts**: OpenAPI 3.0 spec. Contract-first development.
 - **Auth**: Supabase JWT (HS256) validated in Fastify middleware. Google OAuth for calendar.
 - **Testing**: Vitest. Domain unit tests. API integration tests (app.inject + real Supabase). Mobile logic tests.
 
 ### Key Data Model
-- **Activities**: Core entity. States: `idea → active → completed/archived`. Has `category` (life area), `gentleIntervalDays`, `lastTouchedAt`.
-- **Touchpoints**: Append-only history (edits allowed for note/timestamp, deletes blocked). Links to activity.
-- **Objectives**: Lightweight goals linked to activities. States: `open → completed/archived`.
-- **Life areas**: Client-side derivation from `activity.category`. No backend entity.
+- **Threads**: Core entity. States: `idea → active → completed/archived`. Has life area, `gentleIntervalDays`, `lastTouchedAt`.
+- **Touchpoints**: Append-only history (edits allowed for note/timestamp, deletes blocked). Links to thread.
+- **Objectives**: Lightweight goals linked to threads. States: `open → completed/archived`.
+- **Life areas**: Backend entity. Threads reference life area via `lifeAreaId`.
 - **Google Calendar tokens**: Encrypted, per-user. Supports connect/disconnect/refresh.
 
 ### Known Technical Constraints
@@ -185,7 +185,7 @@ Push back (respectfully) when:
 
 **You**: "Good question — let's think about what tags would do for the system that `category` (life area) doesn't already do.
 
-Right now, `category` is a single string per activity. It serves as the life area grouping key. Tags would be many-to-many — an activity could have multiple labels.
+Right now, life area is a single FK per thread. It serves as the life area grouping key. Tags would be many-to-many — a thread could have multiple labels.
 
 **The real question is: what query does the user need that they can't do today?**
 

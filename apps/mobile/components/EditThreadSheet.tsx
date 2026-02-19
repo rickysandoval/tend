@@ -1,10 +1,10 @@
 /**
- * EditActivitySheet — the admin bottom sheet for the Activity Detail screen.
+ * EditThreadSheet — the admin bottom sheet for the Thread Detail screen.
  *
  * Opened via the "⋯" header button. Contains:
  *   - Settings: name, category, gentle interval
  *   - Transitions: valid state changes with calm copy
- *   - Danger zone: delete activity
+ *   - Danger zone: delete thread
  *
  * Controlled by parent via `visible`/`onClose` props.
  */
@@ -27,7 +27,7 @@ import type { ComponentProps } from "react";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useUpdateActivity, useDeleteActivity, useTransitionActivity } from "@/hooks/use-activities";
+import { useUpdateThread, useDeleteThread, useTransitionThread } from "@/hooks/use-threads";
 import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
 import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
@@ -134,17 +134,17 @@ const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
 
 // --- Props ---
 
-interface EditActivitySheetProps {
-  activity: Activity;
+interface EditThreadSheetProps {
+  thread: Activity;
   visible: boolean;
   onClose: () => void;
 }
 
-export function EditActivitySheet({ activity, visible, onClose }: EditActivitySheetProps) {
+export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetProps) {
   const router = useRouter();
-  const updateActivity = useUpdateActivity();
-  const deleteActivityMutation = useDeleteActivity();
-  const transitionMutation = useTransitionActivity();
+  const updateThread = useUpdateThread();
+  const deleteThreadMutation = useDeleteThread();
+  const transitionMutation = useTransitionThread();
   const createLifeArea = useCreateLifeArea();
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
@@ -153,24 +153,24 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
   const [showLifeAreaPicker, setShowLifeAreaPicker] = useState(false);
   const [newAreaName, setNewAreaName] = useState("");
   const [showNewAreaInput, setShowNewAreaInput] = useState(false);
-  const [nameValue, setNameValue] = useState(activity.name);
+  const [nameValue, setNameValue] = useState(thread.name);
   const [showIntervalPicker, setShowIntervalPicker] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const nameInputRef = useRef<TextInput>(null);
   const newAreaInputRef = useRef<TextInput>(null);
 
-  const transitions = TRANSITION_MAP[activity.state] ?? [];
+  const transitions = TRANSITION_MAP[thread.state] ?? [];
 
   const handleSaveName = useCallback(() => {
     const trimmed = nameValue.trim();
-    if (trimmed && trimmed !== activity.name) {
-      updateActivity.mutate({ id: activity.id, body: { name: trimmed } });
+    if (trimmed && trimmed !== thread.name) {
+      updateThread.mutate({ id: thread.id, body: { name: trimmed } });
     } else {
-      setNameValue(activity.name);
+      setNameValue(thread.name);
     }
     setEditingName(false);
-  }, [nameValue, activity.name, activity.id, updateActivity]);
+  }, [nameValue, thread.name, thread.id, updateThread]);
 
   const handleClose = useCallback(() => {
     // Commit any in-progress name edit before closing (pattern: backdrop tap = save then close)
@@ -184,12 +184,12 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
   }, [onClose, handleSaveName]);
 
   const handleSelectLifeArea = useCallback((areaId: string | null) => {
-    updateActivity.mutate({
-      id: activity.id,
+    updateThread.mutate({
+      id: thread.id,
       body: { lifeAreaId: areaId },
     });
     setShowLifeAreaPicker(false);
-  }, [activity.id, updateActivity]);
+  }, [thread.id, updateThread]);
 
   const handleCreateAndSelectArea = useCallback(() => {
     const trimmed = newAreaName.trim();
@@ -198,8 +198,8 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
       { name: trimmed },
       {
         onSuccess: (response) => {
-          updateActivity.mutate({
-            id: activity.id,
+          updateThread.mutate({
+            id: thread.id,
             body: { lifeAreaId: response.data.id },
           });
           setNewAreaName("");
@@ -208,19 +208,19 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
         },
       }
     );
-  }, [newAreaName, createLifeArea, updateActivity, activity.id]);
+  }, [newAreaName, createLifeArea, updateThread, thread.id]);
 
   const handleSelectInterval = useCallback(
     (days: number | undefined) => {
-      if (days !== activity.gentleIntervalDays) {
-        updateActivity.mutate({
-          id: activity.id,
+      if (days !== thread.gentleIntervalDays) {
+        updateThread.mutate({
+          id: thread.id,
           body: { gentleIntervalDays: days },
         });
       }
       setShowIntervalPicker(false);
     },
-    [activity.gentleIntervalDays, activity.id, updateActivity]
+    [thread.gentleIntervalDays, thread.id, updateThread]
   );
 
   /** Collapse all expanded editors (and commit name). Use before opening one editor so only one is open at a time. */
@@ -234,23 +234,23 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
 
   const handleStartEditName = useCallback(() => {
     handleCollapseAllEditors();
-    setNameValue(activity.name);
+    setNameValue(thread.name);
     setEditingName(true);
     setTimeout(() => nameInputRef.current?.focus(), 100);
-  }, [activity.name, handleCollapseAllEditors]);
+  }, [thread.name, handleCollapseAllEditors]);
 
   const handleTransition = useCallback(
     (toState: ActivityState) => {
       transitionMutation.mutate({
-        id: activity.id,
+        id: thread.id,
         body: { toState },
       });
     },
-    [activity.id, transitionMutation]
+    [thread.id, transitionMutation]
   );
 
   const handleDeleteConfirm = useCallback(() => {
-    deleteActivityMutation.mutate(activity.id, {
+    deleteThreadMutation.mutate(thread.id, {
       onSuccess: () => {
         setShowDeleteConfirm(false);
         if (router.canGoBack()) {
@@ -260,7 +260,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
         }
       },
     });
-  }, [activity.id, deleteActivityMutation, router]);
+  }, [thread.id, deleteThreadMutation, router]);
 
   /** Tap outside any expanded editor: commit name (if editing) and collapse all pickers (pattern: tap outside edit area = same as blur). */
   const handleTapOutsideContent = handleCollapseAllEditors;
@@ -298,7 +298,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
           </View>
         ) : (
           <Pressable onPress={handleStartEditName}>
-            <Text style={styles.fieldValue}>{activity.name}</Text>
+            <Text style={styles.fieldValue}>{thread.name}</Text>
           </Pressable>
         )}
       </View>
@@ -311,7 +311,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
             <View style={styles.areaChipContainer}>
               {lifeAreas.map((area) => {
                 const color = resolveLifeAreaColor(area);
-                const isSelected = activity.lifeAreaId === area.id;
+                const isSelected = thread.lifeAreaId === area.id;
                 return (
                   <Pressable
                     key={area.id}
@@ -371,7 +371,7 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
                 />
               </View>
             ) : null}
-            {activity.lifeAreaId ? (
+            {thread.lifeAreaId ? (
               <Pressable onPress={() => handleSelectLifeArea(null)} style={{ marginTop: Spacing.sm }}>
                 <Text style={[styles.fieldValue, { color: Colors.light.textMuted, fontSize: 13 }]}>Remove life area</Text>
               </Pressable>
@@ -387,10 +387,10 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
             <Text
               style={[
                 styles.fieldValue,
-                !activity.lifeAreaId && styles.fieldPlaceholder,
+                !thread.lifeAreaId && styles.fieldPlaceholder,
               ]}
             >
-              {lifeAreas.find((a) => a.id === activity.lifeAreaId)?.name || "Add a life area"}
+              {lifeAreas.find((a) => a.id === thread.lifeAreaId)?.name || "Add a life area"}
             </Text>
           </Pressable>
         )}
@@ -403,10 +403,10 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
           <View style={styles.presetList}>
             {INTERVAL_PRESETS.map((preset) => {
               const isSelected =
-                preset.days === activity.gentleIntervalDays ||
+                preset.days === thread.gentleIntervalDays ||
                 (preset.days === undefined &&
-                  (activity.gentleIntervalDays === undefined ||
-                    activity.gentleIntervalDays === null));
+                  (thread.gentleIntervalDays === undefined ||
+                    thread.gentleIntervalDays === null));
               return (
                 <Pressable
                   key={preset.label}
@@ -443,19 +443,19 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
             }}
           >
             <Text style={styles.fieldValue}>
-              {getIntervalLabel(activity.gentleIntervalDays)}
+              {getIntervalLabel(thread.gentleIntervalDays)}
             </Text>
           </Pressable>
         )}
       </View>
 
       {/* Save confirmation */}
-      {updateActivity.isPending ? (
+      {updateThread.isPending ? (
         <Text style={styles.savingText}>Saving…</Text>
       ) : null}
-      {updateActivity.error ? (
+      {updateThread.error ? (
         <Text style={styles.errorText}>
-          {updateActivity.error.message || "Couldn't save — try again"}
+          {updateThread.error.message || "Couldn't save — try again"}
         </Text>
       ) : null}
 
@@ -532,29 +532,29 @@ export function EditActivitySheet({ activity, visible, onClose }: EditActivitySh
               Your touchpoint history and objectives will be gone. This can't be undone.
             </Text>
 
-            {deleteActivityMutation.error ? (
+            {deleteThreadMutation.error ? (
               <Text style={styles.errorText}>
-                {deleteActivityMutation.error.message || "Couldn't delete — try again"}
+                {deleteThreadMutation.error.message || "Couldn't delete — try again"}
               </Text>
             ) : null}
 
             <Pressable
               style={[
                 styles.confirmDeleteButton,
-                deleteActivityMutation.isPending && styles.confirmDeleteButtonDisabled,
+                deleteThreadMutation.isPending && styles.confirmDeleteButtonDisabled,
               ]}
               onPress={handleDeleteConfirm}
-              disabled={deleteActivityMutation.isPending}
+              disabled={deleteThreadMutation.isPending}
             >
               <Text style={styles.confirmDeleteText}>
-                {deleteActivityMutation.isPending ? "Removing…" : "Yes, remove it"}
+                {deleteThreadMutation.isPending ? "Removing…" : "Yes, remove it"}
               </Text>
             </Pressable>
 
             <Pressable
               style={styles.confirmCancelButton}
               onPress={() => setShowDeleteConfirm(false)}
-              disabled={deleteActivityMutation.isPending}
+              disabled={deleteThreadMutation.isPending}
             >
               <Text style={styles.confirmCancelText}>Keep it</Text>
             </Pressable>

@@ -9,7 +9,7 @@ This plan implements the [Life Area Visualization Spec](./life-area-visualizatio
 | Requirement | Implementation note |
 |-------------|---------------------|
 | One shape per life area | One circle per area in v1; organic blobs out of scope. |
-| Size = recent activity | Weight from `lastTouchedAt` (and optionally touchpoint count). Formula below. |
+| Size = recent thread engagement | Weight from `lastTouchedAt` (and optionally touchpoint count). Formula below. |
 | Color = fixed life area accent | Use existing `resolveLifeAreaColor` / LifeAreaGroup.color. |
 | No overlap | Circle packing algorithm; circles touch or sit close. |
 | Centered, bounded | Layout centered in container; scale to fit a max radius or bounding box. |
@@ -79,7 +79,7 @@ Implementation lives in `apps/mobile/lib/circle-packing.ts` (or similar). Unit t
 
 - **`apps/mobile/lib/weight-from-life-areas.ts`** (or inside existing `life-areas` lib):  
   `lifeAreaGroupsToWeights(groups: LifeAreaGroup[], formula: 'recency' | 'inverse-decay'): { id, name, color, weight }[]`  
-  Converts lastTouchedAt (and optionally activity count) to a weight per area. No I/O.
+  Converts lastTouchedAt (and optionally thread count) to a weight per area. No I/O.
 
 - **`apps/mobile/lib/circle-packing.ts`** (new):  
   `packCircles(radii: number[], options?: { maxRadius, padding }): { x, y, r }[]`  

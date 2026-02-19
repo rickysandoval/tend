@@ -1,34 +1,34 @@
 /**
- * ActivityCard — presentational component for a single activity in a list.
+ * ThreadCard — presentational component for a single thread in a list.
  * Displays name, last-touched time, and optionally a life area accent strip.
- * Tapping navigates to the activity detail screen.
+ * Tapping navigates to the thread detail screen.
  *
  * Life area context (accent strip) is passed from the parent section.
  */
 
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
-import type { Activity } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { formatLastTouched } from "@/lib/activity-helpers";
+import { formatLastTouched } from "@/lib/thread-helpers";
 import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
-interface ActivityCardProps {
-  activity: Activity;
-  /** Show a left accent strip using the activity's life area color */
+interface ThreadCardProps {
+  thread: Activity;
+  /** Show a left accent strip using the thread's life area color */
   accentColor?: ResolvedLifeAreaColor;
-  /** Visual dimming for gently inactive activities */
+  /** Visual dimming for gently inactive threads */
   dimmed?: boolean;
 }
 
-export function ActivityCard({
-  activity,
+export function ThreadCard({
+  thread,
   accentColor,
   dimmed = false,
-}: ActivityCardProps) {
+}: ThreadCardProps) {
   const router = useRouter();
 
   return (
@@ -39,18 +39,18 @@ export function ActivityCard({
         dimmed && styles.cardDimmed,
         pressed && styles.cardPressed,
       ]}
-      onPress={() => router.push(`/thread/${activity.id}`)}
+      onPress={() => router.push(`/thread/${thread.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`View ${activity.name}`}
-      dataSet={{ component: "ActivityCard", activity: activity.name }}
+      accessibilityLabel={`View ${thread.name}`}
+      dataSet={{ component: "ThreadCard", thread: thread.name }}
     >
       <View style={styles.row}>
         <Text style={[styles.name, dimmed && styles.nameDimmed]} numberOfLines={1}>
-          {activity.name}
+          {thread.name}
         </Text>
       </View>
       <Text style={styles.lastTouched}>
-        {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
+        {thread.lastTouchedAt ? formatLastTouched(thread.lastTouchedAt) : "New"}
       </Text>
     </Pressable>
   );

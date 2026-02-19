@@ -1,18 +1,18 @@
 /**
- * Create Activity Sheet — modal bottom sheet for creating activities or logging touches.
+ * Create Thread Sheet — modal bottom sheet for creating threads or logging touches.
  *
  * Flows:
- *  A. Create activity:
+ *  A. Create thread:
  *    1. Fork choice: "Something I'm doing" / "An idea for later" / "Log a touch"
  *    2. Name input with confirm button
  *    3. Optional life area picker
  *  B. Log a touch:
  *    1. Fork choice (same step 1)
- *    2. Pick an activity from active list
+ *    2. Pick a thread from active list
  *    3. Quick Touch or add a note
  *
  * Designed for minimal friction.
- * After activity creation, navigates to new activity's detail screen.
+ * After thread creation, navigates to new thread's detail screen.
  * After logging a touch, closes the sheet.
  */
 
@@ -35,7 +35,7 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useCreateActivity, useActivities } from "@/hooks/use-activities";
+import { useCreateThread, useThreads } from "@/hooks/use-threads";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
 import {
@@ -44,27 +44,27 @@ import {
   groupActivitiesByLifeArea,
   type LifeAreaGroup,
 } from "@/lib/life-areas";
-import { formatLastTouched } from "@/lib/activity-helpers";
+import { formatLastTouched } from "@/lib/thread-helpers";
 import type { Activity, ActivityState, LifeArea } from "@/lib/api/types";
 
-interface CreateActivitySheetProps {
+interface CreateThreadSheetProps {
   visible: boolean;
   onClose: () => void;
 }
 
 type Step = "choose" | "name" | "area" | "pick-activity" | "touch-action";
 
-export function CreateActivitySheet({
+export function CreateThreadSheet({
   visible,
   onClose,
-}: CreateActivitySheetProps) {
+}: CreateThreadSheetProps) {
   const router = useRouter();
-  const createActivity = useCreateActivity();
+  const createThread = useCreateThread();
   const createTouchpoint = useCreateTouchpoint();
   const createLifeArea = useCreateLifeArea();
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
-  const activitiesQuery = useActivities();
+  const activitiesQuery = useThreads();
   const allActivities: Activity[] = activitiesQuery.data?.data ?? [];
   // Show active activities first, then ideas — skip completed/archived
   const touchableActivities = allActivities.filter(
@@ -176,9 +176,9 @@ export function CreateActivitySheet({
     setTouchNote("");
     setShowNoteInput(false);
     setActivitySearch("");
-    createActivity.reset();
+    createThread.reset();
     createTouchpoint.reset();
-  }, [createActivity, createTouchpoint]);
+  }, [createThread, createTouchpoint]);
 
   const handleClose = useCallback(() => {
     resetState();
@@ -217,7 +217,7 @@ export function CreateActivitySheet({
 
       const finalLifeAreaId = lifeAreaIdOverride ?? selectedLifeAreaId ?? undefined;
 
-      createActivity.mutate(
+      createThread.mutate(
         {
           name: trimmed,
           state: selectedState,
@@ -235,7 +235,7 @@ export function CreateActivitySheet({
         }
       );
     },
-    [name, selectedState, selectedLifeAreaId, createActivity, handleClose, router]
+    [name, selectedState, selectedLifeAreaId, createThread, handleClose, router]
   );
 
   const createWithNewArea = useCallback(
@@ -296,7 +296,7 @@ export function CreateActivitySheet({
     if (!selectedActivity) return;
     createTouchpoint.mutate(
       {
-        activityId: selectedActivity.id,
+        threadId: selectedActivity.id,
         timestamp: new Date().toISOString(),
         source: "mva",
       },
@@ -316,7 +316,7 @@ export function CreateActivitySheet({
     }
     createTouchpoint.mutate(
       {
-        activityId: selectedActivity.id,
+        threadId: selectedActivity.id,
         timestamp: new Date().toISOString(),
         note: trimmedNote,
         source: "manual",
@@ -343,7 +343,7 @@ export function CreateActivitySheet({
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        dataSet={{ component: "CreateActivitySheet" }}
+        dataSet={{ component: "CreateThreadSheet" }}
       >
         <Pressable style={styles.backdrop} onPress={handleClose} />
         <Animated.View
@@ -584,14 +584,14 @@ export function CreateActivitySheet({
               <Pressable
                 style={[
                   styles.createButton,
-                  (createActivity.isPending || createLifeArea.isPending) &&
+                  (createThread.isPending || createLifeArea.isPending) &&
                     styles.createButtonDisabled,
                 ]}
                 onPress={handleCreate}
-                disabled={createActivity.isPending || createLifeArea.isPending}
+                disabled={createThread.isPending || createLifeArea.isPending}
               >
                 <Text style={styles.createButtonText}>
-                  {createActivity.isPending || createLifeArea.isPending
+                  {createThread.isPending || createLifeArea.isPending
                     ? "Creating…"
                     : selectedState === "active"
                       ? "Start tracking"

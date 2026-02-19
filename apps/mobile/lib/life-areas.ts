@@ -12,7 +12,8 @@
  * is resolved to { accent, tint } via hexToTint for display everywhere.
  */
 
-import type { Activity, LifeArea } from "@tldr/domain";
+import type { LifeArea } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 import { LifeAreaColors, type LifeAreaColor } from "@/constants/Colors";
 import { isValidHex, normalizeHex, hexToTint } from "@/lib/color-utils";
 

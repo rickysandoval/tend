@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Activity, LifeArea } from "@tldr/domain";
+import type { LifeArea } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 import {
   getLifeAreaColor,
   resolveLifeAreaColor,

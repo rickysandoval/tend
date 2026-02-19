@@ -44,10 +44,10 @@ set
   updated_at = timezone('utc', now());
 
 -- Clear any previous records for this seeded user (defensive; reset is usually clean).
-delete from public.activity_state_transitions where user_id = '11111111-1111-4111-8111-111111111111';
+delete from public.thread_state_transitions where user_id = '11111111-1111-4111-8111-111111111111';
 delete from public.touchpoints where user_id = '11111111-1111-4111-8111-111111111111';
 delete from public.objectives where user_id = '11111111-1111-4111-8111-111111111111';
-delete from public.activities where user_id = '11111111-1111-4111-8111-111111111111';
+delete from public.threads where user_id = '11111111-1111-4111-8111-111111111111';
 delete from public.life_areas where user_id = '11111111-1111-4111-8111-111111111111';
 
 -- Life areas (seeded with deterministic UUIDs and palette colors)
@@ -63,7 +63,7 @@ values
 
 -- Snapshot data refreshed from local DB state (dev user only).
 -- Now includes life_area_id references to seeded life areas.
-insert into public.activities (id, user_id, name, category, life_area_id, state, last_touched_at, gentle_interval_days, created_at, updated_at)
+insert into public.threads (id, user_id, name, category, life_area_id, state, last_touched_at, gentle_interval_days, created_at, updated_at)
 values
   ('20000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Exercise', 'Health/Self Care', '50000000-0000-4000-8000-000000000001', 'active', '2026-02-11 23:20:57.544+00', 3, '2025-12-13 15:52:20.199315+00', '2026-02-11 23:20:57.747878+00'),
   ('20000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'Purpose App', 'Health/Self Care', '50000000-0000-4000-8000-000000000001', 'idea', null, null, '2025-12-28 15:52:20.199315+00', '2025-12-28 15:52:20.199315+00'),
@@ -88,7 +88,7 @@ values
 
 insert into public.objectives (
   id,
-  activity_id,
+  thread_id,
   user_id,
   label,
   status,
@@ -115,7 +115,7 @@ values
   ('30000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000017', '11111111-1111-4111-8111-111111111111', 'find design', 'completed', '2026-01-12 15:52:20.199315+00', '2026-01-12 15:52:20.199315+00', null, '2026-01-12 15:52:20.199315+00'),
   ('30000000-0000-4000-8000-000000000016', '20000000-0000-4000-8000-000000000017', '11111111-1111-4111-8111-111111111111', 'make stand', 'completed', '2026-01-12 15:52:20.199315+00', '2026-01-12 15:52:20.199315+00', null, '2026-01-12 15:52:20.199315+00');
 
-insert into public.touchpoints (id, activity_id, user_id, timestamp, note, source, created_at)
+insert into public.touchpoints (id, thread_id, user_id, timestamp, note, source, created_at)
 values
   ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', '2026-02-10 15:52:20.199315+00', 'Alchemy class', 'manual', '2026-02-10 15:52:20.199315+00'),
   ('40000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000005', '11111111-1111-4111-8111-111111111111', '2026-02-10 15:52:20.199315+00', 'singing in the car', 'manual', '2026-02-10 15:52:20.199315+00'),
@@ -136,13 +136,13 @@ values
   ('45df605e-17e4-454c-a5ac-4412af3fdeab', '0f0406ba-e743-4826-a930-3b4b85fb06ab', '11111111-1111-4111-8111-111111111111', '2025-11-15 23:28:00+00', 'Revamped app on expo in new repository', 'manual', '2026-02-11 23:28:45.613343+00'),
   ('515a4143-1330-40b7-89fa-5d098a616cbe', '3e5ad46a-d1a9-4c8b-934b-591c4b0bc441', '11111111-1111-4111-8111-111111111111', '2026-02-11 23:30:37.596+00', 'Started weight loss quest, talked to app about not using it in a while', 'manual', '2026-02-11 23:30:37.625424+00');
 
--- Derive activities.last_touched_at from touchpoint history.
-update public.activities a
+-- Derive threads.last_touched_at from touchpoint history.
+update public.threads t
 set last_touched_at = tp.max_ts
 from (
-  select activity_id, max(timestamp) as max_ts
+  select thread_id, max(timestamp) as max_ts
   from public.touchpoints
   where user_id = '11111111-1111-4111-8111-111111111111'
-  group by activity_id
+  group by thread_id
 ) tp
-where a.id = tp.activity_id;
+where t.id = tp.thread_id;

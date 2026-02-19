@@ -1,10 +1,10 @@
-export type ActivityState = "idea" | "active" | "completed" | "archived";
+export type ThreadState = "idea" | "active" | "completed" | "archived";
 
 export type ObjectiveStatus = "open" | "completed" | "archived";
 
 export type TouchpointSource = "manual" | "mva" | "agent" | "fitbit" | "objective";
 
-export interface Activity {
+export interface Thread {
   id: string;
   userId: string;
   name: string;
@@ -12,7 +12,7 @@ export interface Activity {
   category?: string;
   /** References a LifeArea entity. Null/undefined means uncategorized ("Other"). */
   lifeAreaId?: string;
-  state: ActivityState;
+  state: ThreadState;
   lastTouchedAt?: string;
   gentleIntervalDays?: number;
   createdAt: string;
@@ -33,7 +33,7 @@ export interface LifeArea {
 
 export interface Objective {
   id: string;
-  activityId: string;
+  threadId: string;
   userId: string;
   label: string;
   status: ObjectiveStatus;
@@ -44,7 +44,7 @@ export interface Objective {
 
 export interface Touchpoint {
   id: string;
-  activityId: string;
+  threadId: string;
   userId: string;
   timestamp: string;
   note?: string;

@@ -6,7 +6,7 @@ describe("objectives endpoints", () => {
   let app: FastifyInstance;
   let authHeader: { authorization: string };
   let userId: string;
-  let activityId: string;
+  let threadId: string;
 
   beforeAll(async () => {
     const ctx = await createTestContext();
@@ -17,11 +17,11 @@ describe("objectives endpoints", () => {
     // Create a parent activity for objectives
     const actRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Guitar", state: "active" },
     });
-    activityId = actRes.json().data.id;
+    threadId = actRes.json().data.id;
   });
 
   afterAll(async () => {
@@ -40,12 +40,12 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Learn chord progression" },
+      payload: { threadId, label: "Learn chord progression" },
     });
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.data.activityId).toBe(activityId);
+    expect(body.data.threadId).toBe(threadId);
     expect(body.data.label).toBe("Learn chord progression");
     expect(body.data.status).toBe("open");
     expect(body.data.userId).toBe(userId);
@@ -77,17 +77,17 @@ describe("objectives endpoints", () => {
     expect(body.meta.total).toBeGreaterThanOrEqual(1);
   });
 
-  it("filters objectives by activityId", async () => {
+  it("filters objectives by threadId", async () => {
     const res = await app.inject({
       method: "GET",
-      url: `/objectives?activityId=${activityId}`,
+      url: `/objectives?threadId=${threadId}`,
       headers: authHeader,
     });
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
     for (const obj of body.data) {
-      expect(obj.activityId).toBe(activityId);
+      expect(obj.threadId).toBe(threadId);
     }
   });
 
@@ -97,7 +97,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Master barre chords" },
+      payload: { threadId, label: "Master barre chords" },
     });
     const objectiveId = createRes.json().data.id;
 
@@ -127,7 +127,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Practice scales" },
+      payload: { threadId, label: "Practice scales" },
     });
     const objectiveId = createRes.json().data.id;
 
@@ -148,7 +148,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Learn fingerpicking" },
+      payload: { threadId, label: "Learn fingerpicking" },
     });
     const objectiveId = createRes.json().data.id;
 
@@ -169,7 +169,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Bad transition" },
+      payload: { threadId, label: "Bad transition" },
     });
     const objectiveId = createRes.json().data.id;
 
@@ -190,7 +190,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Goal for touchpoint test" },
+      payload: { threadId, label: "Goal for touchpoint test" },
     });
     const objectiveId = createRes.json().data.id;
 
@@ -203,7 +203,7 @@ describe("objectives endpoints", () => {
 
     const listRes = await app.inject({
       method: "GET",
-      url: `/touchpoints?activityId=${activityId}`,
+      url: `/touchpoints?threadId=${threadId}`,
       headers: authHeader,
     });
     expect(listRes.statusCode).toBe(200);
@@ -217,7 +217,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Un-complete test" },
+      payload: { threadId, label: "Un-complete test" },
     });
     const objectiveId = createRes.json().data.id;
 
@@ -230,7 +230,7 @@ describe("objectives endpoints", () => {
 
     let listRes = await app.inject({
       method: "GET",
-      url: `/touchpoints?activityId=${activityId}`,
+      url: `/touchpoints?threadId=${threadId}`,
       headers: authHeader,
     });
     const before = listRes.json().data as Array<{ id: string; objectiveId?: string }>;
@@ -246,7 +246,7 @@ describe("objectives endpoints", () => {
 
     listRes = await app.inject({
       method: "GET",
-      url: `/touchpoints?activityId=${activityId}`,
+      url: `/touchpoints?threadId=${threadId}`,
       headers: authHeader,
     });
     const after = listRes.json().data as Array<{ id: string }>;
@@ -259,7 +259,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { activityId, label: "Temp objective" },
+      payload: { threadId, label: "Temp objective" },
     });
     const objectiveId = createRes.json().data.id;
 

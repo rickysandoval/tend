@@ -10,7 +10,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 
 **Primary persona:** Creative knowledge worker juggling personal projects, hobbies, learning, and life.
 
-**Philosophy:** Presence over progress. Touching an activity IS the value.
+**Philosophy:** Presence over progress. Touching a thread IS the value.
 
 ---
 
@@ -19,14 +19,14 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 ### Tab Bar (2 tabs)
 | Tab | Icon | Screen |
 |-----|------|--------|
-| Overview | 🏠 home | Active activities at a glance |
-| Shelf / Ideas | 💡 lightbulb | Shelved/idea activities waiting for the right moment |
+| Overview | 🏠 home | Active threads at a glance |
+| Shelf / Ideas | 💡 lightbulb | Shelved/idea threads waiting for the right moment |
 
 ### Additional Screens
 | Screen | Route | Access |
 |--------|-------|--------|
-| Activity Detail | `/activity/[id]` | Tap any activity card from Overview, Shelf, All Activities, or Life Area detail |
-| All Activities | `/all-activities` | "See All Activities" link on Overview |
+| Thread Detail | `/thread/[id]` | Tap any thread card from Overview, Shelf, All Threads, or Life Area detail |
+| All Threads | `/all-threads` | "See All Threads" link on Overview |
 | Life Area Detail | `/life-area/[id]` | Tap life area name on Overview or All Activities |
 | Not Found | `+not-found` | Invalid routes |
 
@@ -35,44 +35,44 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 ## Overview Screen (`app/(tabs)/index.tsx`)
 
 **What it shows:**
-1. **Header**: "Your Continuity" + "Active activities at a glance"
+1. **Header**: "Your Continuity" + "Active threads at a glance"
 2. **Upcoming Calendar Events** (if Google Calendar connected): Events grouped by day for next 7 days. Silently hidden if not connected.
 3. **"This Week" reflection card** (always visible, contextual)
 4. **"What's Next?" gentle suggestions** (below This Week)
-5. **Life area sections**: Active activities grouped by life area with colored headers
-6. **"See All Activities"** link at the bottom
+5. **Life area sections**: Active threads grouped by life area with colored headers
+6. **"See All Threads"** link at the bottom
 
 **Life area grouping:**
-- Activities grouped under collapsible life area sections with accent-colored headers
+- Threads grouped under collapsible life area sections with accent-colored headers
 - Default state: all sections collapsed
-- Collapsed header shows: area name + recency (left), count + chevron (right), "N activities · M quiet" below
-- Quiet areas (all activities gently inactive) get softer visual treatment (reduced opacity)
-- Activities without a life area grouped under "Other" (sorted last)
+- Collapsed header shows: area name + recency (left), count + chevron (right), "N threads · M quiet" below
+- Quiet areas (all threads gently inactive) get softer visual treatment (reduced opacity)
+- Threads without a life area grouped under "Other" (sorted last)
 - Expand/collapse state is session-persisted (resets on app restart)
 
 **"This Week" reflection card:**
 - Speaks in life area terms: "This week you connected with Music and Projects"
 - Quiet areas mentioned gently: "Self Care has been quiet — ready when you are"
-- Single-activity areas use the activity name instead of area name
+- Single-thread areas use the thread name instead of area name
 - Quiet week: "A quiet week. That's okay too."
-- Derives from `lastTouchedAt` (last 7 days). Hidden when no activities.
+- Derives from `lastTouchedAt` (last 7 days). Hidden when no threads.
 
 **"What's Next?" gentle intentions section:**
 - Groups suggestions by quiet life area: "Music · 2d ago"
-- Shows active activities NOT touched in the last 7 days as tappable chips
+- Shows active threads NOT touched in the last 7 days as tappable chips
 - "Anything you'd like to reconnect with?"
-- Hidden when all active activities were touched this week
-- Tapping navigates to activity detail
+- Hidden when all active threads were touched this week
+- Tapping navigates to thread detail
 
-**Quiet activity prompts (within expanded life area sections):**
-- Gently inactive activities show QuietActivityPromptCard (dismissable)
+**Quiet thread prompts (within expanded life area sections):**
+- Gently inactive threads show QuietThreadPromptCard (dismissable)
 - Quick-touch icon on the right edge
-- Dismissed prompts fall back to regular activity cards (dimmed)
+- Dismissed prompts fall back to regular thread cards (dimmed)
 - Dismiss state is session-only
 
 **Empty states:**
-- Zero activities: "Welcome to your continuity space" + "Tap + to start something new"
-- No recently active: "All quiet here" + "Touch an activity to see it show up"
+- Zero threads: "Welcome to your continuity space" + "Tap + to start something new"
+- No recently active: "All quiet here" + "Touch a thread to see it show up"
 
 **Floating Action Button ("+"):**
 - Visible on both Overview and Shelf tabs (bottom-right)
@@ -81,76 +81,76 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
   2. Name text input with confirm button
   3. Optional life area picker (existing areas as colored chips + "New area" + "Skip")
 - Selecting an existing area → "Start tracking" / "Save idea" to create
-- Typing a new area name → auto-creates life area entity via API → creates activity
-- Skipping → creates activity without life area
-- Optimistic insert → navigates to new activity's detail
+- Typing a new area name → auto-creates life area entity via API → creates thread
+- Skipping → creates thread without life area
+- Optimistic insert → navigates to new thread's detail
 
 **Interactions:**
 - Tap life area header → expand/collapse section
 - Tap life area name (underlined) → navigate to life area detail page
-- Tap activity card → navigate to activity detail
+- Tap thread card → navigate to thread detail
 - Quick touch (from prompt) → creates touchpoint with `source: "mva"` (displays as "Quick touch")
 - Dismiss → hides prompt for session, shows regular card
-- "See All Activities" → navigate to All Activities screen
+- "See All Threads" → navigate to All Threads screen
 
 ---
 
 ## Shelf / Ideas Screen (`app/(tabs)/shelf.tsx`)
 
 **What it shows:**
-- All activities in `idea` state
+- All threads in `idea` state
 - Each card shows name, category badge, last touched timestamp
 
 **Empty state:** "No ideas yet" + "Tap + to capture one whenever inspiration strikes"
 
 **Interactions per card:**
-- Tap → navigate to activity detail
-- "Activate" button → transitions activity from `idea` → `active` (optimistic)
+- Tap → navigate to thread detail
+- "Activate" button → transitions thread from `idea` → `active` (optimistic)
 - "Log Touch" button → creates touchpoint without changing state
 
 ---
 
-## All Activities Screen (`app/all-activities.tsx`)
+## All Threads Screen (`app/all-threads.tsx`)
 
 **What it shows:**
-- All activities across ALL states (active, idea, completed, archived)
+- All threads across ALL states (active, idea, completed, archived)
 - Grouped by life area with colored accent dot headers
 - State filter chips: Active, Ideas, Completed, Archived, All
 
 **Interactions:**
-- Tap filter chip → filter activities by state
-- Tap activity card → navigate to activity detail
+- Tap filter chip → filter threads by state
+- Tap thread card → navigate to thread detail
 - Life area headers are non-interactive (static grouping display)
 
-**Access:** "See All Activities" link at the bottom of the Overview screen.
+**Access:** "See All Threads" link at the bottom of the Overview screen.
 
 ---
 
 ## Life Area Detail Screen (`app/life-area/[id].tsx`)
 
 **What it shows:**
-- **Hero zone**: Life area name (large), color accent (left border), activity count badge, last touched across all activities
-- **Activities by state**: Active, Ideas, Completed, Archived sections (only non-empty sections shown)
-- Each activity card shows name, last touched, and the area's accent color
+- **Hero zone**: Life area name (large), color accent (left border), thread count badge, last touched across all threads
+- **Threads by state**: Active, Ideas, Completed, Archived sections (only non-empty sections shown)
+- Each thread card shows name, last touched, and the area's accent color
 
 **Navigation entry points:**
 - Tap a life area name (underlined, dotted) on the Overview screen section header
-- Tap a life area header row on the All Activities screen (with chevron indicator)
+- Tap a life area header row on the All Threads screen (with chevron indicator)
 - "Other" / uncategorized areas are not navigable (no backend ID)
 
-**Empty state:** "No activities in this area" + "Create an activity and assign it to this life area"
+**Empty state:** "No threads in this area" + "Create a thread and assign it to this life area"
 
 **Interactions:**
-- Tap activity card → navigate to activity detail
+- Tap thread card → navigate to thread detail
 
 ---
 
-## Activity Detail Screen (`app/activity/[id].tsx`)
+## Thread Detail Screen (`app/thread/[id].tsx`)
 
 **3-layer visual hierarchy + header admin menu:**
 
 **1. HERO zone (top):**
-- Activity name (large, generous spacing)
+- Thread name (large, generous spacing)
 - Life area color accent (colored badge with area name)
 - State badge (colored pill: blue for normal, amber if overdue)
 - Last touched relative time (e.g., "Touched today", "3 days ago", "No touch history yet")
@@ -184,7 +184,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
   - Idea → "Start working on this" / "Archive"
   - Completed → "Pick this back up" / "Archive"
   - Archived → "Bring this back" / "Move to ideas"
-- Delete activity — buried in danger zone with confirmation dialog
+- Delete thread — buried in danger zone with confirmation dialog
 
 ---
 
@@ -203,7 +203,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 
 **Uniqueness:** Per-user, case-insensitive name uniqueness (via DB index on `lower(trim(name))`).
 
-### Activity
+### Thread
 | Field | Type | Notes |
 |-------|------|-------|
 | id | uuid | Stable identifier |
@@ -217,7 +217,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 | createdAt | datetime | Immutable |
 | updatedAt | datetime | Auto-updated |
 
-### Activity State Machine
+### Thread State Machine
 ```
 idea ──→ active ──→ completed
   │         │  ↑        │
@@ -237,7 +237,7 @@ Valid transitions:
 | Field | Type | Notes |
 |-------|------|-------|
 | id | uuid | |
-| activityId | uuid | Parent activity |
+| threadId | uuid | Parent thread |
 | userId | uuid | Owner |
 | label | string | Description |
 | status | `open \| completed \| archived` | |
@@ -249,13 +249,13 @@ Valid transitions:
 | Field | Type | Notes |
 |-------|------|-------|
 | id | uuid | |
-| activityId | uuid | Parent activity |
+| threadId | uuid | Parent thread |
 | userId | uuid | Owner |
 | timestamp | datetime | When the touch happened |
 | note | string? | Optional context |
 | source | `manual \| mva \| agent \| fitbit` | How it was created (mva → "Quick touch" in UI) |
 
-**Touchpoints are append-only for existence** (cannot be deleted). `timestamp` and `note` fields can be edited; `source` and `activityId` are immutable after creation.
+**Touchpoints are append-only for existence** (cannot be deleted). `timestamp` and `note` fields can be edited; `source` and `threadId` are immutable after creation.
 
 ### Google Calendar Token
 | Field | Type | Notes |
@@ -291,7 +291,7 @@ Valid transitions:
 ### Objectives
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/objectives` | List (filterable by `activityId`) |
+| GET | `/objectives` | List (filterable by `threadId`) |
 | POST | `/objectives` | Create |
 | GET | `/objectives/:id` | Get one |
 | PATCH | `/objectives/:id` | Update (label, status) |
@@ -300,7 +300,7 @@ Valid transitions:
 ### Touchpoints
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/touchpoints` | List (filterable by `activityId`) |
+| GET | `/touchpoints` | List (filterable by `threadId`) |
 | POST | `/touchpoints` | Create |
 | GET | `/touchpoints/:id` | Get one |
 | PATCH | `/touchpoints/:id` | Edit `timestamp` and `note` only |
@@ -392,7 +392,7 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 - Adding a new screen requires a new file in `apps/mobile/app/` (file-based routing).
 - Adding a new tab requires updating `app/(tabs)/_layout.tsx`.
 - New data entities require: domain types → OpenAPI schema → DB migration → API routes → mobile hooks → UI.
-- Touchpoints are append-only for existence (cannot delete). Timestamp and note can be edited; source and activityId are immutable.
+- Touchpoints are append-only for existence (cannot delete). Timestamp and note can be edited; source and threadId are immutable.
 - Activity state transitions are governed by a state machine — not all transitions are valid.
 - Calendar integration requires Google OAuth credentials configured on the API server.
 - All data is user-scoped — no sharing, collaboration, or public features.

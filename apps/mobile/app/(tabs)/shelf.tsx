@@ -8,7 +8,7 @@ import { Spacing } from "@/constants/Spacing";
 import { useShelfActivitiesByLifeArea } from "@/hooks/use-life-areas";
 import { ShelfLifeAreaSection } from "@/components/ShelfLifeAreaSection";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
-import { CreateActivityFAB } from "@/components/CreateActivityFAB";
+import { CreateThreadFAB } from "@/components/CreateThreadFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
@@ -51,7 +51,7 @@ export default function ShelfScreen() {
     return (
       <View style={styles.screenContainer}>
         <LoadingView message="Loading shelf…" />
-        <CreateActivityFAB />
+        <CreateThreadFAB />
       </View>
     );
   }
@@ -63,7 +63,7 @@ export default function ShelfScreen() {
           message={error?.message ?? "Couldn't load shelf"}
           onRetry={() => refetch()}
         />
-        <CreateActivityFAB />
+        <CreateThreadFAB />
       </View>
     );
   }
@@ -108,7 +108,7 @@ export default function ShelfScreen() {
         </View>
       </ScrollView>
 
-      <CreateActivityFAB />
+      <CreateThreadFAB />
     </View>
   );
 }

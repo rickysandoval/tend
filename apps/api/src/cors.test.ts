@@ -31,7 +31,7 @@ describe("CORS preflight", () => {
     it(`allows ${method} in preflight response`, async () => {
       const res = await app.inject({
         method: "OPTIONS",
-        url: "/activities",
+        url: "/threads",
         headers: {
           origin: "http://localhost:8081",
           "access-control-request-method": method,

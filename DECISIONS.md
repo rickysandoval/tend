@@ -301,13 +301,12 @@ Use this file to capture architecture-affecting decisions that may impact implem
 - Decision:
   - **User-facing copy**: Use "Thread" (singular) and "Threads" (plural) everywhere the user sees the entity name — screen titles, empty states, buttons, labels, accessibility text.
   - **Routes**: Use `/thread/[id]` for detail and `/all-threads` for the full list (replacing `/activity/[id]` and `/all-activities`).
-  - **Internal naming unchanged**: API paths (`/activities`), database table (`activities`), domain types (`Activity`), hooks, and component file names remain "Activity". No API or schema change.
+  - **Internal naming (Phase 19):** API, DB, domain, and code now use Thread/threads/threadId. API paths `/threads`, table `threads`, domain types `Thread`/`ThreadState`, hooks (e.g. useThreads, useThreadDetail), components (ThreadCard, CreateThreadSheet, EditThreadSheet). User-facing and internal naming are aligned.
 - Alternatives considered:
   - **Strand**: Same continuity metaphor; "Thread" chosen for familiarity.
   - **Keep "Activity" and soften copy only**: Rejected — user chose to adopt the new term.
 - Consequences:
-  - Single source of truth for "what we call it for users" is "Thread". Docs (PRODUCT_STATE, PRD) can use "thread" in product-facing descriptions.
-  - Future copy and screens must use Thread/threads for user-facing text; code identifiers may stay Activity for consistency with API/DB.
+  - Single source of truth for the entity name is "Thread" (user-facing and code). Docs and API use "thread" consistently. Fitbit/workout "activity" remains for external API and workout-type wording only.
 
 ## ADR-0018: User Input Validation — Bounded Length and Trim
 

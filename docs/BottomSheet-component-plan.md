@@ -18,14 +18,14 @@ One reusable bottom-sheet component so that:
 | Sheet | Title | Close (X) | Animation | Scroll | Fixed actions | Keyboard | Sheet height |
 |-------|--------|-----------|-----------|--------|----------------|----------|--------------|
 | LifeAreaSettingsSheet | "Edit life area" | ✓ | slide | ✓ max 320 | Cancel + Save | ✓ | max 85%/75% → **gap** |
-| EditActivitySheet | "Settings & Actions" | ✓ | slide | ✓ all content | none | no | max 85% |
+| EditThreadSheet | "Settings & Actions" | ✓ | slide | ✓ all content | none | no | max 85% |
 | EditObjectiveSheet | "Edit Objective" | ✓ | slide | no | none (in flow) | no | content |
 | EditTouchpointSheet | "Edit Touchpoint" | ✓ | slide | no | in flow | no | max 85% |
 | ObjectiveActionSheet | objective label only | no | fade | no | list + Cancel | no | content |
 | ChartFilterSheet | "Show in chart" | ✓ | slide | ✓ | none | no | max 70%/50% |
-| CreateActivitySheet | step title | — | fade + gesture | custom | — | ✓ | custom (wizard) |
+| CreateThreadSheet | step title | — | fade + gesture | custom | — | ✓ | custom (wizard) |
 
-CreateActivitySheet is a multi-step wizard with its own animation; we **exclude it** from the first version of BottomSheet and keep it as-is.
+CreateThreadSheet is a multi-step wizard with its own animation; we **exclude it** from the first version of BottomSheet and keep it as-is.
 
 ---
 
@@ -57,7 +57,7 @@ These are cases where we can **standardize behavior** instead of encoding the in
 | **Animation** | ObjectiveActionSheet = fade; all others = slide | Use **slide** for all. No `animationType` prop. ObjectiveActionSheet migrates to slide. |
 | **Close button** | ObjectiveActionSheet has no X; rest have X | **Always show X** when there is a title (string or custom node). Same behavior for all. Revisit later if we need a case without X. |
 | **Keyboard avoiding** | Only LifeArea wraps in KeyboardAvoidingView; EditObjective / EditTouchpoint have inputs but don't | **Always** wrap the sheet in KeyboardAvoidingView (or at least when sheet has focusable content). Improves all form sheets; no prop. |
-| **Sheet height** | Mix of content-sized (EditObjective) vs % cap (LifeArea, EditTouchpoint, ChartFilter, EditActivity) | **Always content-sized.** No `maxHeightPercent`. Long content → scroll with a max height (pixel). EditActivitySheet wraps its content in a `ScrollView` with a max height derived from `Dimensions`. |
+| **Sheet height** | Mix of content-sized (EditObjective) vs % cap (LifeArea, EditTouchpoint, ChartFilter, EditThread) | **Always content-sized.** No `maxHeightPercent`. Long content → scroll with a max height (pixel). EditThreadSheet wraps its content in a `ScrollView` with a max height derived from `Dimensions`. |
 | **Actions placement** | LifeArea = fixed row; EditObjective / EditTouchpoint = buttons in flow | **Align:** use fixed **actions** row for all form sheets (LifeArea, EditObjective, EditTouchpoint). Same layout, same gap-free behavior. Migrate EditObjective and EditTouchpoint to pass Save/Cancel/Remove into `actions`. |
 | **Scroll** | Was: BottomSheet `scrollable` + `scrollMaxHeight` | **Each sheet** wraps its content in `ScrollView` with its own max height (e.g. 50%–85% of window). No scroll props on BottomSheet. |
 
@@ -140,7 +140,7 @@ interface BottomSheetProps {
 - `visible`, `onClose`, `title="Show in chart"`.
 - Children: `ScrollView` (e.g. max height 50% window) wrapping list of toggles. No `actions`.
 
-**EditActivitySheet**
+**EditThreadSheet**
 
 - `visible`, `onClose`, `title="Settings & Actions"`.
 - Children: `ScrollView` (e.g. max height 85% window) wrapping settings + transitions + danger zone. No `actions` row.
@@ -151,13 +151,13 @@ interface BottomSheetProps {
 
 1. Implement `BottomSheet` and use it in **LifeAreaSettingsSheet** only (fix gap, validate API).
 2. Migrate **EditObjectiveSheet**, **EditTouchpointSheet**, **ChartFilterSheet**, **ObjectiveActionSheet** one by one.
-3. Optionally migrate **EditActivitySheet** (more content, same pattern).
+3. Optionally migrate **EditThreadSheet** (more content, same pattern).
 
 ---
 
 ## Out of Scope (v1)
 
-- CreateActivitySheet (different UX: steps, gesture, custom animation).
+- CreateThreadSheet (different UX: steps, gesture, custom animation).
 - Theming / dark mode (use current Colors; can add later).
 - `BottomSheet.Actions` subcomponent (callers can pass `actions={<View style={row}>...</View>}` or we add a small helper later).
 

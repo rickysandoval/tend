@@ -6,7 +6,7 @@ describe("touchpoints endpoints", () => {
   let app: FastifyInstance;
   let authHeader: { authorization: string };
   let userId: string;
-  let activityId: string;
+  let threadId: string;
 
   beforeAll(async () => {
     const ctx = await createTestContext();
@@ -17,11 +17,11 @@ describe("touchpoints endpoints", () => {
     // Create a parent activity
     const actRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Meditation", state: "active" },
     });
-    activityId = actRes.json().data.id;
+    threadId = actRes.json().data.id;
   });
 
   afterAll(async () => {
@@ -42,7 +42,7 @@ describe("touchpoints endpoints", () => {
       url: "/touchpoints",
       headers: authHeader,
       payload: {
-        activityId,
+        threadId,
         timestamp: ts,
         source: "manual",
         note: "10 minutes morning session",
@@ -51,7 +51,7 @@ describe("touchpoints endpoints", () => {
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.data.activityId).toBe(activityId);
+    expect(body.data.threadId).toBe(threadId);
     expect(body.data.source).toBe("manual");
     expect(body.data.note).toBe("10 minutes morning session");
     expect(body.data.userId).toBe(userId);
@@ -64,12 +64,12 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: ts, source: "manual" },
+      payload: { threadId, timestamp: ts, source: "manual" },
     });
 
     const actRes = await app.inject({
       method: "GET",
-      url: `/activities/${activityId}`,
+      url: `/threads/${threadId}`,
       headers: authHeader,
     });
     expect(actRes.json().data.lastTouchedAt).toBeDefined();
@@ -80,7 +80,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId },
+      payload: { threadId },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -90,7 +90,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "invalid" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "invalid" },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -109,17 +109,17 @@ describe("touchpoints endpoints", () => {
     expect(body.meta.total).toBeGreaterThanOrEqual(1);
   });
 
-  it("filters touchpoints by activityId", async () => {
+  it("filters touchpoints by threadId", async () => {
     const res = await app.inject({
       method: "GET",
-      url: `/touchpoints?activityId=${activityId}`,
+      url: `/touchpoints?threadId=${threadId}`,
       headers: authHeader,
     });
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
     for (const tp of body.data) {
-      expect(tp.activityId).toBe(activityId);
+      expect(tp.threadId).toBe(threadId);
     }
   });
 
@@ -147,7 +147,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual", note: "quick check" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "manual", note: "quick check" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -177,7 +177,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual", note: "original" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "manual", note: "original" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -197,7 +197,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: "2026-01-01T00:00:00Z", source: "manual" },
+      payload: { threadId, timestamp: "2026-01-01T00:00:00Z", source: "manual" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -218,7 +218,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "manual" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -232,12 +232,12 @@ describe("touchpoints endpoints", () => {
     expect(res.json().error.message).toMatch(/source.*immutable/i);
   });
 
-  it("rejects PATCH with activityId field (immutable)", async () => {
+  it("rejects PATCH with threadId field (immutable)", async () => {
     const createRes = await app.inject({
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "manual" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -245,10 +245,10 @@ describe("touchpoints endpoints", () => {
       method: "PATCH",
       url: `/touchpoints/${touchpointId}`,
       headers: authHeader,
-      payload: { activityId: "00000000-0000-0000-0000-000000000000" },
+      payload: { threadId: "00000000-0000-0000-0000-000000000000" },
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error.message).toMatch(/activityId.*immutable/i);
+    expect(res.json().error.message).toMatch(/threadId.*immutable/i);
   });
 
   it("rejects PATCH with empty body", async () => {
@@ -256,7 +256,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "manual" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -285,7 +285,7 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId, timestamp: new Date().toISOString(), source: "manual", note: "to be deleted" },
+      payload: { threadId, timestamp: new Date().toISOString(), source: "manual", note: "to be deleted" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -307,11 +307,11 @@ describe("touchpoints endpoints", () => {
   it("recomputes activity lastTouchedAt after touchpoint delete", async () => {
     const actRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Recompute test activity", state: "active" },
     });
-    const recomputeActivityId = actRes.json().data.id;
+    const recomputeThreadId = actRes.json().data.id;
 
     const oldTs = "2026-01-01T10:00:00Z";
     const newTs = "2026-01-02T12:00:00Z";
@@ -319,13 +319,13 @@ describe("touchpoints endpoints", () => {
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId: recomputeActivityId, timestamp: oldTs, source: "manual" },
+      payload: { threadId: recomputeThreadId, timestamp: oldTs, source: "manual" },
     });
     const createRes = await app.inject({
       method: "POST",
       url: "/touchpoints",
       headers: authHeader,
-      payload: { activityId: recomputeActivityId, timestamp: newTs, source: "manual" },
+      payload: { threadId: recomputeThreadId, timestamp: newTs, source: "manual" },
     });
     const touchpointId = createRes.json().data.id;
 
@@ -333,7 +333,7 @@ describe("touchpoints endpoints", () => {
 
     const actAfter = await app.inject({
       method: "GET",
-      url: `/activities/${recomputeActivityId}`,
+      url: `/threads/${recomputeThreadId}`,
       headers: authHeader,
     });
     expect(new Date(actAfter.json().data.lastTouchedAt).getTime()).toBe(new Date(oldTs).getTime());

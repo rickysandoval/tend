@@ -1,8 +1,8 @@
 /**
- * Floating Action Button for creating new activities.
+ * Floating Action Button for creating new threads.
  *
  * Positioned bottom-right, visible on both Overview and Shelf tabs.
- * Tapping opens the CreateActivitySheet modal.
+ * Tapping opens the CreateThreadSheet modal.
  */
 
 import { useState, useCallback } from "react";
@@ -10,9 +10,9 @@ import { Pressable, StyleSheet } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
-import { CreateActivitySheet } from "./CreateActivitySheet";
+import { CreateThreadSheet } from "./CreateThreadSheet";
 
-export function CreateActivityFAB() {
+export function CreateThreadFAB() {
   const [sheetVisible, setSheetVisible] = useState(false);
 
   const handleOpen = useCallback(() => setSheetVisible(true), []);
@@ -28,12 +28,12 @@ export function CreateActivityFAB() {
         onPress={handleOpen}
         accessibilityLabel="Create new thread"
         accessibilityRole="button"
-        dataSet={{ component: "CreateActivityFAB" }}
+        dataSet={{ component: "CreateThreadFAB" }}
       >
         <FontAwesome name="plus" size={22} color="#ffffff" />
       </Pressable>
 
-      <CreateActivitySheet visible={sheetVisible} onClose={handleClose} />
+      <CreateThreadSheet visible={sheetVisible} onClose={handleClose} />
     </>
   );
 }

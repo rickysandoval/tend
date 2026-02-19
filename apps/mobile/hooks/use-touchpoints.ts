@@ -23,7 +23,7 @@ import {
   updateTouchpoint,
   deleteTouchpoint,
 } from "@/lib/api/touchpoints";
-import { activityKeys } from "./use-activities";
+import { threadKeys } from "./use-threads";
 import type {
   Touchpoint,
   TouchpointListResponse,
@@ -37,8 +37,8 @@ import type {
 export const touchpointKeys = {
   all: ["touchpoints"] as const,
   lists: () => [...touchpointKeys.all, "list"] as const,
-  listByActivity: (activityId: string) =>
-    [...touchpointKeys.lists(), { activityId }] as const,
+  listByThread: (threadId: string) =>
+    [...touchpointKeys.lists(), { threadId }] as const,
   /** Last N days of touchpoints (for life-area viz weight). */
   recent: (sinceDays: number) =>
     [...touchpointKeys.all, "recent", sinceDays] as const,
@@ -46,18 +46,18 @@ export const touchpointKeys = {
 
 // --- Query hooks ---
 
-/** Fetch touchpoints for a specific activity. */
+/** Fetch touchpoints for a specific thread. */
 export function useTouchpoints(
-  activityId: string,
+  threadId: string,
   options?: Omit<
     UseQueryOptions<TouchpointListResponse, Error>,
     "queryKey" | "queryFn"
   >
 ) {
   return useQuery<TouchpointListResponse, Error>({
-    queryKey: touchpointKeys.listByActivity(activityId),
-    queryFn: () => listTouchpoints(activityId),
-    enabled: !!activityId,
+    queryKey: touchpointKeys.listByThread(threadId),
+    queryFn: () => listTouchpoints(threadId),
+    enabled: !!threadId,
     ...options,
   });
 }
@@ -108,22 +108,22 @@ export function useCreateTouchpoint() {
 
     onMutate: async (newTouchpoint) => {
       // Cancel in-flight queries
-      const tpKey = touchpointKeys.listByActivity(newTouchpoint.activityId);
+      const tpKey = touchpointKeys.listByThread(newTouchpoint.threadId);
       await queryClient.cancelQueries({ queryKey: tpKey });
-      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+      await queryClient.cancelQueries({ queryKey: threadKeys.lists() });
 
       // Snapshot current state for rollback
       const previousTouchpoints =
         queryClient.getQueryData<TouchpointListResponse>(tpKey);
       const previousActivityList =
-        queryClient.getQueryData(activityKeys.lists());
+        queryClient.getQueryData(threadKeys.lists());
 
       // Optimistically add the touchpoint
       queryClient.setQueryData<TouchpointListResponse>(tpKey, (old) => {
         if (!old) return old;
         const optimisticTp = {
           id: `optimistic-${Date.now()}`,
-          activityId: newTouchpoint.activityId,
+          threadId: newTouchpoint.threadId,
           userId: "",
           timestamp: newTouchpoint.timestamp,
           note: newTouchpoint.note,
@@ -142,13 +142,13 @@ export function useCreateTouchpoint() {
       // Rollback on failure
       if (context?.previousTouchpoints !== undefined) {
         queryClient.setQueryData(
-          touchpointKeys.listByActivity(variables.activityId),
+          touchpointKeys.listByThread(variables.threadId),
           context.previousTouchpoints
         );
       }
       if (context?.previousActivityList !== undefined) {
         queryClient.setQueryData(
-          activityKeys.lists(),
+          threadKeys.lists(),
           context.previousActivityList
         );
       }
@@ -157,9 +157,9 @@ export function useCreateTouchpoint() {
     onSettled: (_data, _err, variables) => {
       // Always re-sync from server (including recent-touchpoints for life-area viz)
       queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
-      queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: threadKeys.lists() });
       queryClient.invalidateQueries({
-        queryKey: activityKeys.detail(variables.activityId),
+        queryKey: threadKeys.detail(variables.threadId),
       });
     },
   });
@@ -169,7 +169,7 @@ export function useCreateTouchpoint() {
 
 interface UpdateTouchpointVars {
   id: string;
-  activityId: string;
+  threadId: string;
   body: UpdateTouchpointRequest;
 }
 
@@ -187,15 +187,15 @@ export function useUpdateTouchpoint() {
   >({
     mutationFn: ({ id, body }) => updateTouchpoint(id, body),
 
-    onMutate: async ({ id, activityId, body }) => {
-      const tpKey = touchpointKeys.listByActivity(activityId);
+    onMutate: async ({ id, threadId, body }) => {
+      const tpKey = touchpointKeys.listByThread(threadId);
       await queryClient.cancelQueries({ queryKey: tpKey });
-      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+      await queryClient.cancelQueries({ queryKey: threadKeys.lists() });
 
       const previousTouchpoints =
         queryClient.getQueryData<TouchpointListResponse>(tpKey);
       const previousActivityList =
-        queryClient.getQueryData(activityKeys.lists());
+        queryClient.getQueryData(threadKeys.lists());
 
       // Optimistically patch the touchpoint in the list
       queryClient.setQueryData<TouchpointListResponse>(tpKey, (old) => {
@@ -214,13 +214,13 @@ export function useUpdateTouchpoint() {
     onError: (_err, variables, context) => {
       if (context?.previousTouchpoints !== undefined) {
         queryClient.setQueryData(
-          touchpointKeys.listByActivity(variables.activityId),
+          touchpointKeys.listByThread(variables.threadId),
           context.previousTouchpoints
         );
       }
       if (context?.previousActivityList !== undefined) {
         queryClient.setQueryData(
-          activityKeys.lists(),
+          threadKeys.lists(),
           context.previousActivityList
         );
       }
@@ -228,9 +228,9 @@ export function useUpdateTouchpoint() {
 
     onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
-      queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: threadKeys.lists() });
       queryClient.invalidateQueries({
-        queryKey: activityKeys.detail(variables.activityId),
+        queryKey: threadKeys.detail(variables.threadId),
       });
     },
   });
@@ -240,7 +240,7 @@ export function useUpdateTouchpoint() {
 
 interface DeleteTouchpointVars {
   id: string;
-  activityId: string;
+  threadId: string;
 }
 
 /**
@@ -253,15 +253,15 @@ export function useDeleteTouchpoint() {
   return useMutation<void, Error, DeleteTouchpointVars, TouchpointSnapshot>({
     mutationFn: ({ id }) => deleteTouchpoint(id),
 
-    onMutate: async ({ id, activityId }) => {
-      const tpKey = touchpointKeys.listByActivity(activityId);
+    onMutate: async ({ id, threadId }) => {
+      const tpKey = touchpointKeys.listByThread(threadId);
       await queryClient.cancelQueries({ queryKey: tpKey });
-      await queryClient.cancelQueries({ queryKey: activityKeys.lists() });
+      await queryClient.cancelQueries({ queryKey: threadKeys.lists() });
 
       const previousTouchpoints =
         queryClient.getQueryData<TouchpointListResponse>(tpKey);
       const previousActivityList =
-        queryClient.getQueryData(activityKeys.lists());
+        queryClient.getQueryData(threadKeys.lists());
 
       queryClient.setQueryData<TouchpointListResponse>(tpKey, (old) => {
         if (!old) return old;
@@ -278,13 +278,13 @@ export function useDeleteTouchpoint() {
     onError: (_err, variables, context) => {
       if (context?.previousTouchpoints !== undefined) {
         queryClient.setQueryData(
-          touchpointKeys.listByActivity(variables.activityId),
+          touchpointKeys.listByThread(variables.threadId),
           context.previousTouchpoints
         );
       }
       if (context?.previousActivityList !== undefined) {
         queryClient.setQueryData(
-          activityKeys.lists(),
+          threadKeys.lists(),
           context.previousActivityList
         );
       }
@@ -292,9 +292,9 @@ export function useDeleteTouchpoint() {
 
     onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
-      queryClient.invalidateQueries({ queryKey: activityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: threadKeys.lists() });
       queryClient.invalidateQueries({
-        queryKey: activityKeys.detail(variables.activityId),
+        queryKey: threadKeys.detail(variables.threadId),
       });
     },
   });

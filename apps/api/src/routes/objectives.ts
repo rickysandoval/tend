@@ -9,7 +9,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapObjective, type ObjectiveRow } from "../lib/mappers.js";
 import { notFound, badRequest, handleDbError, errorBody } from "../lib/errors.js";
-import { recomputeActivityLastTouched } from "../lib/recompute-last-touched.js";
+import { recomputeThreadLastTouched } from "../lib/recompute-last-touched.js";
 
 // ────────────────────────────────────────────
 // Objectives CRUD
@@ -17,7 +17,7 @@ import { recomputeActivityLastTouched } from "../lib/recompute-last-touched.js";
 
 export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
   // ── List objectives ──────────────────────
-  app.get<{ Querystring: { activityId?: string; limit?: string; offset?: string } }>(
+  app.get<{ Querystring: { threadId?: string; limit?: string; offset?: string } }>(
     "/objectives",
     { preHandler: [requireAuth] },
     async (request, reply) => {
@@ -32,8 +32,8 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
         .order("created_at", { ascending: false })
         .range(offset, offset + limit - 1);
 
-      if (request.query.activityId) {
-        query = query.eq("activity_id", request.query.activityId);
+      if (request.query.threadId) {
+        query = query.eq("thread_id", request.query.threadId);
       }
 
       const { data, count, error } = await query;
@@ -50,15 +50,15 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // ── Create objective ─────────────────────
-  app.post<{ Body: { activityId: string; label: string; status?: string } }>(
+  app.post<{ Body: { threadId: string; label: string; status?: string } }>(
     "/objectives",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId, label, status } = request.body;
+      const { threadId, label, status } = request.body;
 
-      if (!activityId) {
-        return reply.status(400).send(badRequest("activityId is required."));
+      if (!threadId) {
+        return reply.status(400).send(badRequest("threadId is required."));
       }
       const labelResult = validateObjectiveLabel(label ?? "");
       if (!labelResult.ok) {
@@ -72,7 +72,7 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const insertData: Record<string, unknown> = {
-        activity_id: activityId,
+        thread_id: threadId,
         user_id: userId,
         label: labelResult.value,
         status: effectiveStatus,
@@ -228,7 +228,7 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
           const label = (updatedRow.label ?? "").trim() || "Objective";
           const note = `Completed "${label}"`;
           await supabaseAdmin.from("touchpoints").insert({
-            activity_id: updatedRow.activity_id,
+            thread_id: updatedRow.thread_id,
             user_id: userId,
             timestamp: completedAt,
             source: "objective",
@@ -236,9 +236,9 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
             note,
           });
           await supabaseAdmin
-            .from("activities")
+            .from("threads")
             .update({ last_touched_at: completedAt })
-            .eq("id", updatedRow.activity_id)
+            .eq("id", updatedRow.thread_id)
             .eq("user_id", userId)
             .or(`last_touched_at.lt.${completedAt},last_touched_at.is.null`);
         }
@@ -251,7 +251,7 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
             .maybeSingle();
         if (tp) {
           await supabaseAdmin.from("touchpoints").delete().eq("id", tp.id).eq("user_id", userId);
-          await recomputeActivityLastTouched(updatedRow.activity_id, userId);
+          await recomputeThreadLastTouched(updatedRow.thread_id, userId);
         }
       }
 

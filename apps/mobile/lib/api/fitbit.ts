@@ -10,7 +10,7 @@ export interface FitbitStatusResponse {
   connected: boolean;
   fitbitUserId?: string;
   lastSyncedAt?: string;
-  targetActivityId?: string;
+  targetThreadId?: string;
 }
 
 export interface FitbitConsentUrlResponse {
@@ -18,7 +18,7 @@ export interface FitbitConsentUrlResponse {
 }
 
 export interface FitbitIntegrationResponse {
-  targetActivityId: string;
+  targetThreadId: string;
   lastSyncedAt?: string;
 }
 
@@ -67,11 +67,11 @@ export function getFitbitIntegration(): Promise<FitbitIntegrationResponse> {
 
 /** PUT /fitbit/integration */
 export function updateFitbitIntegration(
-  targetActivityId: string
+  targetThreadId: string
 ): Promise<FitbitIntegrationResponse> {
   return apiFetch<FitbitIntegrationResponse>("/fitbit/integration", {
     method: "PUT",
-    body: { targetActivityId },
+    body: { targetThreadId },
   });
 }
 

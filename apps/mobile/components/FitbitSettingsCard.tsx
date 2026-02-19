@@ -31,7 +31,7 @@ import {
   useUpdateFitbitIntegration,
   useFitbitSync,
 } from "@/hooks/use-fitbit";
-import { useActivities } from "@/hooks/use-activities";
+import { useThreads } from "@/hooks/use-threads";
 import { getFitbitConsentUrl } from "@/lib/api/fitbit";
 import { ApiError } from "@/lib/api-client";
 
@@ -60,15 +60,15 @@ export function FitbitSettingsCard() {
   const disconnectMutation = useDisconnectFitbit();
   const updateIntegration = useUpdateFitbitIntegration();
   const syncMutation = useFitbitSync();
-  const { data: activitiesData } = useActivities({ state: "active" });
+  const { data: activitiesData } = useThreads({ state: "active" });
 
   const [isConnecting, setIsConnecting] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
-  const [pendingActivityId, setPendingActivityId] = useState<string | null>(null);
+  const [pendingThreadId, setPendingThreadId] = useState<string | null>(null);
 
   const activeActivities = activitiesData?.data ?? [];
   const selectedActivity = activeActivities.find(
-    (activity) => activity.id === status?.targetActivityId
+    (thread: { id: string }) => thread.id === status?.targetThreadId
   );
 
   const sortedActivities = useMemo(
@@ -78,8 +78,8 @@ export function FitbitSettingsCard() {
 
   useEffect(() => {
     if (!pickerVisible) return;
-    setPendingActivityId(status?.targetActivityId ?? null);
-  }, [pickerVisible, status?.targetActivityId]);
+    setPendingThreadId(status?.targetThreadId ?? null);
+  }, [pickerVisible, status?.targetThreadId]);
 
   // --- Connect flow ---
   const handleConnect = useCallback(async () => {
@@ -147,14 +147,14 @@ export function FitbitSettingsCard() {
   }, []);
 
   const handleSavePicker = useCallback(async () => {
-    if (!pendingActivityId) return;
-    if (pendingActivityId === status?.targetActivityId) {
+    if (!pendingThreadId) return;
+    if (pendingThreadId === status?.targetThreadId) {
       closePicker();
       return;
     }
-    await updateIntegration.mutateAsync(pendingActivityId);
+    await updateIntegration.mutateAsync(pendingThreadId);
     closePicker();
-  }, [pendingActivityId, status?.targetActivityId, updateIntegration, closePicker]);
+  }, [pendingThreadId, status?.targetThreadId, updateIntegration, closePicker]);
 
   // --- Loading state ---
   if (statusLoading) {
@@ -218,7 +218,7 @@ export function FitbitSettingsCard() {
           </View>
         ) : activeActivities.length > 0 ? (
           <Pressable onPress={openPicker} style={styles.chooseActivityButton}>
-            <Text style={styles.chooseActivityButtonText}>Choose activity</Text>
+            <Text style={styles.chooseActivityButtonText}>Choose thread</Text>
           </Pressable>
         ) : (
           <Text style={styles.emptyText}>No active activities. Create one first.</Text>
@@ -226,7 +226,7 @@ export function FitbitSettingsCard() {
       </View>
 
       {/* Sync status */}
-      {status.targetActivityId && (
+      {status.targetThreadId && (
         <View style={styles.section}>
           <View style={styles.syncRow}>
             <Text style={styles.syncText}>
@@ -308,18 +308,18 @@ export function FitbitSettingsCard() {
       >
         <Pressable style={styles.modalOverlay} onPress={closePicker}>
           <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Choose activity for Fitbit imports</Text>
+            <Text style={styles.modalTitle}>Choose thread for Fitbit imports</Text>
 
             <ScrollView style={styles.modalList} contentContainerStyle={styles.modalListContent}>
               <View style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>Activities</Text>
                 {sortedActivities.map((activity) => {
-                  const selected = pendingActivityId === activity.id;
+                  const selected = pendingThreadId === activity.id;
                   return (
                     <Pressable
                       key={activity.id}
                       style={[styles.modalRow, selected && styles.modalRowSelected]}
-                      onPress={() => setPendingActivityId(activity.id)}
+                      onPress={() => setPendingThreadId(activity.id)}
                     >
                       <Text style={[styles.modalRowText, selected && styles.modalRowTextSelected]}>
                         {activity.name}
@@ -336,10 +336,10 @@ export function FitbitSettingsCard() {
               </Pressable>
               <Pressable
                 onPress={handleSavePicker}
-                disabled={!pendingActivityId || updateIntegration.isPending}
+                disabled={!pendingThreadId || updateIntegration.isPending}
                 style={[
                   styles.modalSaveButton,
-                  (!pendingActivityId || updateIntegration.isPending) &&
+                  (!pendingThreadId || updateIntegration.isPending) &&
                     styles.modalSaveButtonDisabled,
                 ]}
               >

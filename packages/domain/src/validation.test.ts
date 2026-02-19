@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   LIMITS,
-  validateActivityName,
+  validateThreadName,
   validateCategory,
   validateObjectiveLabel,
   validateTouchpointNote,
@@ -12,20 +12,20 @@ import {
 } from "./validation.js";
 
 describe("validation", () => {
-  describe("validateActivityName", () => {
+  describe("validateThreadName", () => {
     it("accepts non-empty trimmed name within limit", () => {
-      expect(validateActivityName("  Run  ")).toEqual({ ok: true, value: "Run" });
-      expect(validateActivityName("a".repeat(LIMITS.activityName.max))).toEqual({
+      expect(validateThreadName("  Run  ")).toEqual({ ok: true, value: "Run" });
+      expect(validateThreadName("a".repeat(LIMITS.threadName.max))).toEqual({
         ok: true,
-        value: "a".repeat(LIMITS.activityName.max),
+        value: "a".repeat(LIMITS.threadName.max),
       });
     });
     it("rejects empty or whitespace-only", () => {
-      expect(validateActivityName("")).toEqual({ ok: false, error: "name must not be empty after trimming." });
-      expect(validateActivityName("   ")).toEqual({ ok: false, error: "name must not be empty after trimming." });
+      expect(validateThreadName("")).toEqual({ ok: false, error: "name must not be empty after trimming." });
+      expect(validateThreadName("   ")).toEqual({ ok: false, error: "name must not be empty after trimming." });
     });
     it("rejects over max length", () => {
-      const result = validateActivityName("a".repeat(LIMITS.activityName.max + 1));
+      const result = validateThreadName("a".repeat(LIMITS.threadName.max + 1));
       expect(result.ok).toBe(false);
       expect((result as { error: string }).error).toContain("500");
     });

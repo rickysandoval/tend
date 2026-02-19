@@ -4,20 +4,20 @@ import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { mapTouchpoint, type TouchpointRow } from "../lib/mappers.js";
 import { notFound, badRequest, handleDbError } from "../lib/errors.js";
-import { recomputeActivityLastTouched } from "../lib/recompute-last-touched.js";
+import { recomputeThreadLastTouched } from "../lib/recompute-last-touched.js";
 
 // ────────────────────────────────────────────
 // Touchpoints (Create / List / Get / Patch / Delete)
 // Only `note` and `timestamp` can be edited via PATCH.
-// `source`, `activityId`, and `objectiveId` are immutable post-creation.
-// DELETE recomputes the parent activity's last_touched_at.
+// `source`, `threadId`, and `objectiveId` are immutable post-creation.
+// DELETE recomputes the parent thread's last_touched_at.
 // ────────────────────────────────────────────
 
 export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   // ── List touchpoints ─────────────────────
   app.get<{
     Querystring: {
-      activityId?: string;
+      threadId?: string;
       since?: string;
       limit?: string;
       offset?: string;
@@ -37,8 +37,8 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
       .order("timestamp", { ascending: false })
       .range(offset, offset + limit - 1);
 
-    if (request.query.activityId) {
-      query = query.eq("activity_id", request.query.activityId);
+    if (request.query.threadId) {
+      query = query.eq("thread_id", request.query.threadId);
     }
     if (request.query.since) {
       query = query.gte("timestamp", request.query.since);
@@ -60,7 +60,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
   // ── Create touchpoint ────────────────────
   app.post<{
     Body: {
-      activityId: string;
+      threadId: string;
       timestamp: string;
       source: string;
       note?: string;
@@ -69,10 +69,10 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
     };
   }>("/touchpoints", { preHandler: [requireAuth] }, async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId, timestamp, source, note, externalId, objectiveId } = request.body;
+      const { threadId, timestamp, source, note, externalId, objectiveId } = request.body;
 
-      if (!activityId || !timestamp || !source) {
-        return reply.status(400).send(badRequest("activityId, timestamp, and source are required."));
+      if (!threadId || !timestamp || !source) {
+        return reply.status(400).send(badRequest("threadId, timestamp, and source are required."));
       }
 
       const validSources: TouchpointSource[] = ["manual", "mva", "agent", "fitbit", "objective"];
@@ -86,7 +86,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const insertData: Record<string, unknown> = {
-        activity_id: activityId,
+        thread_id: threadId,
         user_id: userId,
         timestamp,
         source,
@@ -105,11 +105,11 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         return handleDbError(error, reply);
       }
 
-      // Update the parent activity's last_touched_at if this timestamp is newer
+      // Update the parent thread's last_touched_at if this timestamp is newer
       await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .update({ last_touched_at: timestamp })
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .or(`last_touched_at.lt.${timestamp},last_touched_at.is.null`);
 
@@ -147,7 +147,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
       timestamp?: string;
       note?: string;
       source?: unknown;
-      activityId?: unknown;
+      threadId?: unknown;
       externalId?: unknown;
       objectiveId?: unknown;
     };
@@ -165,10 +165,10 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
           .status(400)
           .send(badRequest("source is immutable and cannot be changed."));
       }
-      if ("activityId" in body) {
+      if ("threadId" in body) {
         return reply
           .status(400)
-          .send(badRequest("activityId is immutable and cannot be changed."));
+          .send(badRequest("threadId is immutable and cannot be changed."));
       }
       if ("externalId" in body) {
         return reply
@@ -223,13 +223,13 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         return handleDbError(error, reply);
       }
 
-      // Update the parent activity's last_touched_at if the (possibly new) timestamp is newer
+      // Update the parent thread's last_touched_at if the (possibly new) timestamp is newer
       const finalTimestamp = (data as TouchpointRow).timestamp;
-      const activityId = (data as TouchpointRow).activity_id;
+      const threadId = (data as TouchpointRow).thread_id;
       await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .update({ last_touched_at: finalTimestamp })
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .or(`last_touched_at.lt.${finalTimestamp},last_touched_at.is.null`);
 
@@ -247,7 +247,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
 
       const { data: row, error: fetchError } = await supabaseAdmin
         .from("touchpoints")
-        .select("id, activity_id, user_id")
+        .select("id, thread_id, user_id")
         .eq("id", touchpointId)
         .eq("user_id", userId)
         .single();
@@ -266,7 +266,7 @@ export async function touchpointRoutes(app: FastifyInstance): Promise<void> {
         return handleDbError(deleteError, reply);
       }
 
-      await recomputeActivityLastTouched(row.activity_id, userId);
+      await recomputeThreadLastTouched(row.thread_id, userId);
 
       return reply.status(204).send();
     }

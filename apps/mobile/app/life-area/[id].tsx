@@ -20,12 +20,12 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
-import { formatLastTouched } from "@/lib/activity-helpers";
+import { formatLastTouched } from "@/lib/thread-helpers";
 import { useLifeArea, useLifeAreas, useUpdateLifeArea } from "@/hooks/use-life-areas";
-import { useActivities } from "@/hooks/use-activities";
+import { useThreads } from "@/hooks/use-threads";
 import { LifeAreaSettingsSheet } from "@/components/LifeAreaSettingsSheet";
 import { listTouchpoints } from "@/lib/api/touchpoints";
-import { ActivityCard } from "@/components/ActivityCard";
+import { ThreadCard } from "@/components/ThreadCard";
 import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import { activitiesToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
@@ -65,7 +65,7 @@ const RECENT_TOUCHPOINT_FETCH_LIMIT = 300;
 interface RecentTouchpoint {
   touchpoint: Touchpoint;
   activityName: string;
-  activityId: string;
+  threadId: string;
 }
 
 export default function LifeAreaDetailScreen() {
@@ -76,7 +76,7 @@ export default function LifeAreaDetailScreen() {
 
   const lifeAreaQuery = useLifeArea(lifeAreaId);
   const lifeAreasQuery = useLifeAreas();
-  const activitiesQuery = useActivities({ lifeAreaId });
+  const activitiesQuery = useThreads({ lifeAreaId });
   const updateLifeArea = useUpdateLifeArea();
 
   const lifeArea = lifeAreaQuery.data?.data;
@@ -114,13 +114,13 @@ export default function LifeAreaDetailScreen() {
   const recentTouchpoints: RecentTouchpoint[] = useMemo(() => {
     const allTouchpoints = touchpointsQuery.data?.data ?? [];
     return allTouchpoints
-      .filter((tp) => activityIds.has(tp.activityId))
+      .filter((tp) => activityIds.has(tp.threadId))
       .sort((a, b) => (b.timestamp > a.timestamp ? 1 : -1))
       .slice(0, RECENT_TOUCHPOINT_COUNT)
       .map((tp) => ({
         touchpoint: tp,
-        activityName: activityNameById.get(tp.activityId) ?? "Unknown",
-        activityId: tp.activityId,
+        activityName: activityNameById.get(tp.threadId) ?? "Unknown",
+        threadId: tp.threadId,
       }));
   }, [touchpointsQuery.data, activityIds, activityNameById]);
 
@@ -145,8 +145,8 @@ export default function LifeAreaDetailScreen() {
     cutoff.setUTCDate(cutoff.getUTCDate() - TOUCHPOINT_WEIGHT_WINDOW_DAYS);
     const cutoffIso = cutoff.toISOString();
     const touchpointsForWeight = allTouchpoints
-      .filter((tp) => activeIds.has(tp.activityId) && tp.timestamp >= cutoffIso)
-      .map((tp) => ({ activityId: tp.activityId, timestamp: tp.timestamp }));
+      .filter((tp) => activeIds.has(tp.threadId) && tp.timestamp >= cutoffIso)
+      .map((tp) => ({ threadId: tp.threadId, timestamp: tp.timestamp }));
     const weights = activitiesToWeights(
       activeActivities.map((a) => ({ id: a.id, name: a.name })),
       { touchpoints: touchpointsForWeight }
@@ -299,7 +299,7 @@ export default function LifeAreaDetailScreen() {
               Recent Activity ({recentTouchpoints.length})
             </Text>
             <View style={styles.timeline}>
-              {recentTouchpoints.map(({ touchpoint: tp, activityName, activityId: aId }) => (
+              {recentTouchpoints.map(({ touchpoint: tp, activityName, threadId: aId }) => (
                 <Pressable
                   key={tp.id}
                   style={styles.timelineEntry}
@@ -344,8 +344,8 @@ export default function LifeAreaDetailScreen() {
           <View style={styles.vizSection}>
             <LifeAreaVisualization
               items={activityVizItems}
-              onSelect={(activityId) => {
-                if (activityId) router.push(`/thread/${activityId}`);
+              onSelect={(threadId) => {
+                if (threadId) router.push(`/thread/${threadId}`);
               }}
               subtitle={`${lifeArea.name} at a glance`}
             />
@@ -385,9 +385,9 @@ export default function LifeAreaDetailScreen() {
                   </View>
 
                   {stateActivities.map((activity) => (
-                    <ActivityCard
+                    <ThreadCard
                       key={activity.id}
-                      activity={activity}
+                      thread={activity}
                       accentColor={color}
                     />
                   ))}

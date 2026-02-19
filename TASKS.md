@@ -143,6 +143,127 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 - **Possible hole – hex in URL/API:** Contract and validation should allow hex (e.g. maxLength 7 or 9 for #RRGGBB or #RRGGBBAA). Current LIMITS.lifeAreaColor.max is 50; hex fits. Validation must allow only [0-9a-fA-F] and leading # for hex branch. In P18-T03.
 - **Decision recorded:** Reuse first palette color when all 10 are used; contrast threshold and settings surface type left to implementer unless you specify.
 
+## Phase 19 - Activity → Thread naming migration
+
+**Scope:** Full migration from "Activity" to "Thread" in DB tables/columns, API paths/schemas, domain types, mobile code (variables, functions, filenames), and documentation. Aligns internal naming with user-facing "Thread" (ADR-0017).
+
+**Clarification:** Only the *internal* entity (Activity) is renamed. Do not change external/third-party terminology (e.g. Fitbit API "activity" for workout type, Fitbit endpoint/param names). Our field that points to our entity (e.g. Fitbit `targetActivityId`) does get renamed to `targetThreadId`.
+
+**Backwards compatibility:** None required. Beta, single user; migration can be required. Do not support old `/activities` paths, old DB table/column names, or old request/response field names.
+
+**Reference:** Detailed inventory and execution order in `docs/activity-to-thread-migration-plan.md`.
+
+**Pre-phase decisions (no open questions):**
+- **OpenAPI example IDs:** Change `act_123`-style example IDs to `thr_123` for consistency (P19-T01).
+- **getFitbitDisplayActivityName:** Do not rename; it refers to Fitbit's workout concept. Skip optional rename to `getFitbitDisplayWorkoutName` (P19-T02).
+- **DB index names:** Rename all indexes to use `thread`/`threads`/`thread_id` in the same migration (P19-T03) for consistency with table/column renames.
+
+### P19-T01 - OpenAPI contract: paths, tags, schemas, parameters to Thread
+
+- Status: `done`
+- Tags: `packages/contracts`
+- Depends on: none
+- Deliverables:
+  - **Paths:** `/activities` → `/threads`, `/activities/{activityId}` → `/threads/{threadId}`, `/activities/{activityId}/transitions` → `/threads/{threadId}/transitions`.
+  - **Tag:** `Activities` → `Threads`.
+  - **Schemas:** `Activity` → `Thread`, `ActivityState` → `ThreadState`, `ActivityResponse` → `ThreadResponse`, `ActivityListResponse` → `ThreadListResponse`, `CreateActivityRequest` → `CreateThreadRequest`, `UpdateActivityRequest` → `UpdateThreadRequest`, `TransitionActivityRequest` → `TransitionThreadRequest`; parameter `ActivityId` → `ThreadId`.
+  - **Properties:** All `activityId` in request/response schemas (objectives, touchpoints, path params) → `threadId`; Fitbit `targetActivityId` → `targetThreadId`.
+  - **Descriptions/examples:** Update summary and example text from "activity" to "thread" where referring to the entity; change example IDs (e.g. `act_123` → `thr_123`).
+- Acceptance criteria:
+  - `pnpm --filter @tldr/contracts validate` passes.
+  - No remaining public `Activity`/`activityId` in paths or component schemas for this entity; Fitbit target uses `targetThreadId`.
+
+### P19-T02 - Domain: types, validators, lifecycle to Thread
+
+- Status: `done`
+- Tags: `packages/domain`
+- Depends on: none
+- Deliverables:
+  - **Types:** `Activity` → `Thread`, `ActivityState` → `ThreadState`; `Objective.activityId` → `threadId`, `Touchpoint.activityId` → `threadId`.
+  - **Validation:** `LIMITS.activityName` → `LIMITS.threadName`, `validateActivityName` → `validateThreadName`.
+  - **Lifecycle:** `ACTIVITY_TRANSITIONS` → `THREAD_TRANSITIONS`, `canTransitionActivityState` → `canTransitionThreadState`, `assertValidActivityTransition` → `assertValidThreadTransition`; error message "Invalid activity transition" → "Invalid thread transition".
+  - **Do not rename** `getFitbitDisplayActivityName` in fitbit.ts — it refers to Fitbit's workout "activity", not our entity.
+- Acceptance criteria:
+  - `pnpm --filter @tldr/domain typecheck` and `pnpm --filter @tldr/domain test` pass.
+  - All domain exports use Thread/threadId naming for the core entity.
+
+### P19-T03 - DB migration: tables, enum, columns, triggers, RLS to Thread
+
+- Status: `done`
+- Tags: `apps/api`, `database`, `supabase`
+- Depends on: P19-T02 (domain types used by API; migration can be written in parallel but applied after contract/domain for consistency)
+- Deliverables:
+  - One forward-only migration: rename enum `activity_state` → `thread_state`; table `activities` → `threads`, `activity_state_transitions` → `thread_state_transitions`; columns `activity_id` → `thread_id` in objectives, touchpoints, thread_state_transitions; `fitbit_integrations.target_activity_id` → `target_thread_id`.
+  - Rename indexes to use `thread`/`threads`/`thread_id` (e.g. `idx_threads_user_state`, `idx_objectives_thread`, `idx_thread_transitions_*`). Update triggers, RLS policies, and `enforce_child_user_match()` (reference `threads`, `thread_id`; error "thread % does not exist"). Touchpoint edit trigger message for immutable `thread_id`.
+  - **Seed:** Update `seed.sql` to use `threads` table and `thread_id` columns so `db:reset` works.
+  - Document migration strategy in handoff (additive rename approach; no backwards compatibility).
+- Acceptance criteria:
+  - `pnpm --filter @tldr/api db:migrate` runs successfully on a DB that had previous migrations.
+  - All FKs, triggers, and RLS reference `threads`/`thread_id`/`thread_state`; no remaining `activities` or `activity_id` in schema.
+
+### P19-T04 - API routes, mappers, fitbit, recompute to Thread
+
+- Status: `done`
+- Tags: `apps/api`
+- Depends on: P19-T01, P19-T02, P19-T03
+- Deliverables:
+  - **Routes:** `routes/activities.ts` → `threads.ts`; register under `/threads`; path params and handlers use `threadId`/thread.
+  - **Mappers:** Map DB `thread_id` (and thread table) to API response shapes.
+  - **Recompute:** `recompute-last-touched.ts` (and any exported name) uses threads table and `thread_id`.
+  - **Fitbit:** Routes and lib use `target_thread_id`/`targetThreadId`; fitbit-sync and fitbit.ts updated.
+  - **Server:** Register `threadRoutes` instead of `activityRoutes`.
+  - **Integration tests:** activities.integration.test → threads.integration.test; all other integration tests that call `/activities` or use `activityId` updated to `/threads` and `threadId`.
+  - **Error/log messages:** Any API error or log message that mentions the entity (e.g. "activity not found") updated to "thread".
+- Acceptance criteria:
+  - `pnpm --filter @tldr/api typecheck` and `pnpm --filter @tldr/api test` pass.
+  - No references to `/activities` or `activityId` in API code or tests for our entity. Fitbit external API calls/params (e.g. workout "activity" type) remain unchanged.
+
+### P19-T05 - Mobile: API client, types, hooks to Thread
+
+- Status: `done`
+- Tags: `apps/mobile`
+- Depends on: P19-T01, P19-T02, P19-T04
+- Deliverables:
+  - **Client:** `lib/api/activities.ts` → `threads.ts`; endpoints `/threads`, `threadId` in paths/bodies.
+  - **Types:** `lib/api/types.ts` (or equivalent) re-export Thread/ThreadState from domain; response/request types renamed to Thread* and use `threadId`; align with OpenAPI.
+  - **Hooks:** `use-activities.ts` → `use-threads.ts`, `use-activity-detail.ts` → `use-thread-detail.ts`; params and return shapes use thread/threadId.
+- Acceptance criteria:
+  - Mobile typecheck passes; no remaining `activities` API or `activityId` in hooks/API layer for this entity.
+
+### P19-T06 - Mobile: components and helpers rename and content to Thread
+
+- Status: `done`
+- Tags: `apps/mobile`
+- Depends on: P19-T05
+- Deliverables:
+  - **Rename files:** EditActivitySheet → EditThreadSheet, CreateActivitySheet → CreateThreadSheet, ActivityCard → ThreadCard, ShelfActivityCard → ShelfThreadCard, QuietActivityPromptCard → QuietThreadPromptCard, CreateActivityFAB → CreateThreadFAB, ActivityTransitions → ThreadTransitions; activity-helpers → thread-helpers (and test file).
+  - **Content:** Props/variables (e.g. `activity` → `thread`, `activityId` → `threadId`) and imports updated across all components and screens that use them.
+  - **Fitbit UI:** FitbitSettingsCard, use-fitbit, use-fitbit-auto-sync, api/fitbit: `targetActivityId` → `targetThreadId`; user-facing copy "target activity" → "target thread" where applicable.
+- Acceptance criteria:
+  - All screens (thread detail, all-threads, life-area detail, shelf, overview) and FAB/sheets use new component names and thread/threadId naming; no broken imports or references.
+
+### P19-T07 - Documentation and scripts to Thread
+
+- Status: `done`
+- Tags: `docs`, `scripts`
+- Depends on: P19-T06
+- Deliverables:
+  - **DECISIONS.md:** Update ADR-0017 to state internal naming is now Thread (API, DB, domain, code).
+  - **PRODUCT_STATE.md, ARCHITECTURE.md, IMPLEMENTATION_PLAN.md:** API paths and entity name from Activity to Thread.
+  - **AGENT_HANDOFF.md:** Terminology and file paths updated.
+  - **docs/:** SlideUpSheet-ideal-pattern, prompt-align-sheets, life-area-visualization*, BottomSheet-component-plan, feedback-by-feature — EditActivitySheet/CreateActivitySheet and "activity" (entity) → EditThreadSheet/CreateThreadSheet and "thread".
+  - **.cursor/rules:** Product/UX and tech-lead agent rules: example "Activity" entity → "Thread".
+  - **scripts/capture-ux-screenshots.mjs:** URL `/activity/...` → `/thread/...` if applicable.
+- Acceptance criteria:
+  - Grep for "activity" in docs and rules finds only Fitbit/workout or generic English usage, not our entity; screenshot script uses thread route.
+
+---
+
+**Phase 19 – Evaluation**
+
+- **Order:** Contract (T01) and domain (T02) can start in parallel; DB (T03) and API (T04) depend on them; mobile (T05–T06) and docs (T07) follow. Execute T01 → T02 → T03 → T04 → T05 → T06 → T07 for a single-agent flow.
+- **Seed data:** Update `seed.sql` in the same migration or a follow-up so inserts use `threads` and `thread_id`; covered in T03 scope.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

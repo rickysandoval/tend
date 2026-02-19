@@ -12,12 +12,12 @@ import type {
 } from "./types";
 
 export interface ListObjectivesParams {
-  activityId?: string;
+  threadId?: string;
   limit?: number;
   offset?: number;
 }
 
-/** GET /objectives — list with optional activityId filter + pagination */
+/** GET /objectives — list with optional threadId filter + pagination */
 export function listObjectives(
   params?: ListObjectivesParams
 ): Promise<ObjectiveListResponse> {

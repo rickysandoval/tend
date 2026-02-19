@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel --if-present run dev",
     "lint": "pnpm -r --if-present run lint",
+    "check:ascii": "node scripts/check-ascii-punctuation.mjs",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "test:e2e": "pnpm -r --if-present run test:e2e",

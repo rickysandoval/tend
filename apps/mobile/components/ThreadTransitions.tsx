@@ -25,7 +25,7 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import type { ComponentProps } from "react";
 
 import Colors from "@/constants/Colors";
-import { useTransitionActivity } from "@/hooks/use-activities";
+import { useTransitionThread } from "@/hooks/use-threads";
 import type { Activity, ActivityState } from "@/lib/api/types";
 
 // --- Transition definitions ---
@@ -104,23 +104,23 @@ const TRANSITION_MAP: Record<ActivityState, TransitionOption[]> = {
 
 // --- Props ---
 
-interface ActivityTransitionsProps {
-  activity: Activity;
+interface ThreadTransitionsProps {
+  thread: Activity;
 }
 
-export function ActivityTransitions({ activity }: ActivityTransitionsProps) {
-  const transitionMutation = useTransitionActivity();
+export function ThreadTransitions({ thread }: ThreadTransitionsProps) {
+  const transitionMutation = useTransitionThread();
 
-  const transitions = TRANSITION_MAP[activity.state] ?? [];
+  const transitions = TRANSITION_MAP[thread.state] ?? [];
 
   const handleTransition = useCallback(
     (toState: ActivityState) => {
       transitionMutation.mutate({
-        id: activity.id,
+        id: thread.id,
         body: { toState },
       });
     },
-    [activity.id, transitionMutation]
+    [thread.id, transitionMutation]
   );
 
   if (transitions.length === 0) return null;

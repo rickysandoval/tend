@@ -1,36 +1,36 @@
 /**
- * Pure helper functions for activity categorization.
+ * Pure helper functions for thread categorization.
  * No UI or side effects — used by hooks and components.
  */
 
-import type { Activity } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 
-export interface CategorizedActivities {
+export interface CategorizedThreads {
   recentlyActive: Activity[];
   gentlyInactive: Activity[];
 }
 
 /**
- * Categorize active activities into "recently active" and "gently inactive."
+ * Categorize active threads into "recently active" and "gently inactive."
  *
- * An activity is "gently inactive" if it hasn't been touched within its
- * gentle interval. Activities with no explicit interval ("No nudges")
+ * A thread is "gently inactive" if it hasn't been touched within its
+ * gentle interval. Threads with no explicit interval ("No nudges")
  * are never considered gently inactive.
  *
  * Baseline date: `(lastTouchedAt ?? createdAt)`.
  */
-export function categorizeActiveActivities(
-  activities: Activity[],
+export function categorizeActiveThreads(
+  threads: Activity[],
   now: Date = new Date()
-): CategorizedActivities {
+): CategorizedThreads {
   const recentlyActive: Activity[] = [];
   const gentlyInactive: Activity[] = [];
 
-  for (const activity of activities) {
-    if (isGentlyInactive(activity, now)) {
-      gentlyInactive.push(activity);
+  for (const thread of threads) {
+    if (isGentlyInactive(thread, now)) {
+      gentlyInactive.push(thread);
     } else {
-      recentlyActive.push(activity);
+      recentlyActive.push(thread);
     }
   }
 
@@ -38,7 +38,7 @@ export function categorizeActiveActivities(
 }
 
 /**
- * Check if an activity is "gently inactive" — hasn't been touched
+ * Check if a thread is "gently inactive" — hasn't been touched
  * within its gentle interval.
  *
  * Rules:
@@ -46,17 +46,17 @@ export function categorizeActiveActivities(
  *   - Otherwise compare `(lastTouchedAt ?? createdAt)` against the interval
  */
 export function isGentlyInactive(
-  activity: Activity,
+  thread: Activity,
   now: Date = new Date()
 ): boolean {
   // "No nudges" — user opted out of quiet reminders
-  const intervalDays = activity.gentleIntervalDays;
+  const intervalDays = thread.gentleIntervalDays;
   if (intervalDays == null) {
     return false;
   }
 
   // Use lastTouchedAt if available, otherwise fall back to createdAt
-  const baseline = activity.lastTouchedAt ?? activity.createdAt;
+  const baseline = thread.lastTouchedAt ?? thread.createdAt;
   const baselineDate = new Date(baseline);
   const thresholdMs = intervalDays * 24 * 60 * 60 * 1000;
 
@@ -64,7 +64,7 @@ export function isGentlyInactive(
 }
 
 /**
- * Format a relative time description for when an activity was last touched.
+ * Format a relative time description for when a thread was last touched.
  * Returns a calm, non-punitive description.
  */
 export function formatLastTouched(
@@ -98,7 +98,7 @@ export function formatLastTouched(
 
 /**
  * Human-readable label for nudge/reminder interval (gentle interval).
- * Matches the labels used in Edit Activity / reminder settings.
+ * Matches the labels used in Edit Thread / reminder settings.
  */
 export function formatGentleIntervalLabel(days: number | undefined): string {
   if (days === undefined || days === null) return "No nudges";

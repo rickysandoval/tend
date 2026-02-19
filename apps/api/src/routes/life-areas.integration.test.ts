@@ -316,7 +316,7 @@ describe("life-areas endpoints", () => {
   });
 
   // ── ACTIVITY INTEGRATION ─────────────────
-  it("creates an activity with lifeAreaId", async () => {
+  it("creates a thread with lifeAreaId", async () => {
     // Create area
     const areaRes = await app.inject({
       method: "POST",
@@ -326,10 +326,10 @@ describe("life-areas endpoints", () => {
     });
     const areaId = areaRes.json().data.id;
 
-    // Create activity with lifeAreaId
+    // Create thread with lifeAreaId
     const actRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Painting", state: "active", lifeAreaId: areaId },
     });
@@ -338,7 +338,7 @@ describe("life-areas endpoints", () => {
     expect(actRes.json().data.lifeAreaId).toBe(areaId);
   });
 
-  it("filters activities by lifeAreaId", async () => {
+  it("filters threads by lifeAreaId", async () => {
     // Create area
     const areaRes = await app.inject({
       method: "POST",
@@ -348,18 +348,18 @@ describe("life-areas endpoints", () => {
     });
     const areaId = areaRes.json().data.id;
 
-    // Create activity with area
+    // Create thread with area
     await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Running", state: "active", lifeAreaId: areaId },
     });
 
-    // Create activity without area
+    // Create thread without area
     await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Cooking", state: "active" },
     });
@@ -367,13 +367,13 @@ describe("life-areas endpoints", () => {
     // Filter by area
     const res = await app.inject({
       method: "GET",
-      url: `/activities?lifeAreaId=${areaId}`,
+      url: `/threads?lifeAreaId=${areaId}`,
       headers: authHeader,
     });
 
     expect(res.statusCode).toBe(200);
-    const activities = res.json().data;
-    expect(activities.length).toBeGreaterThanOrEqual(1);
-    expect(activities.every((a: { lifeAreaId: string }) => a.lifeAreaId === areaId)).toBe(true);
+    const threads = res.json().data;
+    expect(threads.length).toBeGreaterThanOrEqual(1);
+    expect(threads.every((t: { lifeAreaId: string }) => t.lifeAreaId === areaId)).toBe(true);
   });
 });

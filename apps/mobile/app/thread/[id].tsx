@@ -17,7 +17,7 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
 import { useLifeAreas } from "@/hooks/use-life-areas";
-import { useActivityDetail } from "@/hooks/use-activity-detail";
+import { useThreadDetail } from "@/hooks/use-thread-detail";
 import { useFitbitStatus, useFitbitSync } from "@/hooks/use-fitbit";
 import {
   useCreateObjective,
@@ -27,15 +27,15 @@ import {
 import { useCreateTouchpoint, useUpdateTouchpoint, useDeleteTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
-import { EditActivitySheet } from "@/components/EditActivitySheet";
+import { EditThreadSheet } from "@/components/EditThreadSheet";
 import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
 import { ArchivedObjectivesSheet } from "@/components/ArchivedObjectivesSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import { AddTouchpointForm } from "@/components/AddTouchpointForm";
-import type { ActivityState, ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
+import type { ThreadState, ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
 
-const STATE_BADGE_COLORS: Record<ActivityState, string> = {
+const STATE_BADGE_COLORS: Record<ThreadState, string> = {
   active: Colors.light.statusActive,
   idea: Colors.light.statusIdea,
   completed: Colors.light.statusCompleted,
@@ -55,8 +55,8 @@ const STATE_BADGE_COLORS: Record<ActivityState, string> = {
  */
 export default function ThreadDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const activityId = id ?? "";
-  const vm = useActivityDetail(activityId);
+  const threadId = id ?? "";
+  const vm = useThreadDetail(threadId);
 
   const createObjective = useCreateObjective();
   const updateObjective = useUpdateObjective();
@@ -89,7 +89,7 @@ export default function ThreadDetailScreen() {
     (body: { timestamp?: string; note?: string }) => {
       if (!editingTouchpoint) return;
       updateTouchpointMutation.mutate(
-        { id: editingTouchpoint.id, activityId, body },
+        { id: editingTouchpoint.id, threadId, body },
         {
           onSuccess: () => {
             setEditingTouchpoint(null);
@@ -97,17 +97,17 @@ export default function ThreadDetailScreen() {
         }
       );
     },
-    [editingTouchpoint, activityId, updateTouchpointMutation]
+    [editingTouchpoint, threadId, updateTouchpointMutation]
   );
 
   const handleTouchpointDelete = useCallback(
     (touchpointId: string) => {
       deleteTouchpointMutation.mutate(
-        { id: touchpointId, activityId },
+        { id: touchpointId, threadId },
         { onSuccess: () => setEditingTouchpoint(null) }
       );
     },
-    [activityId, deleteTouchpointMutation]
+    [threadId, deleteTouchpointMutation]
   );
 
   const isMutating =
@@ -119,7 +119,7 @@ export default function ThreadDetailScreen() {
   const handleObjectiveTransition = (objectiveId: string, toStatus: ObjectiveStatus) => {
     updateObjective.mutate({
       id: objectiveId,
-      activityId,
+      threadId,
       body: { status: toStatus },
     });
   };
@@ -127,7 +127,7 @@ export default function ThreadDetailScreen() {
   const handleAddObjective = (label: string) => {
     createObjective.mutate(
       {
-        activityId,
+        threadId,
         label,
       },
       { onSuccess: () => setShowObjectiveAddForm(false) }
@@ -136,20 +136,20 @@ export default function ThreadDetailScreen() {
 
   const handleUpdateObjectiveLabel = useCallback(
     (objectiveId: string, label: string) => {
-      updateObjective.mutate({ id: objectiveId, activityId, body: { label } });
+      updateObjective.mutate({ id: objectiveId, threadId, body: { label } });
     },
-    [activityId, updateObjective]
+    [threadId, updateObjective]
   );
 
   const handleArchiveObjective = useCallback(
     (objective: Objective) => {
       updateObjective.mutate({
         id: objective.id,
-        activityId,
+        threadId,
         body: { status: "archived" },
       });
     },
-    [activityId, updateObjective]
+    [threadId, updateObjective]
   );
 
   const handleDeleteObjective = useCallback(
@@ -158,7 +158,7 @@ export default function ThreadDetailScreen() {
         "Delete this objective? This can't be undone.";
       if (Platform.OS === "web") {
         if (confirm(msg)) {
-          deleteObjectiveMutation.mutate({ id: objective.id, activityId });
+          deleteObjectiveMutation.mutate({ id: objective.id, threadId });
         }
         return;
       }
@@ -168,11 +168,11 @@ export default function ThreadDetailScreen() {
           text: "Delete",
           style: "destructive",
           onPress: () =>
-            deleteObjectiveMutation.mutate({ id: objective.id, activityId }),
+            deleteObjectiveMutation.mutate({ id: objective.id, threadId }),
         },
       ]);
     },
-    [activityId, deleteObjectiveMutation]
+    [threadId, deleteObjectiveMutation]
   );
 
   const handleBatchArchiveCompleted = useCallback(() => {
@@ -180,11 +180,11 @@ export default function ThreadDetailScreen() {
     objectives.completed.forEach((obj) => {
       updateObjective.mutate({
         id: obj.id,
-        activityId,
+        threadId,
         body: { status: "archived" },
       });
     });
-  }, [activityId, updateObjective, vm.objectives]);
+  }, [threadId, updateObjective, vm.objectives]);
 
   const handleOpenArchived = useCallback(() => {
     setShowArchivedSheet(true);
@@ -192,7 +192,7 @@ export default function ThreadDetailScreen() {
 
   const handleAddTouchpoint = (note: string | undefined) => {
     createTouchpoint.mutate({
-      activityId,
+      threadId,
       timestamp: new Date().toISOString(),
       note,
       source: note === undefined ? "mva" : "manual",
@@ -208,7 +208,7 @@ export default function ThreadDetailScreen() {
     );
   }
 
-  if (vm.isError || !vm.activity) {
+  if (vm.isError || !vm.thread) {
     return (
       <>
         <Stack.Screen options={{ title: "Thread" }} />
@@ -217,11 +217,11 @@ export default function ThreadDetailScreen() {
     );
   }
 
-  const { activity, objectives, objectiveSummary, touchpoints, daysSinceLastTouch, isOverdue, stateLabel } = vm;
+  const { thread, objectives, objectiveSummary, touchpoints, daysSinceLastTouch, isOverdue, stateLabel } = vm;
 
   // Resolve life area metadata
-  const lifeArea = activity.lifeAreaId
-    ? lifeAreas.find((la) => la.id === activity.lifeAreaId)
+  const lifeArea = thread.lifeAreaId
+    ? lifeAreas.find((la) => la.id === thread.lifeAreaId)
     : undefined;
   const lifeAreaColor = lifeArea ? resolveLifeAreaColor(lifeArea) : null;
   const lifeAreaName = lifeArea?.name;
@@ -253,7 +253,7 @@ export default function ThreadDetailScreen() {
     <>
       <Stack.Screen
         options={{
-          title: activity.name,
+          title: thread.name,
           headerRight: () => (
             <Pressable
               onPress={openAdminSheet}
@@ -273,8 +273,8 @@ export default function ThreadDetailScreen() {
       />
 
       {/* Admin bottom sheet */}
-      <EditActivitySheet
-        activity={activity}
+      <EditThreadSheet
+        thread={thread}
         visible={showAdminSheet}
         onClose={closeAdminSheet}
       />
@@ -296,7 +296,7 @@ export default function ThreadDetailScreen() {
         visible={showArchivedSheet}
         onClose={() => setShowArchivedSheet(false)}
         onReopen={(id) => {
-          updateObjective.mutate({ id, activityId, body: { status: "open" } });
+          updateObjective.mutate({ id, threadId, body: { status: "open" } });
         }}
         onEdit={() => {
           setShowArchivedSheet(false);
@@ -333,7 +333,7 @@ export default function ThreadDetailScreen() {
             lifeAreaColor && { borderLeftColor: lifeAreaColor.accent },
           ]}
         >
-          <Text style={styles.heroName}>{activity.name}</Text>
+          <Text style={styles.heroName}>{thread.name}</Text>
 
           <View style={styles.heroMeta}>
             {/* Life area badge */}
@@ -361,7 +361,7 @@ export default function ThreadDetailScreen() {
                 styles.stateBadge,
                 {
                   backgroundColor:
-                    STATE_BADGE_COLORS[activity.state ?? "active"],
+                    STATE_BADGE_COLORS[thread.state ?? "active"],
                 },
                 isOverdue && styles.stateBadgeOverdue,
               ]}
@@ -374,7 +374,7 @@ export default function ThreadDetailScreen() {
 
           {/* Fitbit connection badge — only shown when this thread is the Fitbit target */}
           {fitbitStatus.data?.connected &&
-            fitbitStatus.data?.targetActivityId === activity.id && (
+            fitbitStatus.data?.targetThreadId === thread.id && (
               <View style={styles.fitbitRow}>
                 <View style={styles.fitbitBadge}>
                   <Text style={styles.fitbitBadgeText}>Fitbit connected</Text>

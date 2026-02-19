@@ -32,7 +32,7 @@ export function useFitbitAutoSync() {
       try {
         // Check if Fitbit is connected and configured
         const status = await getFitbitStatus();
-        if (!status.connected || !status.targetActivityId) return;
+        if (!status.connected || !status.targetThreadId) return;
 
         // Trigger sync silently
         await syncFitbit();

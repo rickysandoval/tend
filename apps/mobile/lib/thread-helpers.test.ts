@@ -1,10 +1,10 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import type { Activity } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 import {
   formatLastTouched,
   isGentlyInactive,
-  categorizeActiveActivities,
-} from "./activity-helpers";
+  categorizeActiveThreads,
+} from "./thread-helpers";
 
 // ─── Test Helpers ─────────────────────────────────
 
@@ -33,7 +33,6 @@ describe("formatLastTouched", () => {
   });
 
   it("returns 'Today' for a touch earlier today", () => {
-    // Pin "now" to 2026-02-11 at 3pm
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 1, 11, 15, 0, 0));
 
@@ -41,7 +40,6 @@ describe("formatLastTouched", () => {
   });
 
   it("returns 'Yesterday' for a touch yesterday — even if < 24h ago", () => {
-    // Pin "now" to 2026-02-11 at 8am — yesterday 11pm is only 9 hours ago
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 1, 11, 8, 0, 0));
 
@@ -49,7 +47,6 @@ describe("formatLastTouched", () => {
   });
 
   it("returns 'Yesterday' for a touch yesterday — even if > 24h ago", () => {
-    // Pin "now" to 2026-02-11 at 11pm — yesterday 6am is 41 hours ago
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 1, 11, 23, 0, 0));
 
@@ -57,7 +54,6 @@ describe("formatLastTouched", () => {
   });
 
   it("does NOT say 'Today' for yesterday 11pm when now is today 1am", () => {
-    // This was the original bug: < 24h elapsed but different calendar day
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 1, 11, 1, 0, 0));
 
@@ -113,13 +109,12 @@ describe("isGentlyInactive", () => {
   it("returns false when gentleIntervalDays is null (No nudges)", () => {
     const activity = makeActivity({
       lastTouchedAt: "2026-01-01T00:00:00Z",
-      gentleIntervalDays: undefined, // null from API coerces to undefined
+      gentleIntervalDays: undefined,
     });
     expect(isGentlyInactive(activity, now)).toBe(false);
   });
 
   it("uses createdAt as baseline when lastTouchedAt is undefined", () => {
-    // Created 3 days ago, interval 7 → not quiet yet
     const activity = makeActivity({
       lastTouchedAt: undefined,
       createdAt: "2026-02-08T12:00:00Z",
@@ -129,7 +124,6 @@ describe("isGentlyInactive", () => {
   });
 
   it("returns true when createdAt exceeds interval and no touchpoints", () => {
-    // Created 10 days ago, interval 7, no touchpoints → quiet
     const activity = makeActivity({
       lastTouchedAt: undefined,
       createdAt: "2026-02-01T12:00:00Z",
@@ -140,7 +134,7 @@ describe("isGentlyInactive", () => {
 
   it("returns false when touched within explicit interval", () => {
     const activity = makeActivity({
-      lastTouchedAt: "2026-02-06T12:00:00Z", // 5 days ago
+      lastTouchedAt: "2026-02-06T12:00:00Z",
       gentleIntervalDays: 7,
     });
     expect(isGentlyInactive(activity, now)).toBe(false);
@@ -148,7 +142,7 @@ describe("isGentlyInactive", () => {
 
   it("returns true when touched beyond explicit interval", () => {
     const activity = makeActivity({
-      lastTouchedAt: "2026-02-01T12:00:00Z", // 10 days ago
+      lastTouchedAt: "2026-02-01T12:00:00Z",
       gentleIntervalDays: 7,
     });
     expect(isGentlyInactive(activity, now)).toBe(true);
@@ -156,7 +150,7 @@ describe("isGentlyInactive", () => {
 
   it("respects custom gentleIntervalDays", () => {
     const activity = makeActivity({
-      lastTouchedAt: "2026-02-06T12:00:00Z", // 5 days ago
+      lastTouchedAt: "2026-02-06T12:00:00Z",
       gentleIntervalDays: 3,
     });
     expect(isGentlyInactive(activity, now)).toBe(true);
@@ -164,14 +158,13 @@ describe("isGentlyInactive", () => {
 
   it("respects long gentleIntervalDays (30 days)", () => {
     const activity = makeActivity({
-      lastTouchedAt: "2026-01-20T12:00:00Z", // 22 days ago
+      lastTouchedAt: "2026-01-20T12:00:00Z",
       gentleIntervalDays: 30,
     });
     expect(isGentlyInactive(activity, now)).toBe(false);
   });
 
   it("returns false when touched exactly at the threshold boundary", () => {
-    // 7 days ago exactly — not > threshold, so recently active
     const activity = makeActivity({
       lastTouchedAt: "2026-02-04T12:00:00Z",
       gentleIntervalDays: 7,
@@ -181,20 +174,20 @@ describe("isGentlyInactive", () => {
 
   it("returns true when touched just past the threshold", () => {
     const activity = makeActivity({
-      lastTouchedAt: "2026-02-04T11:59:59Z", // 7 days + 1 second ago
+      lastTouchedAt: "2026-02-04T11:59:59Z",
       gentleIntervalDays: 7,
     });
     expect(isGentlyInactive(activity, now)).toBe(true);
   });
 });
 
-// ─── categorizeActiveActivities ───────────────────
+// ─── categorizeActiveThreads ───────────────────
 
-describe("categorizeActiveActivities", () => {
+describe("categorizeActiveThreads", () => {
   const now = new Date("2026-02-11T12:00:00Z");
 
   it("returns empty arrays for empty input", () => {
-    const result = categorizeActiveActivities([], now);
+    const result = categorizeActiveThreads([], now);
     expect(result.recentlyActive).toEqual([]);
     expect(result.gentlyInactive).toEqual([]);
   });
@@ -210,13 +203,12 @@ describe("categorizeActiveActivities", () => {
       lastTouchedAt: "2026-02-01T12:00:00Z",
       gentleIntervalDays: 7,
     });
-    // No interval set → "No nudges" → never quiet
     const neverTouched = makeActivity({
       id: "never",
       lastTouchedAt: undefined,
     });
 
-    const result = categorizeActiveActivities(
+    const result = categorizeActiveThreads(
       [recent, inactive, neverTouched],
       now
     );
@@ -228,14 +220,13 @@ describe("categorizeActiveActivities", () => {
     expect(result.gentlyInactive.map((a) => a.id)).toEqual(["inactive"]);
   });
 
-  it("treats activities with no interval as never quiet", () => {
+  it("treats threads with no interval as never quiet", () => {
     const old = makeActivity({
       id: "old-no-interval",
       lastTouchedAt: "2025-01-01T00:00:00Z",
-      // gentleIntervalDays: undefined → No nudges
     });
 
-    const result = categorizeActiveActivities([old], now);
+    const result = categorizeActiveThreads([old], now);
 
     expect(result.recentlyActive.map((a) => a.id)).toEqual([
       "old-no-interval",

@@ -17,7 +17,7 @@ import Colors, { LifeAreaColors } from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
-import { isGentlyInactive } from "@/lib/activity-helpers";
+import { isGentlyInactive } from "@/lib/thread-helpers";
 import type { Activity, LifeArea } from "@/lib/api/types";
 
 interface WhatsNextSectionProps {

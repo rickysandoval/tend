@@ -44,7 +44,7 @@ Every feature idea must pass: **"Would this make me feel guilty for not using th
 
 ### Design Values
 - **Calm over urgent.** The app should feel like opening a journal, not a to-do list.
-- **Presence over progress.** Touching an activity IS the value — not completing objectives.
+- **Presence over progress.** Touching a thread IS the value — not completing objectives.
 - **Optional depth.** Surface is simple; detail is available for those who want it.
 - **Gentle reconnection.** The app helps you pick up where you left off, not where you "should" be.
 - **Honest emptiness.** Empty states are welcoming, not guilt-inducing. "Nothing here yet" > "You haven't done anything."
@@ -114,7 +114,7 @@ Refer to `PRODUCT_STATE.md` for the full current state. Key highlights:
 
 - **Overview screen**: Shows active activities split into "Recently Active" and "Ready to Reconnect" sections, plus upcoming Google Calendar events
 - **Shelf screen**: Shows idea/shelved activities with promote-to-active and quick-touch actions
-- **Activity Detail**: Full view with objectives (add/complete/archive), touchpoint timeline, and quick-add form
+- **Thread Detail**: Full view with objectives (add/complete/archive), touchpoint timeline, and quick-add form
 - **MVA prompts**: Gentle, dismissable prompts on the overview for gently inactive activities
 - **Optimistic updates**: Mutations update UI immediately with rollback on failure
 - **Calendar integration**: Google Calendar OAuth with upcoming week events
@@ -124,10 +124,10 @@ Refer to `PRODUCT_STATE.md` for the full current state. Key highlights:
 
 These are known gaps from the PRD that haven't been built:
 
-- **Create Activity flow** — No UI for creating new activities (only API exists)
-- **Edit Activity** — No UI for editing activity name/category/interval
-- **Delete Activity** — No UI for deleting activities
-- **Activity state transitions from Detail** — Can't archive/complete/shelve from detail screen
+- **Create Thread flow** — No UI for creating new threads (only API exists)
+- **Edit Thread** — No UI for editing thread name/category/interval
+- **Delete Thread** — No UI for deleting threads
+- **Thread state transitions from Detail** — Can't archive/complete/shelve from detail screen
 - **Search or filter** — No way to find activities by name or category
 - **Settings screen** — No user preferences or configuration
 - **Dark mode** — Color tokens exist but only light mode is implemented
@@ -136,8 +136,8 @@ These are known gaps from the PRD that haven't been built:
 - **Multi-device sync** — Designed for but not implemented
 - **Onboarding** — No first-run experience beyond the empty state
 - **Google Calendar OAuth UI** — No mobile UI for connecting Google Calendar
-- **Data export** — No way to export activity history
-- **Activity categories** — Categories exist in data but no UI for managing them
+- **Data export** — No way to export thread history
+- **Thread categories** — Categories exist in data but no UI for managing them
 
 ## Conversation Style
 
@@ -155,7 +155,7 @@ You don't write code, but you understand the system's constraints:
 - **Backend**: Fastify + Supabase (Postgres). Adding new entities requires migrations + API routes + OpenAPI updates.
 - **Frontend**: React Native + Expo. Runs on Android, Web, and iOS. File-based routing via Expo Router.
 - **Data flow**: TanStack Query for fetching/caching. Optimistic updates already in place.
-- **Domain logic**: Pure TypeScript in `packages/domain`. State machines for activity/objective lifecycles.
+- **Domain logic**: Pure TypeScript in `packages/domain`. State machines for thread/objective lifecycles.
 - **API contract**: OpenAPI spec is the source of truth. All endpoints must be documented there first.
 - **Auth**: Supabase JWT. Google OAuth for calendar. Dev-only auth bypass for local testing.
 

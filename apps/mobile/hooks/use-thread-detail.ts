@@ -1,24 +1,16 @@
 /**
- * Activity Detail composition hook.
+ * Thread Detail composition hook.
  *
- * Combines activity, objectives, and touchpoints into a single
+ * Combines thread, objectives, and touchpoints into a single
  * typed view-model for the detail screen. All derived values are
  * computed from canonical query data — no duplicated state mirrors.
- *
- * The hook returns:
- *  - The activity entity
- *  - Objectives split by status (open / completed / archived)
- *  - Objective summary counts
- *  - Touchpoints in reverse-chronological order
- *  - Derived flags: isOverdue, daysSinceLastTouch, stateLabel
- *  - Aggregate loading/error states across all three queries
  */
 
 import { useMemo } from "react";
-import { useActivity } from "./use-activities";
+import { useThread } from "./use-threads";
 import { useObjectives } from "./use-objectives";
 import { useTouchpoints } from "./use-touchpoints";
-import type { Activity, Objective, Touchpoint, ObjectiveStatus } from "@/lib/api/types";
+import type { Thread, Objective, Touchpoint, ObjectiveStatus } from "@/lib/api/types";
 
 // --- View-model types ---
 
@@ -35,9 +27,9 @@ export interface ObjectivesByStatus {
   archived: Objective[];
 }
 
-export interface ActivityDetailViewModel {
-  /** The activity entity, or undefined while loading. */
-  activity: Activity | undefined;
+export interface ThreadDetailViewModel {
+  /** The thread entity, or undefined while loading. */
+  thread: Thread | undefined;
 
   /** Objectives grouped by status. */
   objectives: ObjectivesByStatus;
@@ -48,10 +40,10 @@ export interface ActivityDetailViewModel {
   /** Touchpoints in reverse-chronological order (newest first). */
   touchpoints: Touchpoint[];
 
-  /** Number of days since the activity was last touched, or undefined if never touched. */
+  /** Number of days since the thread was last touched, or undefined if never touched. */
   daysSinceLastTouch: number | undefined;
 
-  /** Whether the activity has exceeded its gentle interval. */
+  /** Whether the thread has exceeded its gentle interval. */
   isOverdue: boolean;
 
   /** Human-readable state label for badge display. */
@@ -64,7 +56,7 @@ export interface ActivityDetailViewModel {
 
   /** Individual query states for granular UI control. */
   queries: {
-    activity: { isLoading: boolean; isError: boolean; error: Error | null };
+    thread: { isLoading: boolean; isError: boolean; error: Error | null };
     objectives: { isLoading: boolean; isError: boolean; error: Error | null };
     touchpoints: { isLoading: boolean; isError: boolean; error: Error | null };
   };
@@ -125,23 +117,22 @@ function sortTouchpointsDesc(touchpoints: Touchpoint[]): Touchpoint[] {
 
 // --- Composition hook ---
 
-export function useActivityDetail(activityId: string): ActivityDetailViewModel {
-  const activityQuery = useActivity(activityId);
-  const objectivesQuery = useObjectives(activityId);
-  const touchpointsQuery = useTouchpoints(activityId);
+export function useThreadDetail(threadId: string): ThreadDetailViewModel {
+  const threadQuery = useThread(threadId);
+  const objectivesQuery = useObjectives(threadId);
+  const touchpointsQuery = useTouchpoints(threadId);
 
-  const activity = activityQuery.data?.data;
+  const thread = threadQuery.data?.data;
   const rawObjectives = objectivesQuery.data?.data ?? [];
   const rawTouchpoints = touchpointsQuery.data?.data ?? [];
 
-  // Derive all computed values in a single memoized pass
   const derived = useMemo(() => {
     const objectivesByStatus = groupObjectivesByStatus(rawObjectives);
     const objectiveSummary = computeObjectiveSummary(objectivesByStatus);
     const touchpoints = sortTouchpointsDesc(rawTouchpoints);
-    const daysSinceLastTouch = computeDaysSinceLastTouch(activity?.lastTouchedAt);
-    const isOverdue = computeIsOverdue(daysSinceLastTouch, activity?.gentleIntervalDays);
-    const stateLabel = STATE_LABELS[activity?.state ?? ""] ?? "Unknown";
+    const daysSinceLastTouch = computeDaysSinceLastTouch(thread?.lastTouchedAt);
+    const isOverdue = computeIsOverdue(daysSinceLastTouch, thread?.gentleIntervalDays);
+    const stateLabel = STATE_LABELS[thread?.state ?? ""] ?? "Unknown";
 
     return {
       objectives: objectivesByStatus,
@@ -151,27 +142,26 @@ export function useActivityDetail(activityId: string): ActivityDetailViewModel {
       isOverdue,
       stateLabel,
     };
-  }, [rawObjectives, rawTouchpoints, activity?.lastTouchedAt, activity?.gentleIntervalDays, activity?.state]);
+  }, [rawObjectives, rawTouchpoints, thread?.lastTouchedAt, thread?.gentleIntervalDays, thread?.state]);
 
-  // Aggregate loading/error across all queries
   const isLoading =
-    activityQuery.isLoading || objectivesQuery.isLoading || touchpointsQuery.isLoading;
+    threadQuery.isLoading || objectivesQuery.isLoading || touchpointsQuery.isLoading;
   const isError =
-    activityQuery.isError || objectivesQuery.isError || touchpointsQuery.isError;
+    threadQuery.isError || objectivesQuery.isError || touchpointsQuery.isError;
   const error =
-    activityQuery.error ?? objectivesQuery.error ?? touchpointsQuery.error ?? null;
+    threadQuery.error ?? objectivesQuery.error ?? touchpointsQuery.error ?? null;
 
   return {
-    activity,
+    thread,
     ...derived,
     isLoading,
     isError,
     error,
     queries: {
-      activity: {
-        isLoading: activityQuery.isLoading,
-        isError: activityQuery.isError,
-        error: activityQuery.error,
+      thread: {
+        isLoading: threadQuery.isLoading,
+        isError: threadQuery.isError,
+        error: threadQuery.error,
       },
       objectives: {
         isLoading: objectivesQuery.isLoading,

@@ -12,21 +12,21 @@ import type {
 } from "./types";
 
 export interface ListTouchpointsParams {
-  activityId?: string;
+  threadId?: string;
   /** Only touchpoints with timestamp >= since (ISO). Used e.g. for last N days. */
   since?: string;
   limit?: number;
   offset?: number;
 }
 
-/** GET /touchpoints — list touchpoints (optionally filtered by activity or time window). */
+/** GET /touchpoints — list touchpoints (optionally filtered by thread or time window). */
 export function listTouchpoints(
   params?: ListTouchpointsParams | string
 ): Promise<TouchpointListResponse> {
   const resolved =
-    typeof params === "string" ? { activityId: params } : params ?? {};
+    typeof params === "string" ? { threadId: params } : params ?? {};
   const query: Record<string, string | number> = {};
-  if (resolved.activityId) query.activityId = resolved.activityId;
+  if (resolved.threadId) query.threadId = resolved.threadId;
   if (resolved.since) query.since = resolved.since;
   if (resolved.limit != null) query.limit = resolved.limit;
   if (resolved.offset != null) query.offset = resolved.offset;
@@ -61,7 +61,7 @@ export function updateTouchpoint(
   });
 }
 
-/** DELETE /touchpoints/:id — remove touchpoint. Activity lastTouchedAt is recomputed server-side. */
+/** DELETE /touchpoints/:id — remove touchpoint. Thread lastTouchedAt is recomputed server-side. */
 export function deleteTouchpoint(id: string): Promise<void> {
   return apiFetch<void>(`/touchpoints/${id}`, { method: "DELETE" });
 }

@@ -120,7 +120,7 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
 
       const { data, error } = await supabaseAdmin
         .from("fitbit_integrations")
-        .select("target_activity_id, last_synced_at")
+        .select("target_thread_id, last_synced_at")
         .eq("user_id", userId)
         .single();
 
@@ -128,9 +128,9 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(404).send(notFound("Fitbit integration"));
       }
 
-      const row = data as { target_activity_id: string; last_synced_at: string | null };
+      const row = data as { target_thread_id: string; last_synced_at: string | null };
       const result: Record<string, unknown> = {
-        targetActivityId: row.target_activity_id,
+        targetThreadId: row.target_thread_id,
       };
       if (row.last_synced_at) result.lastSyncedAt = row.last_synced_at;
 
@@ -139,15 +139,15 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // ── PUT /fitbit/integration ──────────────
-  app.put<{ Body: { targetActivityId?: string } }>(
+  app.put<{ Body: { targetThreadId?: string } }>(
     "/fitbit/integration",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { targetActivityId } = request.body ?? {};
+      const { targetThreadId } = request.body ?? {};
 
-      if (!targetActivityId) {
-        return reply.status(400).send(badRequest("targetActivityId is required."));
+      if (!targetThreadId) {
+        return reply.status(400).send(badRequest("targetThreadId is required."));
       }
 
       // Verify Fitbit is connected
@@ -161,21 +161,21 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(404).send(notFound("Fitbit connection"));
       }
 
-      // Verify the activity exists, belongs to the user, and is active
-      const { data: activityData } = await supabaseAdmin
-        .from("activities")
+      // Verify the thread exists, belongs to the user, and is active
+      const { data: threadData } = await supabaseAdmin
+        .from("threads")
         .select("id, state")
-        .eq("id", targetActivityId)
+        .eq("id", targetThreadId)
         .eq("user_id", userId)
         .single();
 
-      if (!activityData) {
-        return reply.status(400).send(badRequest("Activity not found or does not belong to you."));
+      if (!threadData) {
+        return reply.status(400).send(badRequest("Thread not found or does not belong to you."));
       }
 
-      const activity = activityData as { id: string; state: string };
-      if (activity.state !== "active") {
-        return reply.status(400).send(badRequest("Target activity must be in 'active' state."));
+      const thread = threadData as { id: string; state: string };
+      if (thread.state !== "active") {
+        return reply.status(400).send(badRequest("Target thread must be in 'active' state."));
       }
 
       // Upsert integration config
@@ -184,7 +184,7 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
         .upsert(
           {
             user_id: userId,
-            target_activity_id: targetActivityId,
+            target_thread_id: targetThreadId,
           },
           { onConflict: "user_id" }
         );
@@ -197,13 +197,13 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
       // Re-fetch to return fresh data
       const { data: freshData } = await supabaseAdmin
         .from("fitbit_integrations")
-        .select("target_activity_id, last_synced_at")
+        .select("target_thread_id, last_synced_at")
         .eq("user_id", userId)
         .single();
 
-      const row = freshData as { target_activity_id: string; last_synced_at: string | null };
+      const row = freshData as { target_thread_id: string; last_synced_at: string | null };
       const result: Record<string, unknown> = {
-        targetActivityId: row.target_activity_id,
+        targetThreadId: row.target_thread_id,
       };
       if (row.last_synced_at) result.lastSyncedAt = row.last_synced_at;
 
@@ -232,23 +232,23 @@ export async function fitbitRoutes(app: FastifyInstance): Promise<void> {
       // Verify integration is configured
       const { data: integrationData } = await supabaseAdmin
         .from("fitbit_integrations")
-        .select("target_activity_id, last_synced_at")
+        .select("target_thread_id, last_synced_at")
         .eq("user_id", userId)
         .single();
 
       if (!integrationData) {
-        return reply.status(400).send(badRequest("No integration configured. Set a target activity first."));
+        return reply.status(400).send(badRequest("No integration configured. Set a target thread first."));
       }
 
       const integration = integrationData as {
-        target_activity_id: string;
+        target_thread_id: string;
         last_synced_at: string | null;
       };
 
       try {
         const result = await syncFitbitWorkouts(
           userId,
-          integration.target_activity_id,
+          integration.target_thread_id,
           integration.last_synced_at,
           request.log
         );

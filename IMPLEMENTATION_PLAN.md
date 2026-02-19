@@ -26,12 +26,12 @@ Every phase follows the same gate:
 ## Phase 1 - Data Model + Backend/API Foundation
 
 Scope:
-- Define initial domain models for Activity, Objective, Touchpoint, and lifecycle transitions.
+- Define initial domain models for Thread, Objective, Touchpoint, and lifecycle transitions.
 - Stand up Node API service skeleton with Supabase-backed persistence.
 - Establish OpenAPI scaffold and initial endpoint set.
 
 Outputs:
-- Contract stubs for `/activities`, `/objectives`, `/touchpoints`, `/activities/{id}/transitions`.
+- Contract stubs for `/threads`, `/objectives`, `/touchpoints`, `/threads/{id}/transitions`.
 - Initial migrations for core entities.
 - Basic authenticated CRUD + transition endpoints.
 
@@ -55,10 +55,10 @@ Acceptance criteria:
 - Shelf activities can be touched and edited without activation.
 - Screen logic separated from presentational components.
 
-## Phase 3 - Activity Detail + Objective Management
+## Phase 3 - Thread Detail + Objective Management
 
 Scope:
-- Activity detail view for history, objectives, and quick updates.
+- Thread detail view for history, objectives, and quick updates.
 
 Outputs:
 - Objective list with completion/archive handling.

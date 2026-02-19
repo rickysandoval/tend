@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import type { ObjectiveStatus } from "@/lib/api/types";
-import type { ObjectivesByStatus } from "@/hooks/use-activity-detail";
+import type { ObjectivesByStatus } from "@/hooks/use-thread-detail";
 import type { Objective } from "@/lib/api/types";
 import { FocusItem } from "./FocusItem";
 import Colors from "@/constants/Colors";

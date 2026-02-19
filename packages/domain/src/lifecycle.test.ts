@@ -1,28 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
   DomainTransitionError,
-  assertValidActivityTransition,
+  assertValidThreadTransition,
   assertValidObjectiveTransition,
-  canTransitionActivityState,
+  canTransitionThreadState,
   canTransitionObjectiveStatus
 } from "./lifecycle.js";
 
-describe("activity lifecycle transitions", () => {
+describe("thread lifecycle transitions", () => {
   it("allows expected happy-path transitions", () => {
-    expect(canTransitionActivityState("idea", "active")).toBe(true);
-    expect(canTransitionActivityState("active", "completed")).toBe(true);
-    expect(canTransitionActivityState("completed", "archived")).toBe(true);
-    expect(canTransitionActivityState("archived", "active")).toBe(true);
+    expect(canTransitionThreadState("idea", "active")).toBe(true);
+    expect(canTransitionThreadState("active", "completed")).toBe(true);
+    expect(canTransitionThreadState("completed", "archived")).toBe(true);
+    expect(canTransitionThreadState("archived", "active")).toBe(true);
   });
 
   it("rejects invalid transitions", () => {
-    expect(canTransitionActivityState("idea", "completed")).toBe(false);
-    expect(canTransitionActivityState("completed", "idea")).toBe(false);
-    expect(canTransitionActivityState("active", "active")).toBe(false);
+    expect(canTransitionThreadState("idea", "completed")).toBe(false);
+    expect(canTransitionThreadState("completed", "idea")).toBe(false);
+    expect(canTransitionThreadState("active", "active")).toBe(false);
   });
 
   it("throws on invalid transition assertion", () => {
-    expect(() => assertValidActivityTransition("idea", "completed")).toThrow(DomainTransitionError);
+    expect(() => assertValidThreadTransition("idea", "completed")).toThrow(DomainTransitionError);
   });
 });
 

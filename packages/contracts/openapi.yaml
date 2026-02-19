@@ -3,12 +3,12 @@ info:
   title: TLDR Personal Continuity API
   version: 0.1.0
   description: |
-    MVP contract scaffold for activities, objectives, touchpoints, and lifecycle transitions.
+    MVP contract scaffold for threads, objectives, touchpoints, and lifecycle transitions.
 servers:
   - url: http://localhost:3001
     description: Local development server
 tags:
-  - name: Activities
+  - name: Threads
   - name: Objectives
   - name: Touchpoints
   - name: Calendar
@@ -17,15 +17,15 @@ tags:
   - name: Fitbit
 
 paths:
-  /activities:
+  /threads:
     get:
-      tags: [Activities]
-      summary: List activities for current user
+      tags: [Threads]
+      summary: List threads for current user
       parameters:
         - in: query
           name: state
           schema:
-            $ref: '#/components/schemas/ActivityState'
+            $ref: '#/components/schemas/ThreadState'
         - in: query
           name: lifeAreaId
           schema:
@@ -46,16 +46,16 @@ paths:
             default: 0
       responses:
         '200':
-          description: Activity list
+          description: Thread list
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityListResponse'
+                $ref: '#/components/schemas/ThreadListResponse'
               examples:
                 success:
                   value:
                     data:
-                      - id: act_123
+                      - id: thr_123
                         userId: usr_1
                         name: Guitar
                         category: Creative
@@ -70,59 +70,59 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
     post:
-      tags: [Activities]
-      summary: Create activity
+      tags: [Threads]
+      summary: Create thread
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateActivityRequest'
+              $ref: '#/components/schemas/CreateThreadRequest'
       responses:
         '201':
-          description: Activity created
+          description: Thread created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityResponse'
+                $ref: '#/components/schemas/ThreadResponse'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
 
-  /activities/{activityId}:
+  /threads/{threadId}:
     parameters:
-      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/ThreadId'
     get:
-      tags: [Activities]
-      summary: Get activity by id
+      tags: [Threads]
+      summary: Get thread by id
       responses:
         '200':
-          description: Activity found
+          description: Thread found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityResponse'
+                $ref: '#/components/schemas/ThreadResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
     patch:
-      tags: [Activities]
-      summary: Update activity fields
+      tags: [Threads]
+      summary: Update thread fields
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateActivityRequest'
+              $ref: '#/components/schemas/UpdateThreadRequest'
       responses:
         '200':
-          description: Activity updated
+          description: Thread updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityResponse'
+                $ref: '#/components/schemas/ThreadResponse'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -130,39 +130,39 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     delete:
-      tags: [Activities]
-      summary: Delete activity
+      tags: [Threads]
+      summary: Delete thread
       responses:
         '204':
-          description: Activity deleted
+          description: Thread deleted
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
 
-  /activities/{activityId}/transitions:
+  /threads/{threadId}/transitions:
     parameters:
-      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/ThreadId'
     post:
-      tags: [Activities]
-      summary: Transition activity state
+      tags: [Threads]
+      summary: Transition thread state
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TransitionActivityRequest'
+              $ref: '#/components/schemas/TransitionThreadRequest'
             examples:
               success:
                 value:
                   toState: completed
       responses:
         '200':
-          description: Activity transitioned
+          description: Thread transitioned
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityResponse'
+                $ref: '#/components/schemas/ThreadResponse'
         '400':
           description: Invalid transition
           content:
@@ -174,7 +174,7 @@ paths:
                   value:
                     error:
                       code: INVALID_TRANSITION
-                      message: "Invalid activity transition: idea -> completed"
+                      message: "Invalid thread transition: idea -> completed"
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -186,9 +186,10 @@ paths:
       summary: List objectives for current user
       parameters:
         - in: query
-          name: activityId
+          name: threadId
           schema:
             type: string
+          description: Filter by thread ID
       responses:
         '200':
           description: Objective list
@@ -201,7 +202,7 @@ paths:
                   value:
                     data:
                       - id: obj_1
-                        activityId: act_123
+                        threadId: thr_123
                         userId: usr_1
                         label: Learn chord progression
                         status: open
@@ -289,10 +290,10 @@ paths:
       summary: List touchpoints for current user
       parameters:
         - in: query
-          name: activityId
+          name: threadId
           schema:
             type: string
-          description: Filter by activity ID
+          description: Filter by thread ID
         - in: query
           name: since
           schema:
@@ -324,7 +325,7 @@ paths:
                   value:
                     data:
                       - id: tp_1
-                        activityId: act_123
+                        threadId: thr_123
                         userId: usr_1
                         timestamp: "2026-02-10T15:45:00.000Z"
                         note: practiced 15 minutes
@@ -616,7 +617,7 @@ paths:
     delete:
       tags: [Touchpoints]
       summary: Delete touchpoint
-      description: Removes the touchpoint. The parent activity's lastTouchedAt is recomputed from remaining touchpoints (or cleared if none).
+      description: Removes the touchpoint. The parent thread's lastTouchedAt is recomputed from remaining touchpoints (or cleared if none).
       responses:
         '204':
           description: Touchpoint deleted
@@ -745,7 +746,7 @@ paths:
     get:
       tags: [Fitbit]
       summary: Get Fitbit integration config
-      description: Returns the current target activity and last sync time.
+      description: Returns the current target thread and last sync time.
       responses:
         '200':
           description: Integration config
@@ -759,16 +760,16 @@ paths:
           description: Fitbit not connected
     put:
       tags: [Fitbit]
-      summary: Set Fitbit integration target activity
+      summary: Set Fitbit integration target thread
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [targetActivityId]
+              required: [targetThreadId]
               properties:
-                targetActivityId:
+                targetThreadId:
                   type: string
       responses:
         '200':
@@ -797,7 +798,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FitbitSyncResponse'
         '400':
-          description: No integration configured (no target activity set)
+          description: No integration configured (no target thread set)
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -807,9 +808,9 @@ paths:
 
 components:
   parameters:
-    ActivityId:
+    ThreadId:
       in: path
-      name: activityId
+      name: threadId
       required: true
       schema:
         type: string
@@ -871,7 +872,7 @@ components:
                   message: Resource not found.
 
   schemas:
-    ActivityState:
+    ThreadState:
       type: string
       enum: [idea, active, completed, archived]
     ObjectiveStatus:
@@ -914,7 +915,7 @@ components:
         error:
           $ref: '#/components/schemas/ErrorBody'
 
-    Activity:
+    Thread:
       type: object
       required: [id, userId, name, state, createdAt, updatedAt]
       properties:
@@ -932,7 +933,7 @@ components:
           type: string
           description: References a life area entity. Null means uncategorized ("Other").
         state:
-          $ref: '#/components/schemas/ActivityState'
+          $ref: '#/components/schemas/ThreadState'
         lastTouchedAt:
           type: string
           format: date-time
@@ -948,11 +949,11 @@ components:
 
     Objective:
       type: object
-      required: [id, activityId, userId, label, status, createdAt]
+      required: [id, threadId, userId, label, status, createdAt]
       properties:
         id:
           type: string
-        activityId:
+        threadId:
           type: string
         userId:
           type: string
@@ -972,11 +973,11 @@ components:
 
     Touchpoint:
       type: object
-      required: [id, activityId, userId, timestamp, source]
+      required: [id, threadId, userId, timestamp, source]
       properties:
         id:
           type: string
-        activityId:
+        threadId:
           type: string
         userId:
           type: string
@@ -994,12 +995,12 @@ components:
           type: string
           description: Set when touchpoint was auto-created by marking an objective complete. Read-only in response.
 
-    ActivityResponse:
+    ThreadResponse:
       type: object
       required: [data]
       properties:
         data:
-          $ref: '#/components/schemas/Activity'
+          $ref: '#/components/schemas/Thread'
     ObjectiveResponse:
       type: object
       required: [data]
@@ -1013,14 +1014,14 @@ components:
         data:
           $ref: '#/components/schemas/Touchpoint'
 
-    ActivityListResponse:
+    ThreadListResponse:
       type: object
       required: [data, meta]
       properties:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/Activity'
+            $ref: '#/components/schemas/Thread'
         meta:
           $ref: '#/components/schemas/PageMeta'
     ObjectiveListResponse:
@@ -1044,7 +1045,7 @@ components:
         meta:
           $ref: '#/components/schemas/PageMeta'
 
-    CreateActivityRequest:
+    CreateThreadRequest:
       type: object
       required: [name, state]
       properties:
@@ -1059,14 +1060,14 @@ components:
           description: Deprecated — use lifeAreaId instead.
         lifeAreaId:
           type: string
-          description: Life area to assign. If omitted, activity is uncategorized.
+          description: Life area to assign. If omitted, thread is uncategorized.
         state:
-          $ref: '#/components/schemas/ActivityState'
+          $ref: '#/components/schemas/ThreadState'
         gentleIntervalDays:
           type: integer
           minimum: 1
 
-    UpdateActivityRequest:
+    UpdateThreadRequest:
       type: object
       properties:
         name:
@@ -1085,18 +1086,18 @@ components:
           type: integer
           minimum: 1
 
-    TransitionActivityRequest:
+    TransitionThreadRequest:
       type: object
       required: [toState]
       properties:
         toState:
-          $ref: '#/components/schemas/ActivityState'
+          $ref: '#/components/schemas/ThreadState'
 
     CreateObjectiveRequest:
       type: object
-      required: [activityId, label]
+      required: [threadId, label]
       properties:
-        activityId:
+        threadId:
           type: string
         label:
           type: string
@@ -1117,9 +1118,9 @@ components:
 
     CreateTouchpointRequest:
       type: object
-      required: [activityId, timestamp, source]
+      required: [threadId, timestamp, source]
       properties:
-        activityId:
+        threadId:
           type: string
         timestamp:
           type: string
@@ -1316,14 +1317,14 @@ components:
         lastSyncedAt:
           type: string
           format: date-time
-        targetActivityId:
+        targetThreadId:
           type: string
 
     FitbitIntegrationResponse:
       type: object
-      required: [targetActivityId]
+      required: [targetThreadId]
       properties:
-        targetActivityId:
+        targetThreadId:
           type: string
         lastSyncedAt:
           type: string

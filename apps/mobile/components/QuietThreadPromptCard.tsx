@@ -1,11 +1,11 @@
 /**
- * QuietActivityPromptCard — subtly distinguished card for gently inactive activities.
+ * QuietThreadPromptCard — subtly distinguished card for gently inactive threads.
  *
- * Looks almost identical to a normal ActivityCard with two gentle differences:
+ * Looks almost identical to a normal ThreadCard with two gentle differences:
  *   - Soft tinted border instead of the standard gray
  *   - A small quick-touch icon on the right edge
  *
- * Tapping the card navigates to activity detail (same as ActivityCard).
+ * Tapping the card navigates to thread detail (same as ThreadCard).
  * Tapping the icon records a quick touch (source: "mva").
  *
  * No prompts, no multi-button layouts, no inline note — just calm presence.
@@ -14,68 +14,66 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import type { Activity } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { formatLastTouched } from "@/lib/activity-helpers";
+import { formatLastTouched } from "@/lib/thread-helpers";
 
-interface QuietActivityPromptCardProps {
-  activity: Activity;
-  onQuickTouch: (activityId: string, note: string | undefined) => void;
-  onDismiss: (activityId: string) => void;
+interface QuietThreadPromptCardProps {
+  thread: Activity;
+  onQuickTouch: (threadId: string, note: string | undefined) => void;
+  onDismiss: (threadId: string) => void;
   isMutating?: boolean;
 }
 
-export function QuietActivityPromptCard({
-  activity,
+export function QuietThreadPromptCard({
+  thread,
   onQuickTouch,
   onDismiss,
   isMutating,
-}: QuietActivityPromptCardProps) {
+}: QuietThreadPromptCardProps) {
   const router = useRouter();
 
   return (
     <View
       style={styles.card}
-      dataSet={{ component: "QuietActivityPromptCard", activity: activity.name }}
+      dataSet={{ component: "QuietThreadPromptCard", thread: thread.name }}
     >
-      {/* Card body — tappable, navigates to detail */}
       <Pressable
         style={({ pressed }) => [
           styles.body,
           pressed && styles.bodyPressed,
         ]}
-        onPress={() => router.push(`/thread/${activity.id}`)}
-        onLongPress={() => onDismiss(activity.id)}
+        onPress={() => router.push(`/thread/${thread.id}`)}
+        onLongPress={() => onDismiss(thread.id)}
         delayLongPress={400}
         accessibilityRole="button"
-        accessibilityLabel={`View ${activity.name}. Long press to dismiss.`}
+        accessibilityLabel={`View ${thread.name}. Long press to dismiss.`}
       >
         <View style={styles.nameRow}>
           <Text style={styles.name} numberOfLines={1}>
-            {activity.name}
+            {thread.name}
           </Text>
         </View>
         <Text style={styles.lastTouched}>
-          {activity.lastTouchedAt
-            ? formatLastTouched(activity.lastTouchedAt)
+          {thread.lastTouchedAt
+            ? formatLastTouched(thread.lastTouchedAt)
             : "New"}
         </Text>
       </Pressable>
 
-      {/* Quick-touch icon — single calm action */}
       <Pressable
         style={({ pressed }) => [
           styles.touchBtn,
           pressed && styles.touchBtnPressed,
           isMutating && styles.touchBtnDisabled,
         ]}
-        onPress={() => onQuickTouch(activity.id, undefined)}
+        onPress={() => onQuickTouch(thread.id, undefined)}
         disabled={isMutating}
         accessibilityRole="button"
-        accessibilityLabel={`Quick touch ${activity.name}`}
+        accessibilityLabel={`Quick touch ${thread.name}`}
         hitSlop={8}
       >
         <FontAwesome
@@ -100,7 +98,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
 
-  // ─── Card Body (tappable → detail) ────────────
   body: {
     flex: 1,
     padding: Spacing.cardPadding,
@@ -124,7 +121,6 @@ const styles = StyleSheet.create({
     color: Colors.light.textMuted,
   },
 
-  // ─── Quick-Touch Icon ─────────────────────────
   touchBtn: {
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,

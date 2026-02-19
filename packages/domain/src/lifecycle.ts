@@ -1,10 +1,10 @@
-import type { ActivityState, ObjectiveStatus } from "./types.js";
+import type { ThreadState, ObjectiveStatus } from "./types.js";
 
-const ACTIVITY_TRANSITIONS: Readonly<Record<ActivityState, ReadonlySet<ActivityState>>> = {
-  idea: new Set<ActivityState>(["active", "archived"]),
-  active: new Set<ActivityState>(["idea", "completed", "archived"]),
-  completed: new Set<ActivityState>(["active", "archived"]),
-  archived: new Set<ActivityState>(["idea", "active"])
+const THREAD_TRANSITIONS: Readonly<Record<ThreadState, ReadonlySet<ThreadState>>> = {
+  idea: new Set<ThreadState>(["active", "archived"]),
+  active: new Set<ThreadState>(["idea", "completed", "archived"]),
+  completed: new Set<ThreadState>(["active", "archived"]),
+  archived: new Set<ThreadState>(["idea", "active"])
 };
 
 const OBJECTIVE_TRANSITIONS: Readonly<Record<ObjectiveStatus, ReadonlySet<ObjectiveStatus>>> = {
@@ -22,18 +22,18 @@ export class DomainTransitionError extends Error {
   }
 }
 
-export function canTransitionActivityState(from: ActivityState, to: ActivityState): boolean {
+export function canTransitionThreadState(from: ThreadState, to: ThreadState): boolean {
   if (from === to) {
     return false;
   }
 
-  const allowed = ACTIVITY_TRANSITIONS[from];
+  const allowed = THREAD_TRANSITIONS[from];
   return allowed !== undefined && allowed.has(to);
 }
 
-export function assertValidActivityTransition(from: ActivityState, to: ActivityState): void {
-  if (!canTransitionActivityState(from, to)) {
-    throw new DomainTransitionError(`Invalid activity transition: ${from} -> ${to}`);
+export function assertValidThreadTransition(from: ThreadState, to: ThreadState): void {
+  if (!canTransitionThreadState(from, to)) {
+    throw new DomainTransitionError(`Invalid thread transition: ${from} -> ${to}`);
   }
 }
 

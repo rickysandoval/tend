@@ -482,3 +482,70 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 
 ---
 
+## Phase 19 — Activity → Thread migration (P19-T01, P19-T02 done)
+
+- **Date:** 2026-02-19
+- **Tickets:** P19-T01 done, P19-T02 done
+- **P19-T01 (OpenAPI):** Paths `/activities` → `/threads`, `/activities/{activityId}` → `/threads/{threadId}`, `/activities/{activityId}/transitions` → `/threads/{threadId}/transitions`. Tag Activities → Threads. Schemas Activity → Thread, ActivityState → ThreadState, ActivityResponse → ThreadResponse, etc.; parameter ActivityId → ThreadId. All activityId → threadId in Objective, Touchpoint, CreateObjectiveRequest, CreateTouchpointRequest; Fitbit targetActivityId → targetThreadId. Example IDs act_123 → thr_123; error example "Invalid thread transition".
+- **Files:** `packages/contracts/openapi.yaml`
+- **Validation:** `pnpm --filter @tldr/contracts validate` — pass.
+- **P19-T02 (Domain):** Types Activity → Thread, ActivityState → ThreadState; Objective.activityId → threadId, Touchpoint.activityId → threadId. Validation LIMITS.activityName → threadName, validateActivityName → validateThreadName. Lifecycle ACTIVITY_TRANSITIONS → THREAD_TRANSITIONS, canTransitionActivityState → canTransitionThreadState, assertValidActivityTransition → assertValidThreadTransition; error "Invalid thread transition". getFitbitDisplayActivityName unchanged (Fitbit workout concept).
+- **Files:** `packages/domain/src/types.ts`, `validation.ts`, `lifecycle.ts`, `validation.test.ts`, `lifecycle.test.ts`
+- **Validation:** `pnpm --filter @tldr/domain typecheck` and `test` — pass (39 tests).
+- **Next:** P19-T03 (DB migration: tables, enum, columns, triggers, RLS, seed to Thread).
+
+---
+
+## Phase 19 — P19-T03 done
+
+- **Ticket:** P19-T03 (DB migration)
+- **Summary:** One forward-only migration renames enum activity_state -> thread_state; tables activities -> threads, activity_state_transitions -> thread_state_transitions; columns activity_id -> thread_id (objectives, touchpoints, thread_state_transitions), target_activity_id -> target_thread_id (fitbit_integrations). Indexes, triggers, enforce_child_user_match(), guard_touchpoint_immutable_columns(), and RLS policies updated. seed.sql uses threads and thread_id.
+- **Files:** `apps/api/supabase/migrations/20260219000000_activity_to_thread_rename.sql`, `apps/api/supabase/seed.sql`
+- **Validation:** `pnpm --filter @tldr/api db:migrate` and `db:reset` — pass.
+- **Next:** P19-T04 (API routes, mappers, fitbit, recompute to Thread).
+
+---
+
+## Phase 19 — P19-T04 done
+
+- **Ticket:** P19-T04 (API routes, mappers, fitbit, recompute)
+- **Summary:** Renamed routes/activities.ts to threads.ts (threadRoutes, /threads, threadId); mappers ThreadRow, mapThread, Objective/Touchpoint thread_id->threadId; recomputeThreadLastTouched(threadId); objectives/touchpoints use threadId and threads table; fitbit routes and lib targetThreadId/target_thread_id; server registers threadRoutes; activities.integration.test -> threads.integration.test; objectives/touchpoints/life-areas/cors tests updated. mapThread includes deprecated category for response shape.
+- **Files:** `apps/api/src/routes/threads.ts` (new), `threads.integration.test.ts`, deleted activities.ts and activities.integration.test.ts; mappers, recompute-last-touched, objectives, touchpoints, fitbit, fitbit-sync, server, cors.test, objectives/touchpoints/life-areas integration tests.
+- **Validation:** `pnpm --filter @tldr/domain build`, `pnpm --filter @tldr/api typecheck`, `pnpm --filter @tldr/api test` pass. Integration: threads, objectives, touchpoints, life-areas, feedback, calendar pass; 2 fitbit 503 tests still fail when Fitbit env is set (pre-existing).
+- **Next:** P19-T05 (Mobile: API client, types, hooks to Thread).
+
+---
+
+## Phase 19 — P19-T05 done (Mobile API, types, hooks)
+
+- **Date:** 2026-02-19
+- **Ticket:** P19-T05 (Mobile: API client, types, hooks to Thread)
+- **Summary:** Mobile now uses threads API and thread terminology in API/hooks layer. New `lib/api/threads.ts` and `hooks/use-threads.ts`, `hooks/use-thread-detail.ts`. Types re-export Thread/ThreadState; request/response use threadId; deprecated Activity/ActivityState aliases in types. Life-areas hooks use useThreads/useActiveThreads/useShelfThreads. All screens and components switched to threads API and threadId; Fitbit targetThreadId; CreateTouchpointRequest.threadId; Touchpoint.threadId; weight-from-life-areas TouchpointForWeight.threadId. Removed `lib/api/activities.ts`, `hooks/use-activities.ts`, `hooks/use-activity-detail.ts`.
+- **Files changed:** `apps/mobile/lib/api/types.ts`, `lib/api/threads.ts`, `lib/api/objectives.ts`, `lib/api/touchpoints.ts`, `lib/api/fitbit.ts`, `hooks/use-threads.ts`, `hooks/use-thread-detail.ts`, `hooks/use-objectives.ts`, `hooks/use-touchpoints.ts`, `hooks/use-life-areas.ts`, `hooks/use-fitbit.ts`, `hooks/use-fitbit-auto-sync.ts`, `app/(tabs)/index.tsx`, `app/thread/[id].tsx`, `app/life-area/[id].tsx`, `app/all-threads.tsx`, `components/CreateActivitySheet.tsx`, `EditActivitySheet.tsx`, `ActivityTransitions.tsx`, `ShelfActivityCard.tsx`, `FitbitSettingsCard.tsx`, `FocusList.tsx`, `ObjectiveList.tsx`, `lib/weight-from-life-areas.ts`, `lib/weight-from-life-areas.test.ts`. Deleted: `lib/api/activities.ts`, `hooks/use-activities.ts`, `hooks/use-activity-detail.ts`.
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass. `pnpm --filter @tldr/mobile test` — 66 tests pass.
+- **Next:** P19-T06 (Mobile: component and helper renames — EditActivitySheet → EditThreadSheet, CreateActivitySheet → CreateThreadSheet, ActivityCard → ThreadCard, etc.; props/variables activity → thread).
+
+---
+
+## Phase 19 — P19-T06 done (Mobile component/helper renames)
+
+- **Date:** 2026-02-19
+- **Ticket:** P19-T06 (Mobile: components and helpers rename and content to Thread)
+- **Summary:** activity-helpers → thread-helpers; ThreadCard, ShelfThreadCard, QuietThreadPromptCard, CreateThreadSheet, EditThreadSheet, CreateThreadFAB, ThreadTransitions. Props activity → thread. FitbitSettingsCard: "Choose thread", pendingThreadId. Old component files removed.
+- **Files changed:** New: thread-helpers.ts, thread-helpers.test.ts, ThreadCard, ShelfThreadCard, QuietThreadPromptCard, CreateThreadSheet, EditThreadSheet, CreateThreadFAB, ThreadTransitions. Deleted old Activity* components and activity-helpers. Updated LifeAreaSection, ShelfLifeAreaSection, life-area/[id], thread/[id], index, shelf, FitbitSettingsCard, use-fitbit.
+- **Validation:** Mobile typecheck and test (66) pass.
+- **Next:** P19-T07 (Documentation and scripts to Thread).
+
+---
+
+## Phase 19 — P19-T07 done (Documentation and scripts)
+
+- **Date:** 2026-02-19
+- **Ticket:** P19-T07 (Documentation and scripts to Thread)
+- **Summary:** DECISIONS.md ADR-0017 updated: internal naming is now Thread (API, DB, domain, code). PRODUCT_STATE.md, IMPLEMENTATION_PLAN.md: routes, entity name, data model (Thread, threadId). Docs: SlideUpSheet-ideal-pattern, feedback-by-feature, BottomSheet-component-plan, life-area-visualization* — EditThreadSheet/CreateThreadSheet, thread terminology. .cursor/rules (product-ux-agent, tech-lead-agent): Thread entity examples. scripts/capture-ux-screenshots.mjs: /all-threads, /thread/...
+- **Files changed:** DECISIONS.md, PRODUCT_STATE.md, IMPLEMENTATION_PLAN.md, docs/SlideUpSheet-ideal-pattern.md, docs/feedback-by-feature.md, docs/BottomSheet-component-plan.md, docs/life-area-visualization-spec.md, docs/life-area-visualization-implementation-plan.md, .cursor/rules/product-ux-agent.mdc, .cursor/rules/tech-lead-agent.mdc, scripts/capture-ux-screenshots.mjs.
+- **Validation:** Grep for "activity" in docs/rules finds migration plan, life-area "recent activity" (generic), and archive — entity is Thread.
+- **Next:** Phase 19 complete. All tickets P19-T01 through P19-T07 done.
+
+---
+

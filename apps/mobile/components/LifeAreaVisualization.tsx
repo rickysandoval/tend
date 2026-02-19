@@ -106,7 +106,7 @@ function viewBoxToPixels(
 /**
  * Truncate string to fit in a given width at the given font size (viewBox units).
  * Uses CHAR_WIDTH_RATIO; reserves one character for ellipsis when truncated.
- * Epsilon in floor avoids 4.999… → 4 so short words (e.g. Music, Hobbies) aren’t truncated by rounding.
+ * Epsilon in floor avoids 4.999… → 4 so short words (e.g. Music, Hobbies) aren't truncated by rounding.
  */
 function truncateToFit(
   text: string,

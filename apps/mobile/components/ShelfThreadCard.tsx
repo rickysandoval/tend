@@ -1,5 +1,5 @@
 /**
- * ShelfActivityCard — card for a shelf/idea activity with action buttons.
+ * ShelfThreadCard — card for a shelf/idea thread with action buttons.
  *
  * Actions:
  *  - Navigate to detail (tap card)
@@ -12,35 +12,35 @@
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import type { Activity } from "@tldr/domain";
+import type { Activity } from "@/lib/api/types";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { formatLastTouched } from "@/lib/activity-helpers";
-import { useTransitionActivity } from "@/hooks/use-activities";
+import { formatLastTouched } from "@/lib/thread-helpers";
+import { useTransitionThread } from "@/hooks/use-threads";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
-interface ShelfActivityCardProps {
-  activity: Activity;
+interface ShelfThreadCardProps {
+  thread: Activity;
   /** Life area color for left accent strip (when grouped) */
   accentColor?: ResolvedLifeAreaColor;
   onMutationError?: (message: string) => void;
 }
 
-export function ShelfActivityCard({
-  activity,
+export function ShelfThreadCard({
+  thread,
   accentColor,
   onMutationError,
-}: ShelfActivityCardProps) {
+}: ShelfThreadCardProps) {
   const router = useRouter();
-  const transitionMutation = useTransitionActivity();
+  const transitionMutation = useTransitionThread();
   const touchpointMutation = useCreateTouchpoint();
 
   const handlePromote = () => {
     transitionMutation.mutate(
-      { id: activity.id, body: { toState: "active" } },
+      { id: thread.id, body: { toState: "active" } },
       {
         onError: (error) => {
           onMutationError?.(error.message);
@@ -52,7 +52,7 @@ export function ShelfActivityCard({
   const handleQuickTouch = () => {
     touchpointMutation.mutate(
       {
-        activityId: activity.id,
+        threadId: thread.id,
         timestamp: new Date().toISOString(),
         source: "mva",
       },
@@ -74,21 +74,20 @@ export function ShelfActivityCard({
         accentColor && { borderLeftWidth: 3, borderLeftColor: accentColor.accent },
         pressed && styles.cardPressed,
       ]}
-      onPress={() => router.push(`/thread/${activity.id}`)}
+      onPress={() => router.push(`/thread/${thread.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`View ${activity.name}`}
-      dataSet={{ component: "ShelfActivityCard", activity: activity.name }}
+      accessibilityLabel={`View ${thread.name}`}
+      dataSet={{ component: "ShelfThreadCard", thread: thread.name }}
     >
       <View style={styles.header}>
         <Text style={styles.name} numberOfLines={1}>
-          {activity.name}
+          {thread.name}
         </Text>
       </View>
       <Text style={styles.lastTouched}>
-        {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
+        {thread.lastTouchedAt ? formatLastTouched(thread.lastTouchedAt) : "New"}
       </Text>
 
-      {/* Action row */}
       <View style={styles.actions}>
         <Pressable
           style={({ pressed }) => [
@@ -99,7 +98,7 @@ export function ShelfActivityCard({
           onPress={handlePromote}
           disabled={isPromoting}
           accessibilityRole="button"
-          accessibilityLabel={`Promote ${activity.name} to active`}
+          accessibilityLabel={`Promote ${thread.name} to active`}
         >
           <FontAwesome name="arrow-up" size={12} color={Colors.light.tint} />
           <Text style={styles.promoteText}>
@@ -116,7 +115,7 @@ export function ShelfActivityCard({
           onPress={handleQuickTouch}
           disabled={isTouching}
           accessibilityRole="button"
-          accessibilityLabel={`Log touch for ${activity.name}`}
+          accessibilityLabel={`Log touch for ${thread.name}`}
         >
           <FontAwesome name="hand-o-up" size={12} color={Colors.light.success} />
           <Text style={styles.touchText}>

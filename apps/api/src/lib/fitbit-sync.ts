@@ -64,7 +64,7 @@ export interface SyncResult {
  */
 export async function syncFitbitWorkouts(
   userId: string,
-  targetActivityId: string,
+  targetThreadId: string,
   lastSyncedAt: string | null,
   logger?: { error: (msg: string, ...args: unknown[]) => void }
 ): Promise<SyncResult> {
@@ -110,7 +110,7 @@ export async function syncFitbitWorkouts(
   const { data: existingRows } = await supabaseAdmin
     .from("touchpoints")
     .select("external_id")
-    .eq("activity_id", targetActivityId)
+    .eq("thread_id", targetThreadId)
     .in("external_id", externalIds);
 
   const existingSet = new Set(
@@ -141,7 +141,7 @@ export async function syncFitbitWorkouts(
     }
 
     const { error } = await supabaseAdmin.from("touchpoints").insert({
-      activity_id: targetActivityId,
+      thread_id: targetThreadId,
       user_id: userId,
       timestamp,
       note,
@@ -169,9 +169,9 @@ export async function syncFitbitWorkouts(
 
     if (latestTimestamp) {
       await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .update({ last_touched_at: latestTimestamp })
-        .eq("id", targetActivityId)
+        .eq("id", targetThreadId)
         .eq("user_id", userId)
         .or(
           `last_touched_at.lt.${latestTimestamp},last_touched_at.is.null`

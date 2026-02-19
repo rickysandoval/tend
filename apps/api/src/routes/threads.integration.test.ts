@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { createTestContext, destroyTestContext } from "../test-helpers.js";
 
-describe("activities endpoints", () => {
+describe("threads endpoints", () => {
   let app: FastifyInstance;
   let authHeader: { authorization: string };
   let userId: string;
@@ -20,15 +20,15 @@ describe("activities endpoints", () => {
 
   // ── Auth guard ───────────────────────────
   it("rejects unauthenticated requests", async () => {
-    const res = await app.inject({ method: "GET", url: "/activities" });
+    const res = await app.inject({ method: "GET", url: "/threads" });
     expect(res.statusCode).toBe(401);
   });
 
   // ── CREATE ───────────────────────────────
-  it("creates an activity", async () => {
+  it("creates a thread", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Guitar", state: "active", category: "Creative" },
     });
@@ -47,7 +47,7 @@ describe("activities endpoints", () => {
   it("rejects creation with missing required fields", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "NoState" },
     });
@@ -57,7 +57,7 @@ describe("activities endpoints", () => {
   it("rejects creation with invalid state", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "BadState", state: "invalid" },
     });
@@ -65,18 +65,18 @@ describe("activities endpoints", () => {
   });
 
   // ── LIST ─────────────────────────────────
-  it("lists activities for the authenticated user", async () => {
-    // Create a couple of activities first
+  it("lists threads for the authenticated user", async () => {
+    // Create a couple of threads first
     await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Cooking", state: "idea" },
     });
 
     const res = await app.inject({
       method: "GET",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
     });
 
@@ -88,63 +88,63 @@ describe("activities endpoints", () => {
     expect(body.meta.total).toBeGreaterThanOrEqual(1);
   });
 
-  it("filters activities by state", async () => {
+  it("filters threads by state", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/activities?state=idea",
+      url: "/threads?state=idea",
       headers: authHeader,
     });
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    for (const act of body.data) {
-      expect(act.state).toBe("idea");
+    for (const t of body.data) {
+      expect(t.state).toBe("idea");
     }
   });
 
   // ── GET BY ID ────────────────────────────
-  it("gets an activity by ID", async () => {
+  it("gets a thread by ID", async () => {
     const createRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Reading", state: "active" },
     });
-    const activityId = createRes.json().data.id;
+    const threadId = createRes.json().data.id;
 
     const res = await app.inject({
       method: "GET",
-      url: `/activities/${activityId}`,
+      url: `/threads/${threadId}`,
       headers: authHeader,
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json().data.id).toBe(activityId);
+    expect(res.json().data.id).toBe(threadId);
     expect(res.json().data.name).toBe("Reading");
   });
 
-  it("returns 404 for non-existent activity", async () => {
+  it("returns 404 for non-existent thread", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/activities/00000000-0000-0000-0000-000000000000",
+      url: "/threads/00000000-0000-0000-0000-000000000000",
       headers: authHeader,
     });
     expect(res.statusCode).toBe(404);
   });
 
   // ── UPDATE ───────────────────────────────
-  it("updates an activity", async () => {
+  it("updates a thread", async () => {
     const createRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Yoga", state: "active" },
     });
-    const activityId = createRes.json().data.id;
+    const threadId = createRes.json().data.id;
 
     const res = await app.inject({
       method: "PATCH",
-      url: `/activities/${activityId}`,
+      url: `/threads/${threadId}`,
       headers: authHeader,
       payload: { name: "Morning Yoga", gentleIntervalDays: 3 },
     });
@@ -154,10 +154,10 @@ describe("activities endpoints", () => {
     expect(res.json().data.gentleIntervalDays).toBe(3);
   });
 
-  it("returns 404 when updating non-existent activity", async () => {
+  it("returns 404 when updating non-existent thread", async () => {
     const res = await app.inject({
       method: "PATCH",
-      url: "/activities/00000000-0000-0000-0000-000000000000",
+      url: "/threads/00000000-0000-0000-0000-000000000000",
       headers: authHeader,
       payload: { name: "Ghost" },
     });
@@ -165,18 +165,18 @@ describe("activities endpoints", () => {
   });
 
   // ── DELETE ───────────────────────────────
-  it("deletes an activity", async () => {
+  it("deletes a thread", async () => {
     const createRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Temp", state: "idea" },
     });
-    const activityId = createRes.json().data.id;
+    const threadId = createRes.json().data.id;
 
     const res = await app.inject({
       method: "DELETE",
-      url: `/activities/${activityId}`,
+      url: `/threads/${threadId}`,
       headers: authHeader,
     });
     expect(res.statusCode).toBe(204);
@@ -184,36 +184,36 @@ describe("activities endpoints", () => {
     // Verify deletion
     const getRes = await app.inject({
       method: "GET",
-      url: `/activities/${activityId}`,
+      url: `/threads/${threadId}`,
       headers: authHeader,
     });
     expect(getRes.statusCode).toBe(404);
   });
 
   // ── TRANSITIONS ──────────────────────────
-  it("transitions activity state using domain rules", async () => {
+  it("transitions thread state using domain rules", async () => {
     const createRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Piano", state: "idea" },
     });
-    const activityId = createRes.json().data.id;
+    const threadId = createRes.json().data.id;
 
-    // idea → active (valid)
+    // idea -> active (valid)
     const transRes = await app.inject({
       method: "POST",
-      url: `/activities/${activityId}/transitions`,
+      url: `/threads/${threadId}/transitions`,
       headers: authHeader,
       payload: { toState: "active" },
     });
     expect(transRes.statusCode).toBe(200);
     expect(transRes.json().data.state).toBe("active");
 
-    // active → completed (valid)
+    // active -> completed (valid)
     const transRes2 = await app.inject({
       method: "POST",
-      url: `/activities/${activityId}/transitions`,
+      url: `/threads/${threadId}/transitions`,
       headers: authHeader,
       payload: { toState: "completed" },
     });
@@ -224,16 +224,16 @@ describe("activities endpoints", () => {
   it("rejects invalid state transitions", async () => {
     const createRes = await app.inject({
       method: "POST",
-      url: "/activities",
+      url: "/threads",
       headers: authHeader,
       payload: { name: "Chess", state: "idea" },
     });
-    const activityId = createRes.json().data.id;
+    const threadId = createRes.json().data.id;
 
-    // idea → completed (invalid)
+    // idea -> completed (invalid)
     const res = await app.inject({
       method: "POST",
-      url: `/activities/${activityId}/transitions`,
+      url: `/threads/${threadId}/transitions`,
       headers: authHeader,
       payload: { toState: "completed" },
     });
@@ -241,10 +241,10 @@ describe("activities endpoints", () => {
     expect(res.json().error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("returns 404 for transition on non-existent activity", async () => {
+  it("returns 404 for transition on non-existent thread", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/activities/00000000-0000-0000-0000-000000000000/transitions",
+      url: "/threads/00000000-0000-0000-0000-000000000000/transitions",
       headers: authHeader,
       payload: { toState: "active" },
     });

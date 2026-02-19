@@ -83,8 +83,8 @@ export function useUpdateFitbitIntegration() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (targetActivityId: string) =>
-      updateFitbitIntegration(targetActivityId),
+    mutationFn: (targetThreadId: string) =>
+      updateFitbitIntegration(targetThreadId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fitbitKeys.integration });
       queryClient.invalidateQueries({ queryKey: fitbitKeys.status });
@@ -100,7 +100,7 @@ export function useFitbitSync() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fitbitKeys.status });
       queryClient.invalidateQueries({ queryKey: fitbitKeys.integration });
-      // Also invalidate touchpoints for the target activity
+      // Also invalidate touchpoints for the target thread
       queryClient.invalidateQueries({ queryKey: ["touchpoints"] });
       queryClient.invalidateQueries({ queryKey: ["activities"] });
     },

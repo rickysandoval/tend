@@ -21,7 +21,7 @@ import {
   deleteObjective,
   type ListObjectivesParams,
 } from "@/lib/api/objectives";
-import { activityKeys } from "./use-activities";
+import { threadKeys } from "./use-threads";
 import { touchpointKeys } from "./use-touchpoints";
 import type {
   ObjectiveListResponse,
@@ -35,24 +35,24 @@ import type {
 export const objectiveKeys = {
   all: ["objectives"] as const,
   lists: () => [...objectiveKeys.all, "list"] as const,
-  listByActivity: (activityId: string) =>
-    [...objectiveKeys.lists(), { activityId }] as const,
+  listByThread: (threadId: string) =>
+    [...objectiveKeys.lists(), { threadId }] as const,
 };
 
 // --- Query hooks ---
 
-/** Fetch objectives for a specific activity. */
+/** Fetch objectives for a specific thread. */
 export function useObjectives(
-  activityId: string,
+  threadId: string,
   options?: Omit<
     UseQueryOptions<ObjectiveListResponse, Error>,
     "queryKey" | "queryFn"
   >
 ) {
   return useQuery<ObjectiveListResponse, Error>({
-    queryKey: objectiveKeys.listByActivity(activityId),
-    queryFn: () => listObjectives({ activityId }),
-    enabled: !!activityId,
+    queryKey: objectiveKeys.listByThread(threadId),
+    queryFn: () => listObjectives({ threadId }),
+    enabled: !!threadId,
     ...options,
   });
 }
@@ -68,7 +68,7 @@ export function useCreateObjective() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
       queryClient.invalidateQueries({
-        queryKey: activityKeys.detail(variables.activityId),
+        queryKey: threadKeys.detail(variables.threadId),
       });
     },
   });
@@ -96,13 +96,13 @@ export function useUpdateObjective() {
   return useMutation<
     ObjectiveResponse,
     Error,
-    { id: string; activityId: string; body: UpdateObjectiveRequest },
+    { id: string; threadId: string; body: UpdateObjectiveRequest },
     ObjectiveUpdateSnapshot
   >({
     mutationFn: ({ id, body }) => updateObjective(id, body),
 
     onMutate: async (variables) => {
-      const key = objectiveKeys.listByActivity(variables.activityId);
+      const key = objectiveKeys.listByThread(variables.threadId);
       await queryClient.cancelQueries({ queryKey: key });
 
       const previousObjectives =
@@ -148,7 +148,7 @@ export function useUpdateObjective() {
     onError: (_err, variables, context) => {
       if (context?.previousObjectives !== undefined) {
         queryClient.setQueryData(
-          objectiveKeys.listByActivity(variables.activityId),
+          objectiveKeys.listByThread(variables.threadId),
           context.previousObjectives
         );
       }
@@ -157,12 +157,12 @@ export function useUpdateObjective() {
     onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
       queryClient.invalidateQueries({
-        queryKey: activityKeys.detail(variables.activityId),
+        queryKey: threadKeys.detail(variables.threadId),
       });
       // Completing or un-completing an objective creates/removes a touchpoint — refetch timeline
       if (variables.body.status !== undefined) {
         queryClient.invalidateQueries({
-          queryKey: touchpointKeys.listByActivity(variables.activityId),
+          queryKey: touchpointKeys.listByThread(variables.threadId),
         });
       }
     },
@@ -182,12 +182,12 @@ export function useDeleteObjective() {
   return useMutation<
     void,
     Error,
-    { id: string; activityId: string },
+    { id: string; threadId: string },
     DeleteObjectiveSnapshot
   >({
     mutationFn: ({ id }) => deleteObjective(id),
     onMutate: async (variables) => {
-      const key = objectiveKeys.listByActivity(variables.activityId);
+      const key = objectiveKeys.listByThread(variables.threadId);
       await queryClient.cancelQueries({ queryKey: key });
       const previousObjectives =
         queryClient.getQueryData<ObjectiveListResponse>(key);
@@ -203,7 +203,7 @@ export function useDeleteObjective() {
     onError: (_err, variables, context) => {
       if (context?.previousObjectives !== undefined) {
         queryClient.setQueryData(
-          objectiveKeys.listByActivity(variables.activityId),
+          objectiveKeys.listByThread(variables.threadId),
           context.previousObjectives
         );
       }
@@ -211,7 +211,7 @@ export function useDeleteObjective() {
     onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
       queryClient.invalidateQueries({
-        queryKey: activityKeys.detail(variables.activityId),
+        queryKey: threadKeys.detail(variables.threadId),
       });
     },
   });

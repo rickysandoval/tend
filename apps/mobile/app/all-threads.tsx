@@ -22,7 +22,7 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useActivitiesByLifeArea } from "@/hooks/use-life-areas";
 import { groupActivitiesByLifeArea } from "@/lib/life-areas";
-import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/activity-helpers";
+import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/thread-helpers";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import type { Activity, ActivityState } from "@/lib/api/types";
 

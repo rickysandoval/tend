@@ -6,7 +6,7 @@
  *   - Expand/collapse toggle (session-persisted via parent state)
  *   - Quiet areas (all activities gently inactive) get softer visual treatment
  *   - Gently inactive activities within a section are rendered dimmed
- *   - QuietActivityPromptCard for gently inactive activities (quick touch affordance)
+ *   - QuietThreadPromptCard for gently inactive threads (quick touch affordance)
  *
  * Usage:
  *   <LifeAreaSection
@@ -26,9 +26,9 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { isGentlyInactive, formatLastTouched } from "@/lib/activity-helpers";
-import { ActivityCard } from "./ActivityCard";
-import { QuietActivityPromptCard } from "./QuietActivityPromptCard";
+import { isGentlyInactive, formatLastTouched } from "@/lib/thread-helpers";
+import { ThreadCard } from "./ThreadCard";
+import { QuietThreadPromptCard } from "./QuietThreadPromptCard";
 import type { LifeAreaGroup } from "@/lib/life-areas";
 
 interface LifeAreaSectionProps {
@@ -37,11 +37,11 @@ interface LifeAreaSectionProps {
   onToggle: () => void;
   /** Navigate to life area detail page (if area has a backend ID) */
   onNavigate?: (lifeAreaId: string) => void;
-  /** Quick touch callback for gently inactive activities */
-  onQuickTouch: (activityId: string, note: string | undefined) => void;
-  /** Dismiss quiet-activity prompt callback */
-  onDismiss: (activityId: string) => void;
-  /** Set of dismissed activity IDs */
+  /** Quick touch callback for gently inactive threads */
+  onQuickTouch: (threadId: string, note: string | undefined) => void;
+  /** Dismiss quiet-thread prompt callback */
+  onDismiss: (threadId: string) => void;
+  /** Set of dismissed thread IDs */
   dismissedIds: Set<string>;
   /** Whether a touchpoint mutation is in flight */
   isMutating?: boolean;
@@ -170,9 +170,9 @@ export function LifeAreaSection({
             // Show quiet-activity prompt for gently inactive, non-dismissed activities
             if (inactive && !isDismissed) {
               return (
-                <QuietActivityPromptCard
+                <QuietThreadPromptCard
                   key={activity.id}
-                  activity={activity}
+                  thread={activity}
                   onQuickTouch={onQuickTouch}
                   onDismiss={onDismiss}
                   isMutating={isMutating}
@@ -182,9 +182,9 @@ export function LifeAreaSection({
 
             // Regular card (recently active, or dismissed inactive)
             return (
-              <ActivityCard
+              <ThreadCard
                 key={activity.id}
-                activity={activity}
+                thread={activity}
                 dimmed={inactive && isDismissed}
               />
             );

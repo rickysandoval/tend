@@ -24,7 +24,7 @@ import { WhatsNextSection } from "@/components/WhatsNextSection";
 import { LifeAreaSection } from "@/components/LifeAreaSection";
 import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { ChartFilterSheet } from "@/components/ChartFilterSheet";
-import { CreateActivityFAB } from "@/components/CreateActivityFAB";
+import { CreateThreadFAB } from "@/components/CreateThreadFAB";
 import {
   lifeAreaGroupsToWeights,
   TOUCHPOINT_WEIGHT_WINDOW_DAYS,
@@ -113,9 +113,9 @@ export default function OverviewScreen() {
   }, []);
 
   const handleQuickTouchFromPrompt = useCallback(
-    (activityId: string, note: string | undefined) => {
+    (threadId: string, note: string | undefined) => {
       createTouchpoint.mutate({
-        activityId,
+        threadId,
         timestamp: new Date().toISOString(),
         note,
         source: "mva",
@@ -160,7 +160,7 @@ export default function OverviewScreen() {
     if (includedAreas.length === 0) return [];
     const touchpointsForWeight =
       recentTouchpointsQuery.data?.data?.map((tp) => ({
-        activityId: tp.activityId,
+        threadId: tp.threadId,
         timestamp: tp.timestamp,
       })) ?? [];
     const weights = lifeAreaGroupsToWeights(includedAreas, {
@@ -201,7 +201,7 @@ export default function OverviewScreen() {
     return (
       <View style={styles.screenContainer}>
         <LoadingView message="Loading your threads…" />
-        <CreateActivityFAB />
+        <CreateThreadFAB />
       </View>
     );
   }
@@ -213,7 +213,7 @@ export default function OverviewScreen() {
           message={error?.message ?? "Couldn't load threads"}
           onRetry={() => refetch()}
         />
-        <CreateActivityFAB />
+        <CreateThreadFAB />
       </View>
     );
   }
@@ -314,7 +314,7 @@ export default function OverviewScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <CreateActivityFAB />
+      <CreateThreadFAB />
     </View>
   );
 }

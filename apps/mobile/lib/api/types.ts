@@ -3,25 +3,30 @@
  * Entity types are imported from @tldr/domain.
  */
 import type {
-  Activity,
+  Thread,
   LifeArea,
   Objective,
   Touchpoint,
-  ActivityState,
+  ThreadState,
   ObjectiveStatus,
   TouchpointSource,
 } from "@tldr/domain";
 
 // Re-export domain types for convenience
 export type {
-  Activity,
+  Thread,
   LifeArea,
   Objective,
   Touchpoint,
-  ActivityState,
+  ThreadState,
   ObjectiveStatus,
   TouchpointSource,
 };
+
+/** @deprecated Use Thread. Kept for backward compat during migration. */
+export type Activity = Thread;
+/** @deprecated Use ThreadState. Kept for backward compat during migration. */
+export type ActivityState = ThreadState;
 
 // --- Pagination ---
 
@@ -33,13 +38,13 @@ export interface PageMeta {
 
 // --- Response envelopes ---
 
-export interface ActivityListResponse {
-  data: Activity[];
+export interface ThreadListResponse {
+  data: Thread[];
   meta: PageMeta;
 }
 
-export interface ActivityResponse {
-  data: Activity;
+export interface ThreadResponse {
+  data: Thread;
 }
 
 export interface ObjectiveListResponse {
@@ -62,16 +67,16 @@ export interface TouchpointResponse {
 
 // --- Request payloads ---
 
-export interface CreateActivityRequest {
+export interface CreateThreadRequest {
   name: string;
   /** @deprecated Use lifeAreaId instead */
   category?: string;
   lifeAreaId?: string;
-  state: ActivityState;
+  state: ThreadState;
   gentleIntervalDays?: number;
 }
 
-export interface UpdateActivityRequest {
+export interface UpdateThreadRequest {
   name?: string;
   /** @deprecated Use lifeAreaId instead */
   category?: string;
@@ -100,12 +105,12 @@ export interface UpdateLifeAreaRequest {
   color?: string;
 }
 
-export interface TransitionActivityRequest {
-  toState: ActivityState;
+export interface TransitionThreadRequest {
+  toState: ThreadState;
 }
 
 export interface CreateObjectiveRequest {
-  activityId: string;
+  threadId: string;
   label: string;
   status?: ObjectiveStatus;
 }
@@ -116,7 +121,7 @@ export interface UpdateObjectiveRequest {
 }
 
 export interface CreateTouchpointRequest {
-  activityId: string;
+  threadId: string;
   timestamp: string;
   note?: string;
   source: TouchpointSource;
@@ -165,8 +170,8 @@ export interface CalendarConsentUrlResponse {
 
 // --- Query params ---
 
-export interface ListActivitiesParams {
-  state?: ActivityState;
+export interface ListThreadsParams {
+  state?: ThreadState;
   lifeAreaId?: string;
   limit?: number;
   offset?: number;

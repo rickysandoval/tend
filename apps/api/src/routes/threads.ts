@@ -1,34 +1,34 @@
 import type { FastifyInstance } from "fastify";
 import {
-  assertValidActivityTransition,
+  assertValidThreadTransition,
   DomainTransitionError,
-  type ActivityState,
-  validateActivityName,
+  type ThreadState,
+  validateThreadName,
   validateCategory,
 } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
-import { mapActivity, type ActivityRow } from "../lib/mappers.js";
+import { mapThread, type ThreadRow } from "../lib/mappers.js";
 import { notFound, badRequest, handleDbError, errorBody } from "../lib/errors.js";
 
 // ────────────────────────────────────────────
-// Activities CRUD + Transitions
+// Threads CRUD + Transitions
 // ────────────────────────────────────────────
 
-export async function activityRoutes(app: FastifyInstance): Promise<void> {
-  // ── List activities ──────────────────────
+export async function threadRoutes(app: FastifyInstance): Promise<void> {
+  // ── List threads ──────────────────────
   app.get<{ Querystring: { state?: string; lifeAreaId?: string; limit?: string; offset?: string } }>(
-    "/activities",
+    "/threads",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
       const limit = Math.min(Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1), 100);
       const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
-      const stateFilter = request.query.state as ActivityState | undefined;
+      const stateFilter = request.query.state as ThreadState | undefined;
       const lifeAreaIdFilter = request.query.lifeAreaId;
 
       let query = supabaseAdmin
-        .from("activities")
+        .from("threads")
         .select("*", { count: "exact" })
         .eq("user_id", userId)
         .order("updated_at", { ascending: false })
@@ -49,15 +49,15 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       }
 
       return {
-        data: (data as ActivityRow[]).map(mapActivity),
+        data: (data as ThreadRow[]).map(mapThread),
         meta: { limit, offset, total: count ?? 0 },
       };
     }
   );
 
-  // ── Create activity ──────────────────────
+  // ── Create thread ──────────────────────
   app.post<{ Body: { name: string; state: string; category?: string; lifeAreaId?: string; gentleIntervalDays?: number } }>(
-    "/activities",
+    "/threads",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
@@ -66,7 +66,7 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       if (!state) {
         return reply.status(400).send(badRequest("state is required."));
       }
-      const nameResult = validateActivityName(name ?? "");
+      const nameResult = validateThreadName(name ?? "");
       if (!nameResult.ok) {
         return reply.status(400).send(badRequest(nameResult.error));
       }
@@ -75,8 +75,8 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
         return reply.status(400).send(badRequest(categoryResult.error));
       }
 
-      const validStates: ActivityState[] = ["idea", "active", "completed", "archived"];
-      if (!validStates.includes(state as ActivityState)) {
+      const validStates: ThreadState[] = ["idea", "active", "completed", "archived"];
+      if (!validStates.includes(state as ThreadState)) {
         return reply.status(400).send(badRequest(`Invalid state: ${state}`));
       }
 
@@ -90,7 +90,7 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       if (gentleIntervalDays !== undefined) insertData.gentle_interval_days = gentleIntervalDays;
 
       const { data, error } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .insert(insertData)
         .select()
         .single();
@@ -99,48 +99,48 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
         return handleDbError(error, reply);
       }
 
-      return reply.status(201).send({ data: mapActivity(data as ActivityRow) });
+      return reply.status(201).send({ data: mapThread(data as ThreadRow) });
     }
   );
 
-  // ── Get activity by ID ───────────────────
-  app.get<{ Params: { activityId: string } }>(
-    "/activities/:activityId",
+  // ── Get thread by ID ───────────────────
+  app.get<{ Params: { threadId: string } }>(
+    "/threads/:threadId",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId } = request.params;
+      const { threadId } = request.params;
 
       const { data, error } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .select("*")
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .single();
 
       if (error || !data) {
-        return reply.status(404).send(notFound("Activity"));
+        return reply.status(404).send(notFound("Thread"));
       }
 
-      return { data: mapActivity(data as ActivityRow) };
+      return { data: mapThread(data as ThreadRow) };
     }
   );
 
-  // ── Update activity ──────────────────────
+  // ── Update thread ──────────────────────
   app.patch<{
-    Params: { activityId: string };
+    Params: { threadId: string };
     Body: { name?: string; category?: string; lifeAreaId?: string | null; gentleIntervalDays?: number };
   }>(
-    "/activities/:activityId",
+    "/threads/:threadId",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId } = request.params;
+      const { threadId } = request.params;
       const { name, category, lifeAreaId, gentleIntervalDays } = request.body;
 
       const updateData: Record<string, unknown> = {};
       if (name !== undefined) {
-        const r = validateActivityName(name);
+        const r = validateThreadName(name);
         if (!r.ok) return reply.status(400).send(badRequest(r.error));
         updateData.name = r.value;
       }
@@ -157,52 +157,52 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const { data, error } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .update(updateData)
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .select()
         .single();
 
       if (error) {
         if (error.code === "PGRST116") {
-          return reply.status(404).send(notFound("Activity"));
+          return reply.status(404).send(notFound("Thread"));
         }
         return handleDbError(error, reply);
       }
 
       if (!data) {
-        return reply.status(404).send(notFound("Activity"));
+        return reply.status(404).send(notFound("Thread"));
       }
 
-      return { data: mapActivity(data as ActivityRow) };
+      return { data: mapThread(data as ThreadRow) };
     }
   );
 
-  // ── Delete activity ──────────────────────
-  app.delete<{ Params: { activityId: string } }>(
-    "/activities/:activityId",
+  // ── Delete thread ──────────────────────
+  app.delete<{ Params: { threadId: string } }>(
+    "/threads/:threadId",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId } = request.params;
+      const { threadId } = request.params;
 
       // Check existence first
       const { data: existing } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .select("id")
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .single();
 
       if (!existing) {
-        return reply.status(404).send(notFound("Activity"));
+        return reply.status(404).send(notFound("Thread"));
       }
 
       const { error } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .delete()
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId);
 
       if (error) {
@@ -213,39 +213,39 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  // ── Transition activity state ────────────
+  // ── Transition thread state ────────────
   app.post<{
-    Params: { activityId: string };
+    Params: { threadId: string };
     Body: { toState: string };
   }>(
-    "/activities/:activityId/transitions",
+    "/threads/:threadId/transitions",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
-      const { activityId } = request.params;
+      const { threadId } = request.params;
       const { toState } = request.body;
 
       if (!toState) {
         return reply.status(400).send(badRequest("toState is required."));
       }
 
-      // 1. Fetch current activity
+      // 1. Fetch current thread
       const { data: current, error: fetchError } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .select("*")
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .single();
 
       if (fetchError || !current) {
-        return reply.status(404).send(notFound("Activity"));
+        return reply.status(404).send(notFound("Thread"));
       }
 
-      const fromState = current.state as ActivityState;
+      const fromState = current.state as ThreadState;
 
       // 2. Validate transition using domain rules
       try {
-        assertValidActivityTransition(fromState, toState as ActivityState);
+        assertValidThreadTransition(fromState, toState as ThreadState);
       } catch (err: unknown) {
         if (err instanceof DomainTransitionError) {
           return reply.status(400).send(errorBody("INVALID_TRANSITION", err.message));
@@ -253,11 +253,11 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
         throw err;
       }
 
-      // 3. Update activity state
+      // 3. Update thread state
       const { data: updated, error: updateError } = await supabaseAdmin
-        .from("activities")
+        .from("threads")
         .update({ state: toState })
-        .eq("id", activityId)
+        .eq("id", threadId)
         .eq("user_id", userId)
         .select()
         .single();
@@ -267,14 +267,14 @@ export async function activityRoutes(app: FastifyInstance): Promise<void> {
       }
 
       // 4. Record transition in audit table
-      await supabaseAdmin.from("activity_state_transitions").insert({
-        activity_id: activityId,
+      await supabaseAdmin.from("thread_state_transitions").insert({
+        thread_id: threadId,
         user_id: userId,
         from_state: fromState,
         to_state: toState,
       });
 
-      return { data: mapActivity(updated as ActivityRow) };
+      return { data: mapThread(updated as ThreadRow) };
     }
   );
 }

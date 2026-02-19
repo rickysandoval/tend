@@ -67,8 +67,8 @@ describe("lifeAreaGroupsToWeights", () => {
       }),
     ];
     const touchpoints = [
-      { activityId: "act-h1", timestamp: "2026-02-15T00:00:00Z" },
-      { activityId: "act-m1", timestamp: "2026-02-10T00:00:00Z" },
+      { threadId: "act-h1", timestamp: "2026-02-15T00:00:00Z" },
+      { threadId: "act-m1", timestamp: "2026-02-10T00:00:00Z" },
     ];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints, now });
     expect(result).toHaveLength(2);
@@ -96,9 +96,9 @@ describe("lifeAreaGroupsToWeights", () => {
       }),
     ];
     const touchpoints = [
-      { activityId: "act-o", timestamp: "2026-02-08T00:00:00Z" },
-      { activityId: "act-m", timestamp: "2026-02-12T00:00:00Z" },
-      { activityId: "act-n", timestamp: "2026-02-15T00:00:00Z" },
+      { threadId: "act-o", timestamp: "2026-02-08T00:00:00Z" },
+      { threadId: "act-m", timestamp: "2026-02-12T00:00:00Z" },
+      { threadId: "act-n", timestamp: "2026-02-15T00:00:00Z" },
     ];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints, now });
     expect(result[0].weight).toBeLessThanOrEqual(result[1].weight);
@@ -114,7 +114,7 @@ describe("lifeAreaGroupsToWeights", () => {
         activityCount: 1,
       }),
     ];
-    const touchpoints = [{ activityId: "other-act", timestamp: "2026-02-15T00:00:00Z" }];
+    const touchpoints = [{ threadId: "other-act", timestamp: "2026-02-15T00:00:00Z" }];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints, now });
     expect(result[0].weight).toBe(0);
   });
@@ -157,10 +157,10 @@ describe("lifeAreaGroupsToWeights", () => {
       }),
     ];
     const touchpoints = [
-      { activityId: "act-h1", timestamp: "2026-02-15T08:00:00Z" },
-      { activityId: "act-m1", timestamp: "2026-02-15T09:00:00Z" },
-      { activityId: "act-m2", timestamp: "2026-02-14T12:00:00Z" },
-      { activityId: "act-m1", timestamp: "2026-02-10T12:00:00Z" },
+      { threadId: "act-h1", timestamp: "2026-02-15T08:00:00Z" },
+      { threadId: "act-m1", timestamp: "2026-02-15T09:00:00Z" },
+      { threadId: "act-m2", timestamp: "2026-02-14T12:00:00Z" },
+      { threadId: "act-m1", timestamp: "2026-02-10T12:00:00Z" },
     ];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints, now });
     expect(result).toHaveLength(2);
@@ -180,7 +180,7 @@ describe("lifeAreaGroupsToWeights", () => {
     ];
     const old = new Date(now);
     old.setUTCDate(old.getUTCDate() - (TOUCHPOINT_WEIGHT_WINDOW_DAYS + 1));
-    const touchpoints = [{ activityId: "act-a", timestamp: old.toISOString() }];
+    const touchpoints = [{ threadId: "act-a", timestamp: old.toISOString() }];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints, now });
     expect(result[0].weight).toBe(0);
   });

@@ -41,7 +41,7 @@ export interface FitbitStatus {
   connected: boolean;
   fitbitUserId?: string;
   lastSyncedAt?: string;
-  targetActivityId?: string;
+  targetThreadId?: string;
 }
 
 export type FitbitOAuthPlatform = "native" | "web";
@@ -317,7 +317,7 @@ export async function getFitbitStatus(userId: string): Promise<FitbitStatus> {
   // Also check for integration config
   const { data: integrationData } = await supabaseAdmin
     .from("fitbit_integrations")
-    .select("target_activity_id, last_synced_at")
+    .select("target_thread_id, last_synced_at")
     .eq("user_id", userId)
     .single();
 
@@ -328,10 +328,10 @@ export async function getFitbitStatus(userId: string): Promise<FitbitStatus> {
 
   if (integrationData) {
     const integration = integrationData as {
-      target_activity_id: string;
+      target_thread_id: string;
       last_synced_at: string | null;
     };
-    result.targetActivityId = integration.target_activity_id;
+    result.targetThreadId = integration.target_thread_id;
     if (integration.last_synced_at) {
       result.lastSyncedAt = integration.last_synced_at;
     }

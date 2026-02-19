@@ -16,7 +16,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useActivities, useActiveActivities, useShelfActivities } from "./use-activities";
+import { useThreads, useActiveThreads, useShelfThreads } from "./use-threads";
 import {
   groupActivitiesByLifeArea,
   type LifeAreaGroup,
@@ -109,9 +109,9 @@ export function useUpdateLifeArea() {
  *   - loading/error states
  */
 export function useActivitiesByLifeArea() {
-  const activityQuery = useActivities({ limit: 100 }); // all states, enough for overview/all-threads
+  const threadQuery = useThreads({ limit: 100 }); // all states, enough for overview/all-threads
   const lifeAreaQuery = useLifeAreas();
-  const activities: Activity[] = activityQuery.data?.data ?? [];
+  const activities: Activity[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
@@ -123,11 +123,11 @@ export function useActivitiesByLifeArea() {
     areas,
     allActivities: activities,
     lifeAreas,
-    isLoading: activityQuery.isLoading || lifeAreaQuery.isLoading,
-    isError: activityQuery.isError || lifeAreaQuery.isError,
-    error: activityQuery.error || lifeAreaQuery.error,
+    isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
+    isError: threadQuery.isError || lifeAreaQuery.isError,
+    error: threadQuery.error || lifeAreaQuery.error,
     refetch: () => {
-      activityQuery.refetch();
+      threadQuery.refetch();
       lifeAreaQuery.refetch();
     },
   };
@@ -140,9 +140,9 @@ export function useActivitiesByLifeArea() {
  * of just active activities.
  */
 export function useActiveActivitiesByLifeArea() {
-  const activityQuery = useActiveActivities();
+  const threadQuery = useActiveThreads();
   const lifeAreaQuery = useLifeAreas();
-  const activities: Activity[] = activityQuery.data?.data ?? [];
+  const activities: Activity[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
@@ -154,11 +154,11 @@ export function useActiveActivitiesByLifeArea() {
     areas,
     allActivities: activities,
     lifeAreas,
-    isLoading: activityQuery.isLoading || lifeAreaQuery.isLoading,
-    isError: activityQuery.isError || lifeAreaQuery.isError,
-    error: activityQuery.error || lifeAreaQuery.error,
+    isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
+    isError: threadQuery.isError || lifeAreaQuery.isError,
+    error: threadQuery.error || lifeAreaQuery.error,
     refetch: () => {
-      activityQuery.refetch();
+      threadQuery.refetch();
       lifeAreaQuery.refetch();
     },
   };
@@ -170,9 +170,9 @@ export function useActiveActivitiesByLifeArea() {
  * Used on the Shelf screen to show life-area-grouped layout.
  */
 export function useShelfActivitiesByLifeArea() {
-  const activityQuery = useShelfActivities();
+  const threadQuery = useShelfThreads();
   const lifeAreaQuery = useLifeAreas();
-  const activities: Activity[] = activityQuery.data?.data ?? [];
+  const activities: Activity[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
@@ -184,11 +184,11 @@ export function useShelfActivitiesByLifeArea() {
     areas,
     allActivities: activities,
     lifeAreas,
-    isLoading: activityQuery.isLoading || lifeAreaQuery.isLoading,
-    isError: activityQuery.isError || lifeAreaQuery.isError,
-    error: activityQuery.error || lifeAreaQuery.error,
+    isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
+    isError: threadQuery.isError || lifeAreaQuery.isError,
+    error: threadQuery.error || lifeAreaQuery.error,
     refetch: () => {
-      activityQuery.refetch();
+      threadQuery.refetch();
       lifeAreaQuery.refetch();
     },
   };

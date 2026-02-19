@@ -34,10 +34,10 @@ async function main() {
   try {
     await capture("01-overview-initial", "/");
     await capture("02-shelf", "/shelf");
-    await capture("03-all-activities", "/all-activities");
+    await capture("03-all-threads", "/all-threads");
 
-    // Activity detail (use seeded activity ID)
-    await capture("04-activity-detail", "/activity/20000000-0000-4000-8000-000000000001");
+    // Thread detail (use seeded thread ID)
+    await capture("04-thread-detail", "/thread/20000000-0000-4000-8000-000000000001");
   } catch (err) {
     console.error("Capture failed:", err.message);
   } finally {

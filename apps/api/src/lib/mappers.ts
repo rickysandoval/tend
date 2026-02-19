@@ -1,10 +1,10 @@
-import type { Activity, Objective, Touchpoint, LifeArea } from "@tldr/domain";
+import type { Thread, Objective, Touchpoint, LifeArea } from "@tldr/domain";
 
 // ────────────────────────────────────────────
 // DB row types (snake_case, from Supabase)
 // ────────────────────────────────────────────
 
-export interface ActivityRow {
+export interface ThreadRow {
   id: string;
   user_id: string;
   name: string;
@@ -29,7 +29,7 @@ export interface LifeAreaRow {
 
 export interface ObjectiveRow {
   id: string;
-  activity_id: string;
+  thread_id: string;
   user_id: string;
   label: string;
   status: string;
@@ -40,7 +40,7 @@ export interface ObjectiveRow {
 
 export interface TouchpointRow {
   id: string;
-  activity_id: string;
+  thread_id: string;
   user_id: string;
   timestamp: string;
   note: string | null;
@@ -53,15 +53,16 @@ export interface TouchpointRow {
 // Row → API mappers
 // ────────────────────────────────────────────
 
-export function mapActivity(row: ActivityRow): Activity {
-  const result: Activity = {
+export function mapThread(row: ThreadRow): Thread {
+  const result: Thread = {
     id: row.id,
     userId: row.user_id,
     name: row.name,
-    state: row.state as Activity["state"],
+    state: row.state as Thread["state"],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+  if (row.category != null) result.category = row.category;
   if (row.life_area_id != null) result.lifeAreaId = row.life_area_id;
   if (row.last_touched_at != null) result.lastTouchedAt = row.last_touched_at;
   if (row.gentle_interval_days != null) result.gentleIntervalDays = row.gentle_interval_days;
@@ -84,7 +85,7 @@ export function mapLifeArea(row: LifeAreaRow): LifeArea {
 export function mapObjective(row: ObjectiveRow): Objective {
   const result: Objective = {
     id: row.id,
-    activityId: row.activity_id,
+    threadId: row.thread_id,
     userId: row.user_id,
     label: row.label,
     status: row.status as Objective["status"],
@@ -98,7 +99,7 @@ export function mapObjective(row: ObjectiveRow): Objective {
 export function mapTouchpoint(row: TouchpointRow): Touchpoint {
   const result: Touchpoint = {
     id: row.id,
-    activityId: row.activity_id,
+    threadId: row.thread_id,
     userId: row.user_id,
     timestamp: new Date(row.timestamp).toISOString(),
     source: row.source as Touchpoint["source"],

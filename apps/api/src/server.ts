@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { healthRoutes } from "./routes/health.js";
 import { meRoutes } from "./routes/me.js";
-import { activityRoutes } from "./routes/activities.js";
+import { threadRoutes } from "./routes/threads.js";
 import { objectiveRoutes } from "./routes/objectives.js";
 import { touchpointRoutes } from "./routes/touchpoints.js";
 import { lifeAreaRoutes } from "./routes/life-areas.js";
@@ -25,7 +25,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   });
   await app.register(healthRoutes);
   await app.register(meRoutes);
-  await app.register(activityRoutes);
+  await app.register(threadRoutes);
   await app.register(objectiveRoutes);
   await app.register(touchpointRoutes);
   await app.register(lifeAreaRoutes);

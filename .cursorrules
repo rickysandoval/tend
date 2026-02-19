@@ -2,6 +2,14 @@
 
 You are an autonomous coding agent working on a Personal Continuity app MVP. Follow these rules strictly.
 
+## Fresh Session (New Chat)
+
+When the user says they are starting a **new chat** or gives you a **resume prompt** (e.g. "Pick up from handoff and run Phase X to completion"):
+- **Assume no prior chat history.** Do not rely on or refer to any previous conversation.
+- **Load context only from:** `TASKS.md`, `AGENT_HANDOFF.md` (latest handoff entry + template if Full tier), and any files or docs the resume prompt or handoff explicitly mentions (e.g. `docs/activity-to-thread-migration-plan.md` for Phase 19).
+- **Choose workflow tier** from `AGENT_WORKFLOW_TIERS.md` based on the phase/tasks (Phase 19 is Full: contract, domain, DB, API, mobile, docs).
+- Then proceed with Execution Rules: confirm ticket, work to completion, auto-chain tickets in the phase, write handoff after each ticket.
+
 ## Before Starting Any Work
 
 1. **Choose workflow tier** (see `AGENT_WORKFLOW_TIERS.md`). Use **Light** for single-package, no-DB/no-contract, clearly scoped tasks; use **Full** for multi-package, DB/OpenAPI, phase boundaries, or when unsure.
@@ -110,6 +118,13 @@ pnpm --filter @tldr/api db:reset      # reset + re-apply migrations
 pnpm --filter @tldr/api dev           # start API server (tsx watch)
 pnpm --filter @tldr/api db:stop       # stop local Supabase
 ```
+
+## Character and Punctuation (Required)
+
+- **Use only ASCII apostrophe** `'` (U+0027) for possessives and contractions. Do not use the Unicode right single quotation mark `'` (U+2019) or other curly/smart apostrophes — they break search/replace and tooling.
+- **Use only straight double quotes** `"` (U+0022) in code and config. Avoid Unicode curly/smart quotes `"` `"` (U+201C, U+201D).
+- When writing or editing prose (docs, comments, commit messages), prefer ASCII apostrophe and straight quotes so edits and grep work reliably.
+- To verify the repo is clean: `pnpm run check:ascii` (fails on curly apostrophes/quotes). Optionally add to CI or pre-commit.
 
 ## Anti-Patterns (Do Not Ship)
 

@@ -4,7 +4,7 @@
  */
 
 export const LIMITS = {
-  activityName: { min: 1, max: 500 },
+  threadName: { min: 1, max: 500 },
   category: { max: 200 },
   objectiveLabel: { min: 1, max: 500 },
   touchpointNote: { max: 2000 },
@@ -53,14 +53,14 @@ function resultErr(error: string): ValidationErr {
   return { ok: false, error };
 }
 
-/** Required non-empty string (e.g. activity name). Trimmed; must have length in [min, max]. */
-export function validateActivityName(raw: string): ValidationResult {
+/** Required non-empty string (e.g. thread name). Trimmed; must have length in [min, max]. */
+export function validateThreadName(raw: string): ValidationResult {
   const value = trim(raw);
-  if (value.length < LIMITS.activityName.min) {
+  if (value.length < LIMITS.threadName.min) {
     return resultErr("name must not be empty after trimming.");
   }
-  if (value.length > LIMITS.activityName.max) {
-    return resultErr(`name must be at most ${LIMITS.activityName.max} characters.`);
+  if (value.length > LIMITS.threadName.max) {
+    return resultErr(`name must be at most ${LIMITS.threadName.max} characters.`);
   }
   return resultOk(value);
 }

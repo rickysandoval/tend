@@ -1,6 +1,6 @@
 # Slide-up sheet ideal pattern
 
-**Reference implementation:** `EditActivitySheet` (activity/thread "Settings & Actions").
+**Reference implementation:** `EditThreadSheet` (thread "Settings & Actions").
 
 This doc spells out the specific traits of that sheet we want to generalize when implementing or refactoring other similar sheets. Use it as a checklist so each sheet aligns to one coherent experience.
 
@@ -43,7 +43,7 @@ For entity **properties** (name, life area, rhythm, etc.) we want **no Save/Canc
 
 **Generalize:** Any sheet that edits entity "settings" (name, category, interval, color, etc.) should use this pattern unless the edit is a heavy multi-field form (see §6).
 
-**Tokens:** `field`, `fieldLabel`, `fieldValue`, `fieldPlaceholder`, `inputRow`, `textInput` from EditActivitySheet (or shared from a future design module).
+**Tokens:** `field`, `fieldLabel`, `fieldValue`, `fieldPlaceholder`, `inputRow`, `textInput` from EditThreadSheet (or shared from a future design module).
 
 ---
 
@@ -59,7 +59,7 @@ For actions that are **not** "edit a property" (e.g. "Mark as complete", "Move t
   - Label: `Typography.caption`, **same color as icon**, `numberOfLines={2}` for long copy. Calm, reassuring copy (e.g. "Archive — you can always bring it back").
 - **Section container:** `marginTop: Spacing.lg`, `paddingTop: Spacing.lg`, `borderTopWidth: 1`, `borderTopColor: Colors.light.borderLight`.
 
-**Generalize:** Any sheet that shows a list of actions (objective: Edit / Archive / Delete; activity: transitions; etc.) should use this **same** action-row style so "list of actions" looks and feels the same everywhere.
+**Generalize:** Any sheet that shows a list of actions (objective: Edit / Archive / Delete; thread: transitions; etc.) should use this **same** action-row style so "list of actions" looks and feels the same everywhere.
 
 **Tokens:** `transitionsSection`, `transitionsLabel`, `transitionButton`, `transitionButtonPressed`, `transitionIcon`, `transitionLabel` (or shared equivalents).
 
@@ -104,7 +104,7 @@ When building a new sheet or refactoring an existing one to match the ideal:
 - [ ] Content order: properties → (loading/error) → action section → danger zone (if applicable).
 - [ ] Properties use tap-to-edit + immediate mutation (no Save/Cancel) unless it's a heavy multi-field form (§6).
 - [ ] Property labels: overline, textSecondary; values: body, tappable.
-- [ ] Action list uses card-style rows: surfaceRaised, icon + label, semantic colors, same spacing/border as EditActivitySheet.
+- [ ] Action list uses card-style rows: surfaceRaised, icon + label, semantic colors, same spacing/border as EditThreadSheet.
 - [ ] Danger zone separated; destructive action has confirmation modal only for Activity and Life area (objectives/touchpoints: no confirmation).
 - [ ] If Save/Cancel is used, only for true multi-field form; include a `SheetActionsRow` as the last child with Cancel/Save (and optional Remove).
 
@@ -114,7 +114,7 @@ When building a new sheet or refactoring an existing one to match the ideal:
 
 | Sheet | Uses BottomSheet | Align to ideal |
 |-------|------------------|----------------|
-| **EditActivitySheet** | Yes | **Reference.** Scroll handled by sheet's own ScrollView (max height). |
+| **EditThreadSheet** | Yes | **Reference.** Scroll handled by sheet's own ScrollView (max height). |
 | **ObjectiveActionSheet** | Yes | **Aligned.** Card-style action rows with section label; ScrollView + max height; backdrop tap commits label then closes; tap-outside collapses editor. Consider merging with inline label edit (one sheet, Activity-style) in a later pass. |
 | **EditObjectiveSheet** | — | **Removed.** Single-sheet objective (ObjectiveActionSheet with inline label edit + actions) made it redundant; no callers. |
 | **EditTouchpointSheet** | Yes | **Aligned.** Save/Cancel (multi-field); no title; ScrollView + max height; "Remove from timeline" in separate danger zone; no confirmation for touchpoint delete (§5). |
@@ -133,4 +133,4 @@ Future (out of scope for this doc but useful later):
 - Shared "SheetActionRow" for the card-style action button (icon + label, semantic color).
 - Shared "DangerZone" + "ConfirmDestroyModal" for destructive action + confirmation dialog.
 
-Until then, copy the relevant style blocks from `EditActivitySheet.tsx` (field, transitionButton, dangerZone, deleteButton, confirmOverlay, etc.) when implementing a new sheet.
+Until then, copy the relevant style blocks from `EditThreadSheet.tsx` (field, transitionButton, dangerZone, deleteButton, confirmOverlay, etc.) when implementing a new sheet.
