@@ -229,88 +229,80 @@ export default function OverviewScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-        {/* MVA mutation error feedback */}
-        {createTouchpoint.error ? (
-          <MutationErrorBanner
-            message={createTouchpoint.error.message}
-            onDismiss={() => createTouchpoint.reset()}
-          />
-        ) : null}
-
-        <Text style={styles.heading}>Your Continuity</Text>
-        <Text style={styles.subtext}>Active threads at a glance</Text>
-
-        {/* Upcoming calendar events — degrades gracefully */}
-        <UpcomingEvents
-          events={calendarQuery.data?.data ?? []}
-          connected={calendarQuery.data?.connected ?? false}
-          isLoading={calendarQuery.isLoading}
-        />
-
-        {/* "This Week" reflection card — always visible, contextual */}
-        <ThisWeekCard activities={allActivities} lifeAreas={lifeAreas} />
-
-        {/* "What's Next?" gentle suggestions for untouched activities */}
-        <WhatsNextSection activities={allActivities} lifeAreas={lifeAreas} />
-
-        {/* "Where you've been lately" — life area visualization */}
-        <LifeAreaVisualization
-          items={lifeAreaVizItems}
-          onSelect={(id) => {
-            if (id != null) router.push(`/life-area/${id}`);
-          }}
-          onFilterPress={() => setChartFilterSheetVisible(true)}
-          filterActive={excludedFromChartIds.size > 0}
-        />
-        <ChartFilterSheet
-          visible={chartFilterSheetVisible}
-          onClose={() => setChartFilterSheetVisible(false)}
-          areas={areas}
-          excludedIds={excludedFromChartIds}
-          onToggle={handleChartFilterToggle}
-        />
-
-        {/* Welcome state for first-time users with no activities */}
-        {allActivities.length === 0 ? (
-          <View style={styles.section}>
-            <EmptyView
-              title="Welcome to your continuity space"
-              hint="Tap + to start something new"
+          {createTouchpoint.error ? (
+            <MutationErrorBanner
+              message={createTouchpoint.error.message}
+              onDismiss={() => createTouchpoint.reset()}
             />
-          </View>
-        ) : (
-          <>
-            {/* Life area sections */}
-            {areas.map((area) => (
-              <LifeAreaSection
-                key={area.id ?? area.name}
-                area={area}
-                expanded={expandedAreas.has(area.id ?? area.name)}
-                onToggle={() => handleToggleArea(area.id ?? area.name)}
-                onNavigate={handleNavigateToLifeArea}
-                onQuickTouch={handleQuickTouchFromPrompt}
-                onDismiss={handleDismiss}
-                dismissedIds={dismissedIds}
-                isMutating={createTouchpoint.isPending}
-              />
-            ))}
+          ) : null}
 
-            {/* "See All Threads" link */}
-            <Pressable
-              style={styles.allActivitiesLink}
-              onPress={() => router.push("/all-threads")}
-              accessibilityRole="link"
-              accessibilityLabel="See all threads"
-            >
-              <Text style={styles.allActivitiesText}>See All Threads</Text>
-              <FontAwesome
-                name="chevron-right"
-                size={12}
-                color={Colors.light.tint}
+          <Text style={styles.heading}>Your Continuity</Text>
+          <Text style={styles.subtext}>Active threads at a glance</Text>
+
+          <UpcomingEvents
+            events={calendarQuery.data?.data ?? []}
+            connected={calendarQuery.data?.connected ?? false}
+            isLoading={calendarQuery.isLoading}
+          />
+
+          <ThisWeekCard activities={allActivities} lifeAreas={lifeAreas} />
+
+          <WhatsNextSection activities={allActivities} lifeAreas={lifeAreas} />
+
+          <LifeAreaVisualization
+            items={lifeAreaVizItems}
+            onSelect={(id) => {
+              if (id != null) router.push(`/life-area/${id}`);
+            }}
+            onFilterPress={() => setChartFilterSheetVisible(true)}
+            filterActive={excludedFromChartIds.size > 0}
+          />
+          <ChartFilterSheet
+            visible={chartFilterSheetVisible}
+            onClose={() => setChartFilterSheetVisible(false)}
+            areas={areas}
+            excludedIds={excludedFromChartIds}
+            onToggle={handleChartFilterToggle}
+          />
+
+          {allActivities.length === 0 ? (
+            <View style={styles.section}>
+              <EmptyView
+                title="Welcome to your continuity space"
+                hint="Tap + to start something new"
               />
-            </Pressable>
-          </>
-        )}
+            </View>
+          ) : (
+            <>
+              {areas.map((area) => (
+                <LifeAreaSection
+                  key={area.id ?? area.name}
+                  area={area}
+                  expanded={expandedAreas.has(area.id ?? area.name)}
+                  onToggle={() => handleToggleArea(area.id ?? area.name)}
+                  onNavigate={handleNavigateToLifeArea}
+                  onQuickTouch={handleQuickTouchFromPrompt}
+                  onDismiss={handleDismiss}
+                  dismissedIds={dismissedIds}
+                  isMutating={createTouchpoint.isPending}
+                />
+              ))}
+
+              <Pressable
+                style={styles.allActivitiesLink}
+                onPress={() => router.push("/all-threads")}
+                accessibilityRole="link"
+                accessibilityLabel="See all threads"
+              >
+                <Text style={styles.allActivitiesText}>See All Threads</Text>
+                <FontAwesome
+                  name="chevron-right"
+                  size={12}
+                  color={Colors.light.tint}
+                />
+              </Pressable>
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
 
