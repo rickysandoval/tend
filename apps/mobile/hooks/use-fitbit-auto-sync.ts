@@ -4,7 +4,7 @@
  * - Fires at most once per 15 minutes
  * - Only runs if Fitbit is connected and an integration target is configured
  * - Failures are completely silent (no error banners, no toasts)
- * - Invalidates touchpoint and activity caches after sync
+ * - Invalidates touchpoint and thread caches after sync
  */
 
 import { useEffect, useRef } from "react";

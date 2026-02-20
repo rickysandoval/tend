@@ -2,10 +2,10 @@
  * Objective query and mutation hooks.
  *
  * Design:
- *  - Objectives are always scoped to an activity.
+ *  - Objectives are always scoped to a thread.
  *  - Status transitions use optimistic updates for instant UI feedback.
  *  - Failed mutations roll back to previous cache state.
- *  - Mutations invalidate relevant caches including parent activity detail.
+ *  - Mutations invalidate relevant caches including parent thread detail.
  */
 
 import {
@@ -59,7 +59,7 @@ export function useObjectives(
 
 // --- Mutation hooks ---
 
-/** Create a new objective. Invalidates objective and activity caches. */
+/** Create a new objective. Invalidates objective and thread caches. */
 export function useCreateObjective() {
   const queryClient = useQueryClient();
 

@@ -5,17 +5,17 @@ import { useRouter } from "expo-router";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useShelfActivitiesByLifeArea } from "@/hooks/use-life-areas";
+import { useShelfThreadsByLifeArea } from "@/hooks/use-life-areas";
 import { ShelfLifeAreaSection } from "@/components/ShelfLifeAreaSection";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { CreateThreadFAB } from "@/components/CreateThreadFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 
 /**
- * Shelf / Ideas screen — shows shelved/idea activities grouped by life area.
+ * Shelf / Ideas screen — shows shelved/idea threads grouped by life area.
  *
  * Users can:
- *  - View shelved/idea activities by life area
+ *  - View shelved/idea threads by life area
  *  - Navigate to detail to add notes
  *  - Promote a shelf item to active
  *  - Log a quick touchpoint without activating
@@ -23,7 +23,7 @@ import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 export default function ShelfScreen() {
   const router = useRouter();
   const { areas, isLoading, isError, error, refetch } =
-    useShelfActivitiesByLifeArea();
+    useShelfThreadsByLifeArea();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
 

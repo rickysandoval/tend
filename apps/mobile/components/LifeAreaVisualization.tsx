@@ -28,7 +28,7 @@ export interface LifeAreaVisualizationItem {
   x: number;
   y: number;
   r: number;
-  /** When true, circle is rendered as outline only (no fill) to indicate no recent activity. */
+  /** When true, circle is rendered as outline only (no fill) to indicate no recent touches. */
   empty?: boolean;
 }
 
@@ -43,7 +43,7 @@ interface LifeAreaVisualizationProps {
 }
 
 const DEFAULT_SUBTITLE = "Your continuity at a glance";
-const EMPTY_MESSAGE = "Touch activities to see them here";
+const EMPTY_MESSAGE = "Touch threads to see them here";
 
 
 // ─── Circle rendering ─────────────────────────────────────────────────────
@@ -227,15 +227,32 @@ export function LifeAreaVisualization({
 
   const top = -(extYTop + VB_PAD);
   const height = extYTop + VB_PAD + extYBot + VB_PAD;
-  const viewBox = `${minX} ${top} ${widthX} ${height}`;
+
+  // When content is small (low presence), expand the viewBox so circles don't fill the card
+  // and wrongly suggest high presence. Content size ~1.2 or below gets expanded so it fills at most ~55% of the view.
+  const CONTENT_SIZE_THRESHOLD = 1.2;
+  const MAX_FILL_RATIO = 0.55;
+  const contentSize = Math.max(widthX, height);
+  let viewMinX = minX;
+  let viewTop = top;
+  let viewWidth = widthX;
+  let viewHeight = height;
+  if (contentSize > 0 && contentSize < CONTENT_SIZE_THRESHOLD) {
+    const scale = 1 / MAX_FILL_RATIO;
+    viewWidth = widthX * scale;
+    viewHeight = height * scale;
+    viewMinX = minX + (widthX / 2) * (1 - scale);
+    viewTop = top + (height / 2) * (1 - scale);
+  }
+  const viewBox = `${viewMinX} ${viewTop} ${viewWidth} ${viewHeight}`;
 
   // Aspect ratio for the SVG container
-  const aspectRatio = widthX / height;
+  const aspectRatio = viewWidth / viewHeight;
   const svgWidth = vizSize;
   const svgHeight = vizSize / aspectRatio;
 
   // Convert label positions to pixels and font size to px for RN Text overlay
-  const scaleX = svgWidth / widthX;
+  const scaleX = svgWidth / viewWidth;
   const labelLayouts = items.map((item, i) => {
     const label = labels[i];
     const svgY = label.inside
@@ -246,10 +263,10 @@ export function LifeAreaVisualization({
     const { x: px, y: py } = viewBoxToPixels(
       item.x,
       svgY,
-      minX,
-      top,
-      widthX,
-      height,
+      viewMinX,
+      viewTop,
+      viewWidth,
+      viewHeight,
       svgWidth,
       svgHeight
     );

@@ -13,8 +13,8 @@ function makeGroup(overrides: Partial<LifeAreaGroup> & { name: string }): LifeAr
   return {
     id: "area-1",
     color,
-    activities: [],
-    activityCount: 0,
+    threads: [],
+    threadCount: 0,
     lastTouchedAt: undefined,
     isUncategorized: false,
     ...overrides,
@@ -56,14 +56,14 @@ describe("lifeAreaGroupsToWeights", () => {
       makeGroup({
         id: "a1",
         name: "Health",
-        activities: [{ id: "act-h1" }] as LifeAreaGroup["activities"],
-        activityCount: 1,
+        threads: [{ id: "act-h1" }] as LifeAreaGroup["threads"],
+        threadCount: 1,
       }),
       makeGroup({
         id: "a2",
         name: "Music",
-        activities: [{ id: "act-m1" }] as LifeAreaGroup["activities"],
-        activityCount: 1,
+        threads: [{ id: "act-m1" }] as LifeAreaGroup["threads"],
+        threadCount: 1,
       }),
     ];
     const touchpoints = [
@@ -82,17 +82,17 @@ describe("lifeAreaGroupsToWeights", () => {
       makeGroup({
         id: "old",
         name: "Old",
-        activities: [{ id: "act-o" }] as LifeAreaGroup["activities"],
+        threads: [{ id: "act-o" }] as LifeAreaGroup["threads"],
       }),
       makeGroup({
         id: "mid",
         name: "Mid",
-        activities: [{ id: "act-m" }] as LifeAreaGroup["activities"],
+        threads: [{ id: "act-m" }] as LifeAreaGroup["threads"],
       }),
       makeGroup({
         id: "new",
         name: "New",
-        activities: [{ id: "act-n" }] as LifeAreaGroup["activities"],
+        threads: [{ id: "act-n" }] as LifeAreaGroup["threads"],
       }),
     ];
     const touchpoints = [
@@ -110,8 +110,8 @@ describe("lifeAreaGroupsToWeights", () => {
       makeGroup({
         id: "quiet",
         name: "Quiet",
-        activities: [{ id: "act-q" }] as LifeAreaGroup["activities"],
-        activityCount: 1,
+        threads: [{ id: "act-q" }] as LifeAreaGroup["threads"],
+        threadCount: 1,
       }),
     ];
     const touchpoints = [{ threadId: "other-act", timestamp: "2026-02-15T00:00:00Z" }];
@@ -121,7 +121,7 @@ describe("lifeAreaGroupsToWeights", () => {
 
   it("assigns 0 to all groups when touchpoints is empty", () => {
     const groups: LifeAreaGroup[] = [
-      makeGroup({ id: "a", name: "A", activities: [{ id: "act-a" }] as LifeAreaGroup["activities"] }),
+      makeGroup({ id: "a", name: "A", threads: [{ id: "act-a" }] as LifeAreaGroup["threads"] }),
     ];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints: [], now });
     expect(result[0].weight).toBe(0);
@@ -129,8 +129,8 @@ describe("lifeAreaGroupsToWeights", () => {
 
   it("preserves order of input groups", () => {
     const groups: LifeAreaGroup[] = [
-      makeGroup({ id: "first", name: "First", activities: [] }),
-      makeGroup({ id: "second", name: "Second", activities: [] }),
+      makeGroup({ id: "first", name: "First", threads: [] }),
+      makeGroup({ id: "second", name: "Second", threads: [] }),
     ];
     const result = lifeAreaGroupsToWeights(groups, { touchpoints: [], now });
     expect(result[0].name).toBe("First");
@@ -146,14 +146,14 @@ describe("lifeAreaGroupsToWeights", () => {
       makeGroup({
         id: "health",
         name: "Health",
-        activities: [{ id: "act-h1" }] as LifeAreaGroup["activities"],
-        activityCount: 1,
+        threads: [{ id: "act-h1" }] as LifeAreaGroup["threads"],
+        threadCount: 1,
       }),
       makeGroup({
         id: "music",
         name: "Music",
-        activities: [{ id: "act-m1" }, { id: "act-m2" }] as LifeAreaGroup["activities"],
-        activityCount: 2,
+        threads: [{ id: "act-m1" }, { id: "act-m2" }] as LifeAreaGroup["threads"],
+        threadCount: 2,
       }),
     ];
     const touchpoints = [
@@ -174,8 +174,8 @@ describe("lifeAreaGroupsToWeights", () => {
       makeGroup({
         id: "a",
         name: "A",
-        activities: [{ id: "act-a" }] as LifeAreaGroup["activities"],
-        activityCount: 1,
+        threads: [{ id: "act-a" }] as LifeAreaGroup["threads"],
+        threadCount: 1,
       }),
     ];
     const old = new Date(now);

@@ -167,6 +167,10 @@ export default function RootLayout() {
             name="palette"
             options={{ title: "Life Area Palette" }}
           />
+          <Stack.Screen
+            name="tune"
+            options={{ title: "Viz tuning" }}
+          />
         </Stack>
         <FeedbackButton />
         <FitbitAutoSyncEffect />

@@ -14,7 +14,7 @@ describe("objectives endpoints", () => {
     authHeader = ctx.authHeader;
     userId = ctx.userId;
 
-    // Create a parent activity for objectives
+    // Create a parent thread for objectives
     const actRes = await app.inject({
       method: "POST",
       url: "/threads",
@@ -58,7 +58,7 @@ describe("objectives endpoints", () => {
       method: "POST",
       url: "/objectives",
       headers: authHeader,
-      payload: { label: "MissingActivity" },
+      payload: { label: "MissingThread" },
     });
     expect(res.statusCode).toBe(400);
   });

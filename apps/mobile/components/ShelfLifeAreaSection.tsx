@@ -1,5 +1,5 @@
 /**
- * ShelfLifeAreaSection — collapsible section for shelf/idea activities by life area.
+ * ShelfLifeAreaSection — collapsible section for shelf/idea threads by life area.
  *
  * Colored header + ShelfThreadCards. Simpler than LifeAreaSection (no quiet-thread prompts).
  */
@@ -29,10 +29,10 @@ export function ShelfLifeAreaSection({
   onMutationError,
   onNavigate,
 }: ShelfLifeAreaSectionProps) {
-  const mostRecentTouch = area.activities.reduce<string | undefined>(
-    (latest, a) => {
-      if (!a.lastTouchedAt) return latest;
-      if (!latest || a.lastTouchedAt > latest) return a.lastTouchedAt;
+  const mostRecentTouch = area.threads.reduce<string | undefined>(
+(latest, t) => {
+    if (!t.lastTouchedAt) return latest;
+    if (!latest || t.lastTouchedAt > latest) return t.lastTouchedAt;
       return latest;
     },
     undefined
@@ -83,7 +83,7 @@ export function ShelfLifeAreaSection({
               ) : null}
             </View>
             <View style={styles.headerRight}>
-              <Text style={styles.countBadge}>{area.activityCount}</Text>
+              <Text style={styles.countBadge}>{area.threadCount}</Text>
               <FontAwesome
                 name={expanded ? "chevron-down" : "chevron-right"}
                 size={12}
@@ -92,17 +92,17 @@ export function ShelfLifeAreaSection({
             </View>
           </View>
           <Text style={styles.headerMeta}>
-            {area.activityCount} {area.activityCount === 1 ? "idea" : "ideas"}
+            {area.threadCount} {area.threadCount === 1 ? "idea" : "ideas"}
           </Text>
         </View>
       </Pressable>
 
       {expanded ? (
         <View style={styles.cardList}>
-          {area.activities.map((activity) => (
+          {area.threads.map((thread) => (
             <ShelfThreadCard
-              key={activity.id}
-              thread={activity}
+              key={thread.id}
+              thread={thread}
               accentColor={area.color}
               onMutationError={onMutationError}
             />

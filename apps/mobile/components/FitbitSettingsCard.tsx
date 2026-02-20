@@ -3,7 +3,7 @@
  *
  * States:
  *  - Disconnected: "Fitbit" label + "Connect" button
- *  - Connected: green badge + activity picker + sync status + disconnect
+ *  - Connected: green badge + thread picker + sync status + disconnect
  */
 
 import { useState, useCallback, useMemo, useEffect } from "react";
@@ -60,20 +60,20 @@ export function FitbitSettingsCard() {
   const disconnectMutation = useDisconnectFitbit();
   const updateIntegration = useUpdateFitbitIntegration();
   const syncMutation = useFitbitSync();
-  const { data: activitiesData } = useThreads({ state: "active" });
+  const { data: threadsData } = useThreads({ state: "active" });
 
   const [isConnecting, setIsConnecting] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pendingThreadId, setPendingThreadId] = useState<string | null>(null);
 
-  const activeActivities = activitiesData?.data ?? [];
-  const selectedActivity = activeActivities.find(
+  const activeThreads = threadsData?.data ?? [];
+  const selectedThread = activeThreads.find(
     (thread: { id: string }) => thread.id === status?.targetThreadId
   );
 
-  const sortedActivities = useMemo(
-    () => [...activeActivities].sort((a, b) => a.name.localeCompare(b.name)),
-    [activeActivities]
+  const sortedThreads = useMemo(
+    () => [...activeThreads].sort((a, b) => a.name.localeCompare(b.name)),
+    [activeThreads]
   );
 
   useEffect(() => {
@@ -204,24 +204,24 @@ export function FitbitSettingsCard() {
         </View>
       </View>
 
-      {/* Selected activity (compact by default) */}
+      {/* Selected thread (compact by default) */}
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>Import workouts to:</Text>
-        {selectedActivity ? (
-          <View style={styles.selectedActivityRow}>
-            <View style={styles.selectedActivityPill}>
-              <Text style={styles.selectedActivityText}>{selectedActivity.name}</Text>
+        {selectedThread ? (
+          <View style={styles.selectedThreadRow}>
+            <View style={styles.selectedThreadPill}>
+              <Text style={styles.selectedThreadText}>{selectedThread.name}</Text>
             </View>
             <Pressable onPress={openPicker} hitSlop={8}>
               <Text style={styles.linkAction}>Change</Text>
             </Pressable>
           </View>
-        ) : activeActivities.length > 0 ? (
-          <Pressable onPress={openPicker} style={styles.chooseActivityButton}>
-            <Text style={styles.chooseActivityButtonText}>Choose thread</Text>
+        ) : activeThreads.length > 0 ? (
+          <Pressable onPress={openPicker} style={styles.chooseThreadButton}>
+            <Text style={styles.chooseThreadButtonText}>Choose thread</Text>
           </Pressable>
         ) : (
-          <Text style={styles.emptyText}>No active activities. Create one first.</Text>
+          <Text style={styles.emptyText}>No active threads. Create one first.</Text>
         )}
       </View>
 
@@ -271,7 +271,7 @@ export function FitbitSettingsCard() {
           {syncMutation.isError && (
             <Text style={styles.syncError}>
               {(syncMutation.error as ApiError)?.code === "FITBIT_AUTH_FAILED"
-                ? "Connection expired. Tap Reconnect below to re-authorize (your activity link is kept)."
+                ? "Connection expired. Tap Reconnect below to re-authorize (your thread link is kept)."
                 : "Couldn't reach Fitbit — try again in a moment"}
             </Text>
           )}
@@ -299,7 +299,7 @@ export function FitbitSettingsCard() {
         </Pressable>
       </View>
 
-      {/* Activity picker modal */}
+      {/* Thread picker modal */}
       <Modal
         visible={pickerVisible}
         transparent
@@ -312,17 +312,17 @@ export function FitbitSettingsCard() {
 
             <ScrollView style={styles.modalList} contentContainerStyle={styles.modalListContent}>
               <View style={styles.modalSection}>
-                <Text style={styles.modalSectionTitle}>Activities</Text>
-                {sortedActivities.map((activity) => {
-                  const selected = pendingThreadId === activity.id;
+                <Text style={styles.modalSectionTitle}>Threads</Text>
+                {sortedThreads.map((thread) => {
+                  const selected = pendingThreadId === thread.id;
                   return (
                     <Pressable
-                      key={activity.id}
+                      key={thread.id}
                       style={[styles.modalRow, selected && styles.modalRowSelected]}
-                      onPress={() => setPendingThreadId(activity.id)}
+                      onPress={() => setPendingThreadId(thread.id)}
                     >
                       <Text style={[styles.modalRowText, selected && styles.modalRowTextSelected]}>
-                        {activity.name}
+                        {thread.name}
                       </Text>
                     </Pressable>
                   );
@@ -419,12 +419,12 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Colors.light.textSecondary,
   },
-  selectedActivityRow: {
+  selectedThreadRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
   },
-  selectedActivityPill: {
+  selectedThreadPill: {
     alignSelf: "flex-start",
     backgroundColor: Colors.light.surfaceRaised,
     borderRadius: Spacing.badgeRadius,
@@ -433,19 +433,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.border,
   },
-  selectedActivityText: {
+  selectedThreadText: {
     ...Typography.caption,
     color: Colors.light.text,
     fontWeight: "600",
   },
-  chooseActivityButton: {
+  chooseThreadButton: {
     alignSelf: "flex-start",
     backgroundColor: Colors.light.surfaceRaised,
     borderRadius: Spacing.badgeRadius,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
   },
-  chooseActivityButtonText: {
+  chooseThreadButtonText: {
     ...Typography.caption,
     color: Colors.light.tint,
     fontWeight: "600",

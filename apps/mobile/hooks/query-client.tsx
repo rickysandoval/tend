@@ -2,7 +2,7 @@
  * TanStack Query client setup + provider component.
  *
  * Default config:
- *  - staleTime: 30s (activities don't change super frequently)
+ *  - staleTime: 30s (threads don't change super frequently)
  *  - retry: 1 (one retry on failure, avoid hammering API)
  *  - refetchOnWindowFocus: true (keep data fresh when app regains focus)
  */

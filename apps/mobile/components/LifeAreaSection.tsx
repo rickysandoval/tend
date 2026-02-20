@@ -1,11 +1,11 @@
 /**
- * LifeAreaSection — a collapsible section header + activity cards for one life area.
+ * LifeAreaSection — a collapsible section header + thread cards for one life area.
  *
  * Features:
- *   - Colored accent header with area name and activity count
+ *   - Colored accent header with area name and thread count
  *   - Expand/collapse toggle (session-persisted via parent state)
- *   - Quiet areas (all activities gently inactive) get softer visual treatment
- *   - Gently inactive activities within a section are rendered dimmed
+ *   - Quiet areas (all threads gently inactive) get softer visual treatment
+ *   - Gently inactive threads within a section are rendered dimmed
  *   - QuietThreadPromptCard for gently inactive threads (quick touch affordance)
  *
  * Usage:
@@ -28,8 +28,8 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { isGentlyInactive, formatLastTouched } from "@/lib/thread-helpers";
 import { ThreadCard } from "./ThreadCard";
-import { QuietThreadPromptCard } from "./QuietThreadPromptCard";
 import type { LifeAreaGroup } from "@/lib/life-areas";
+import { QuietThreadPromptCard } from "./QuietThreadPromptCard";
 
 interface LifeAreaSectionProps {
   area: LifeAreaGroup;
@@ -59,18 +59,18 @@ export function LifeAreaSection({
 }: LifeAreaSectionProps) {
   const now = new Date();
 
-  // Determine which activities are gently inactive
-  const inactiveCount = area.activities.filter((a) =>
-    isGentlyInactive(a, now)
+  // Determine which threads are gently inactive
+  const inactiveCount = area.threads.filter((t) =>
+    isGentlyInactive(t, now)
   ).length;
-  const isQuietArea = inactiveCount === area.activityCount;
+  const isQuietArea = inactiveCount === area.threadCount;
 
   // Format last touched for the header — only show actual touch recency
-  // (creating an activity doesn't count as "touching" it)
-  const mostRecentTouch = area.activities.reduce<string | undefined>(
-    (latest, a) => {
-      if (!a.lastTouchedAt) return latest;
-      if (!latest || a.lastTouchedAt > latest) return a.lastTouchedAt;
+  // (creating a thread doesn't count as "touching" it)
+  const mostRecentTouch = area.threads.reduce<string | undefined>(
+    (latest, t) => {
+      if (!t.lastTouchedAt) return latest;
+      if (!latest || t.lastTouchedAt > latest) return t.lastTouchedAt;
       return latest;
     },
     undefined,
@@ -79,9 +79,9 @@ export function LifeAreaSection({
     ? formatLastTouched(mostRecentTouch)
     : undefined;
 
-  // Build line 2: "N activities" + optional "· M quiet"
+  // Build line 2: "N threads" + optional "· M quiet"
   const line2Parts: string[] = [
-    `${area.activityCount} ${area.activityCount === 1 ? "thread" : "threads"}`,
+    `${area.threadCount} ${area.threadCount === 1 ? "thread" : "threads"}`,
   ];
   if (inactiveCount > 0) {
     line2Parts.push(`${inactiveCount} quiet`);
@@ -146,7 +146,7 @@ export function LifeAreaSection({
               ) : null}
             </View>
             <View style={styles.headerRight}>
-              <Text style={styles.countBadge}>{area.activityCount}</Text>
+              <Text style={styles.countBadge}>{area.threadCount}</Text>
               <FontAwesome
                 name={expanded ? "chevron-down" : "chevron-right"}
                 size={12}
@@ -155,24 +155,24 @@ export function LifeAreaSection({
             </View>
           </View>
 
-          {/* Line 2: "N activities · M quiet" */}
+          {/* Line 2: "N threads · M quiet" */}
           <Text style={styles.headerMeta}>{line2}</Text>
         </View>
       </Pressable>
 
-      {/* ─── Activity Cards ──────────────────────────── */}
+      {/* ─── Thread Cards ──────────────────────────── */}
       {expanded ? (
         <View style={styles.cardList}>
-          {area.activities.map((activity) => {
-            const inactive = isGentlyInactive(activity, now);
-            const isDismissed = dismissedIds.has(activity.id);
+          {area.threads.map((thread) => {
+            const inactive = isGentlyInactive(thread, now);
+            const isDismissed = dismissedIds.has(thread.id);
 
-            // Show quiet-activity prompt for gently inactive, non-dismissed activities
+            // Show quiet-thread prompt for gently inactive, non-dismissed threads
             if (inactive && !isDismissed) {
               return (
                 <QuietThreadPromptCard
-                  key={activity.id}
-                  thread={activity}
+                  key={thread.id}
+                  thread={thread}
                   onQuickTouch={onQuickTouch}
                   onDismiss={onDismiss}
                   isMutating={isMutating}
@@ -183,8 +183,8 @@ export function LifeAreaSection({
             // Regular card (recently active, or dismissed inactive)
             return (
               <ThreadCard
-                key={activity.id}
-                thread={activity}
+                key={thread.id}
+                thread={thread}
                 dimmed={inactive && isDismissed}
               />
             );

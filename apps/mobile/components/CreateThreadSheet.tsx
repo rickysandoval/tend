@@ -41,7 +41,7 @@ import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
 import {
   resolveLifeAreaColor,
   getLifeAreaColor,
-  groupActivitiesByLifeArea,
+  groupThreadsByLifeArea,
   type LifeAreaGroup,
 } from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/thread-helpers";
@@ -52,7 +52,7 @@ interface CreateThreadSheetProps {
   onClose: () => void;
 }
 
-type Step = "choose" | "name" | "area" | "pick-activity" | "touch-action";
+type Step = "choose" | "name" | "area" | "pick-thread" | "touch-action";
 
 export function CreateThreadSheet({
   visible,
@@ -64,9 +64,9 @@ export function CreateThreadSheet({
   const createLifeArea = useCreateLifeArea();
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
-  const activitiesQuery = useThreads();
-  const allThreads: Thread[] = activitiesQuery.data?.data ?? [];
-  // Show active activities first, then ideas — skip completed/archived
+  const threadsQuery = useThreads();
+  const allThreads: Thread[] = threadsQuery.data?.data ?? [];
+  // Show active threads first, then ideas — skip completed/archived
   const touchableThreads = allThreads.filter(
     (a) => a.state === "active" || a.state === "idea"
   );
@@ -88,17 +88,17 @@ export function CreateThreadSheet({
   const [searchFocused, setSearchFocused] = useState(false);
 
   // Filter by search, group by life area, sort alphabetically within each group
-  const filteredAndGrouped = useMemo((): (LifeAreaGroup & { activities: Thread[] })[] => {
+  const filteredAndGrouped = useMemo((): LifeAreaGroup[] => {
     const searchLower = threadSearch.toLowerCase().trim();
     const filtered = searchLower
-      ? touchableThreads.filter((a) =>
-          a.name.toLowerCase().includes(searchLower)
+      ? touchableThreads.filter((t) =>
+          t.name.toLowerCase().includes(searchLower)
         )
       : touchableThreads;
-    const groups = groupActivitiesByLifeArea(filtered, lifeAreas);
-    return groups.map((g: LifeAreaGroup) => ({
+    const groups = groupThreadsByLifeArea(filtered, lifeAreas);
+    return groups.map((g) => ({
       ...g,
-      activities: [...g.activities].sort((a, b) =>
+      threads: [...g.threads].sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
       ),
     }));
@@ -146,7 +146,7 @@ export function CreateThreadSheet({
 
   // Auto-focus thread search when entering pick step
   useEffect(() => {
-    if (step === "pick-activity") {
+    if (step === "pick-thread") {
       const timer = setTimeout(() => {
         threadSearchRef.current?.focus();
       }, 100);
@@ -207,7 +207,7 @@ export function CreateThreadSheet({
   }, []);
 
   /**
-   * Create the activity. Accepts an optional lifeAreaId override so callers
+   * Create the thread. Accepts an optional lifeAreaId override so callers
    * can bypass the async state update (e.g. auto-continue from new area input).
    */
   const doCreate = useCallback(
@@ -249,7 +249,7 @@ export function CreateThreadSheet({
       setShowNewAreaInput(false);
       setNewAreaName("");
 
-      // Create or find the life area, then create the activity.
+      // Create or find the life area, then create the thread.
       createLifeArea.mutate(
         { name: trimmed },
         {
@@ -269,7 +269,7 @@ export function CreateThreadSheet({
 
   /**
    * When a new area name is confirmed (keyboard return or checkmark),
-   * auto-create activity with that area.
+   * auto-create thread with that area.
    */
   const handleNewAreaConfirm = useCallback(() => {
     createWithNewArea(newAreaName);
@@ -357,7 +357,7 @@ export function CreateThreadSheet({
               {canLogTouch ? (
                 <Pressable
                   style={styles.choiceButton}
-                  onPress={() => setStep("pick-activity")}
+                  onPress={() => setStep("pick-thread")}
                 >
                   <Text style={styles.choiceEmoji}>✋</Text>
                   <View style={styles.choiceContent}>
@@ -602,9 +602,9 @@ export function CreateThreadSheet({
             </View>
           ) : null}
 
-          {/* ─── Step: Pick activity (touch flow) ────── */}
-          {step === "pick-activity" ? (
-            <View style={[styles.stepContainer, styles.pickActivityStep]}>
+          {/* ─── Step: Pick thread (touch flow) ────── */}
+          {step === "pick-thread" ? (
+            <View style={[styles.stepContainer, styles.pickThreadStep]}>
               <Text style={styles.title}>Which thread?</Text>
 
               {touchableThreads.length === 0 ? (
@@ -655,15 +655,15 @@ export function CreateThreadSheet({
                     ) : null}
                   </View>
 
-                  {/* Grouped activity list — fixed height to prevent UI jump when filtering */}
+                  {/* Grouped thread list — fixed height to prevent UI jump when filtering */}
                   <ScrollView
-                    style={styles.activityPickerScroll}
-                    contentContainerStyle={styles.activityPickerScrollContent}
+                    style={styles.threadPickerScroll}
+                    contentContainerStyle={styles.threadPickerScrollContent}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                   >
                     {filteredAndGrouped.map((group) =>
-                      group.activities.length > 0 ? (
+                      group.threads.length > 0 ? (
                         <View key={group.id ?? "other"} style={styles.pickerGroup}>
                           <View
                             style={[
@@ -675,26 +675,26 @@ export function CreateThreadSheet({
                               {group.name}
                             </Text>
                           </View>
-                          {group.activities.map((activity) => (
+                          {group.threads.map((thread) => (
                             <Pressable
-                              key={activity.id}
+                              key={thread.id}
                               style={({ pressed }) => [
-                                styles.activityPickerItem,
-                                pressed && styles.activityPickerItemPressed,
+                                styles.threadPickerItem,
+                                pressed && styles.threadPickerItemPressed,
                               ]}
-                              onPress={() => handlePickThread(activity)}
+                              onPress={() => handlePickThread(thread)}
                               accessibilityRole="button"
-                              accessibilityLabel={`Select ${activity.name}`}
+                              accessibilityLabel={`Select ${thread.name}`}
                             >
                               <Text
-                                style={styles.activityPickerName}
+                                style={styles.threadPickerName}
                                 numberOfLines={1}
                               >
-                                {activity.name}
+                                {thread.name}
                               </Text>
-                              <Text style={styles.activityPickerMeta}>
-                                {activity.lastTouchedAt
-                                  ? formatLastTouched(activity.lastTouchedAt)
+                              <Text style={styles.threadPickerMeta}>
+                                {thread.lastTouchedAt
+                                  ? formatLastTouched(thread.lastTouchedAt)
                                   : "New"}
                               </Text>
                             </Pressable>
@@ -703,7 +703,7 @@ export function CreateThreadSheet({
                       ) : null
                     )}
                     {filteredAndGrouped.every(
-                      (g) => g.activities.length === 0
+                      (g) => g.threads.length === 0
                     ) ? (
                       <Text style={styles.noResultsText}>
                         No threads matching "{threadSearch}"
@@ -801,7 +801,7 @@ export function CreateThreadSheet({
                   setShowNoteInput(false);
                   setError(null);
                   setThreadSearch("");
-                  setStep("pick-activity");
+                  setStep("pick-thread");
                 }}
               >
                 <Text style={styles.cancelText}>Back</Text>
@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
   stepContainer: {
     paddingTop: Spacing.sm,
   },
-  pickActivityStep: {
+  pickThreadStep: {
     minHeight: 420,
   },
   title: {
@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
     color: Colors.light.textMuted,
   },
 
-  // ─── Activity Picker (touch flow) ─────────────
+  // ─── Thread picker (touch flow) ─────────────
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -1046,11 +1046,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: Spacing.xl,
   },
-  activityPickerScroll: {
+  threadPickerScroll: {
     height: 280,
     marginBottom: Spacing.sm,
   },
-  activityPickerScrollContent: {
+  threadPickerScrollContent: {
     paddingBottom: Spacing.md,
   },
   pickerGroup: {
@@ -1068,7 +1068,7 @@ const styles = StyleSheet.create({
     color: Colors.light.textSecondary,
     fontWeight: "600",
   },
-  activityPickerItem: {
+  threadPickerItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1079,16 +1079,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.border,
   },
-  activityPickerItemPressed: {
+  threadPickerItemPressed: {
     opacity: 0.7,
   },
-  activityPickerName: {
+  threadPickerName: {
     ...Typography.bodyEmphasis,
     color: Colors.light.text,
     flex: 1,
     marginRight: Spacing.sm,
   },
-  activityPickerMeta: {
+  threadPickerMeta: {
     ...Typography.caption,
     color: Colors.light.textMuted,
     flexShrink: 0,

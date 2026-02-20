@@ -79,15 +79,15 @@ export function useRecentTouchpoints(sinceDays: number) {
 
 interface TouchpointSnapshot {
   previousTouchpoints: TouchpointListResponse | undefined;
-  previousActivityList: unknown;
+  previousThreadList: unknown;
 }
 
 /**
  * Create a new touchpoint with optimistic update.
  *
  * Optimistically:
- *  - Prepends a placeholder touchpoint to the activity's touchpoint list
- *  - Invalidates activity lists (lastTouchedAt changes)
+ *  - Prepends a placeholder touchpoint to the thread's touchpoint list
+ *  - Invalidates thread lists (lastTouchedAt changes)
  *
  * On error:
  *  - Rolls back to the previous cache state
@@ -115,7 +115,7 @@ export function useCreateTouchpoint() {
       // Snapshot current state for rollback
       const previousTouchpoints =
         queryClient.getQueryData<TouchpointListResponse>(tpKey);
-      const previousActivityList =
+      const previousThreadList =
         queryClient.getQueryData(threadKeys.lists());
 
       // Optimistically add the touchpoint
@@ -135,7 +135,7 @@ export function useCreateTouchpoint() {
         };
       });
 
-      return { previousTouchpoints, previousActivityList };
+      return { previousTouchpoints, previousThreadList };
     },
 
     onError: (_err, variables, context) => {
@@ -146,10 +146,10 @@ export function useCreateTouchpoint() {
           context.previousTouchpoints
         );
       }
-      if (context?.previousActivityList !== undefined) {
+      if (context?.previousThreadList !== undefined) {
         queryClient.setQueryData(
           threadKeys.lists(),
-          context.previousActivityList
+          context.previousThreadList
         );
       }
     },
@@ -194,7 +194,7 @@ export function useUpdateTouchpoint() {
 
       const previousTouchpoints =
         queryClient.getQueryData<TouchpointListResponse>(tpKey);
-      const previousActivityList =
+      const previousThreadList =
         queryClient.getQueryData(threadKeys.lists());
 
       // Optimistically patch the touchpoint in the list
@@ -208,7 +208,7 @@ export function useUpdateTouchpoint() {
         };
       });
 
-      return { previousTouchpoints, previousActivityList };
+      return { previousTouchpoints, previousThreadList };
     },
 
     onError: (_err, variables, context) => {
@@ -218,10 +218,10 @@ export function useUpdateTouchpoint() {
           context.previousTouchpoints
         );
       }
-      if (context?.previousActivityList !== undefined) {
+      if (context?.previousThreadList !== undefined) {
         queryClient.setQueryData(
           threadKeys.lists(),
-          context.previousActivityList
+          context.previousThreadList
         );
       }
     },
@@ -245,7 +245,7 @@ interface DeleteTouchpointVars {
 
 /**
  * Delete a touchpoint with optimistic update.
- * Removes the touchpoint from the list and invalidates activity detail (lastTouchedAt).
+ * Removes the touchpoint from the list and invalidates thread detail (lastTouchedAt).
  */
 export function useDeleteTouchpoint() {
   const queryClient = useQueryClient();
@@ -260,7 +260,7 @@ export function useDeleteTouchpoint() {
 
       const previousTouchpoints =
         queryClient.getQueryData<TouchpointListResponse>(tpKey);
-      const previousActivityList =
+      const previousThreadList =
         queryClient.getQueryData(threadKeys.lists());
 
       queryClient.setQueryData<TouchpointListResponse>(tpKey, (old) => {
@@ -272,7 +272,7 @@ export function useDeleteTouchpoint() {
         };
       });
 
-      return { previousTouchpoints, previousActivityList };
+      return { previousTouchpoints, previousThreadList };
     },
 
     onError: (_err, variables, context) => {
@@ -282,10 +282,10 @@ export function useDeleteTouchpoint() {
           context.previousTouchpoints
         );
       }
-      if (context?.previousActivityList !== undefined) {
+      if (context?.previousThreadList !== undefined) {
         queryClient.setQueryData(
           threadKeys.lists(),
-          context.previousActivityList
+          context.previousThreadList
         );
       }
     },

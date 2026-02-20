@@ -3,11 +3,11 @@
  *
  * Shows:
  *   - Hero: area name + color accent
- *   - Summary: activity count, last touched, presence framing
- *   - Recent Activity: last 5 touchpoints across all activities in the area
- *   - Activities by state: Active → Ideas → Completed → Archived
+ *   - Summary: thread count, last touched, presence framing
+ *   - Recent touchpoints: last 5 touchpoints across all threads in the area
+ *   - Threads by state: Active → Ideas → Completed → Archived
  *
- * Entry points: tapping a life area header on Overview or All Activities.
+ * Entry points: tapping a life area header on Overview or All Threads.
  */
 
 import { useMemo, useState, useCallback } from "react";
@@ -28,7 +28,7 @@ import { listTouchpoints } from "@/lib/api/touchpoints";
 import { ThreadCard } from "@/components/ThreadCard";
 import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
-import { activitiesToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
+import { threadsToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
 import { packCircles } from "@/lib/circle-packing";
 import type { Thread, ThreadState, LifeArea, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
 
@@ -61,10 +61,10 @@ const RECENT_TOUCHPOINT_FETCH_LIMIT = 300;
 
 // ─── Screen Component ─────────────────────────────────
 
-/** Touchpoint with its parent activity name for display. */
+/** Touchpoint with its parent thread name for display. */
 interface RecentTouchpoint {
   touchpoint: Touchpoint;
-  activityName: string;
+  threadName: string;
   threadId: string;
 }
 
@@ -81,22 +81,22 @@ export default function LifeAreaDetailScreen() {
 
   const lifeArea = lifeAreaQuery.data?.data;
   const lifeAreas: LifeArea[] = lifeAreasQuery.data?.data ?? [];
-  const activities: Thread[] = activitiesQuery.data?.data ?? [];
+  const threads: Thread[] = activitiesQuery.data?.data ?? [];
 
-  // Build a set of activity IDs for filtering touchpoints
-  const activityIds = useMemo(
-    () => new Set(activities.map((a) => a.id)),
-    [activities]
+  // Build a set of thread IDs for filtering touchpoints
+  const threadIds = useMemo(
+    () => new Set(threads.map((t) => t.id)),
+    [threads]
   );
-  const activityNameById = useMemo(() => {
+  const threadNameById = useMemo(() => {
     const map = new Map<string, string>();
-    for (const a of activities) {
-      map.set(a.id, a.name);
+    for (const t of threads) {
+      map.set(t.id, t.name);
     }
     return map;
-  }, [activities]);
+  }, [threads]);
 
-  // Fetch recent user touchpoints (time window + higher limit), then filter to this area's activities.
+  // Fetch recent user touchpoints (time window + higher limit), then filter to this area's threads.
   // Without this we'd use API default limit 20 and could miss touchpoints for this life area.
   const touchpointsQuery = useQuery<TouchpointListResponse, Error>({
     queryKey: ["touchpoints", "list", { windowDays: RECENT_TOUCHPOINT_WINDOW_DAYS, limit: RECENT_TOUCHPOINT_FETCH_LIMIT }],
@@ -108,25 +108,25 @@ export default function LifeAreaDetailScreen() {
         limit: RECENT_TOUCHPOINT_FETCH_LIMIT,
       });
     },
-    enabled: activityIds.size > 0,
+    enabled: threadIds.size > 0,
   });
 
   const recentTouchpoints: RecentTouchpoint[] = useMemo(() => {
     const allTouchpoints = touchpointsQuery.data?.data ?? [];
     return allTouchpoints
-      .filter((tp) => activityIds.has(tp.threadId))
+      .filter((tp) => threadIds.has(tp.threadId))
       .sort((a, b) => (b.timestamp > a.timestamp ? 1 : -1))
       .slice(0, RECENT_TOUCHPOINT_COUNT)
       .map((tp) => ({
         touchpoint: tp,
-        activityName: activityNameById.get(tp.threadId) ?? "Unknown",
+        threadName: threadNameById.get(tp.threadId) ?? "Unknown",
         threadId: tp.threadId,
       }));
-  }, [touchpointsQuery.data, activityIds, activityNameById]);
+  }, [touchpointsQuery.data, threadIds, threadNameById]);
 
-  const activeActivities = useMemo(
-    () => activities.filter((a) => a.state === "active"),
-    [activities]
+  const activeThreads = useMemo(
+    () => threads.filter((t) => t.state === "active"),
+    [threads]
   );
 
   // Resolved life area color (used for hero, badges, and stable bubble colors).
@@ -135,11 +135,11 @@ export default function LifeAreaDetailScreen() {
     [lifeArea]
   );
 
-  // Activity-level bubble viz: circles = active activities in this area. Stable color: all bubbles
+  // Thread-level bubble viz: circles = active threads in this area. Stable color: all bubbles
   // use the life area's resolved color so adding/removing threads does not reshuffle colors.
-  const activityVizItems = useMemo(() => {
-    if (activeActivities.length <= 1) return [];
-    const activeIds = new Set(activeActivities.map((a) => a.id));
+  const threadVizItems = useMemo(() => {
+    if (activeThreads.length <= 1) return [];
+    const activeIds = new Set(activeThreads.map((t) => t.id));
     const allTouchpoints = touchpointsQuery.data?.data ?? [];
     const cutoff = new Date();
     cutoff.setUTCDate(cutoff.getUTCDate() - TOUCHPOINT_WEIGHT_WINDOW_DAYS);
@@ -147,25 +147,27 @@ export default function LifeAreaDetailScreen() {
     const touchpointsForWeight = allTouchpoints
       .filter((tp) => activeIds.has(tp.threadId) && tp.timestamp >= cutoffIso)
       .map((tp) => ({ threadId: tp.threadId, timestamp: tp.timestamp }));
-    const weights = activitiesToWeights(
-      activeActivities.map((a) => ({ id: a.id, name: a.name })),
+    const weights = threadsToWeights(
+      activeThreads.map((t) => ({ id: t.id, name: t.name })),
       { touchpoints: touchpointsForWeight }
     );
     const minR = 0.15;
     const maxR = 0.65;
     const minREmpty = 0.11;
-    const scaled = weights.map((w) => Math.sqrt(w.weight));
-    const scaleMin = Math.min(...scaled);
-    const scaleMax = Math.max(...scaled);
-    const scaleRange = scaleMax - scaleMin;
+    // Scale radius by fixed reference max (1.0 = one touchpoint today) so that similar low weights
+    // (e.g. both ~1 week old) don't get stretched to max/min and look wildly different.
+    const REFERENCE_WEIGHT_MAX = 1;
+    const maxWeightInSet = Math.max(0, ...weights.map((w) => w.weight));
+    // When the set has low weight, shrink circles so they don't fill the card (which would imply high presence).
+    const weightScale = maxWeightInSet <= 0 ? 1 : Math.min(1, Math.sqrt(maxWeightInSet) / Math.sqrt(REFERENCE_WEIGHT_MAX));
     const radii = weights.map((w) => {
       if (w.weight === 0) return minREmpty;
       const s = Math.sqrt(w.weight);
-      const t = scaleRange === 0 ? 0.5 : (s - scaleMin) / scaleRange;
-      return minR + t * (maxR - minR);
+      const t = Math.min(1, s / Math.sqrt(REFERENCE_WEIGHT_MAX));
+      return (minR + t * (maxR - minR)) * weightScale;
     });
     const packed = packCircles(radii, {
-      maxRadius: 1.5,
+      maxRadius: 1.5 * weightScale,
       padding: 0.01,
       repulsionIterations: 12,
     });
@@ -179,9 +181,9 @@ export default function LifeAreaDetailScreen() {
       r: packed[i].r * overlapFactor,
       empty: w.weight === 0,
     }));
-  }, [activeActivities, touchpointsQuery.data?.data, color]);
+  }, [activeThreads, touchpointsQuery.data?.data, color]);
 
-  // Group activities by state
+  // Group threads by state
   const groupedByState = useMemo(() => {
     const groups: Record<ThreadState, Thread[]> = {
       active: [],
@@ -189,24 +191,24 @@ export default function LifeAreaDetailScreen() {
       completed: [],
       archived: [],
     };
-    for (const activity of activities) {
-      groups[activity.state]?.push(activity);
+    for (const thread of threads) {
+      groups[thread.state]?.push(thread);
     }
     return groups;
-  }, [activities]);
+  }, [threads]);
 
   // Summary stats
-  const totalActivities = activities.length;
+  const totalThreads = threads.length;
   const mostRecentTouch = useMemo(() => {
     let latest: string | undefined;
-    for (const a of activities) {
-      if (!a.lastTouchedAt) continue;
-      if (!latest || a.lastTouchedAt > latest) {
-        latest = a.lastTouchedAt;
+    for (const t of threads) {
+      if (!t.lastTouchedAt) continue;
+      if (!latest || t.lastTouchedAt > latest) {
+        latest = t.lastTouchedAt;
       }
     }
     return latest;
-  }, [activities]);
+  }, [threads]);
 
   const isLoading = lifeAreaQuery.isLoading || activitiesQuery.isLoading;
   const isError = lifeAreaQuery.isError || activitiesQuery.isError;
@@ -277,7 +279,7 @@ export default function LifeAreaDetailScreen() {
               ]}
             >
               <Text style={[styles.colorBadgeText, { color: color.accent }]}>
-                {totalActivities} {totalActivities === 1 ? "thread" : "threads"}
+                {totalThreads} {totalThreads === 1 ? "thread" : "threads"}
               </Text>
             </View>
           </View>
@@ -290,22 +292,22 @@ export default function LifeAreaDetailScreen() {
         </View>
 
         {/* ════════════════════════════════════════════
-            RECENT ACTIVITY
-            Last few touchpoints across all area activities
+            RECENT TOUCHPOINTS
+            Last few touchpoints across all threads in this area
             ════════════════════════════════════════════ */}
         {recentTouchpoints.length > 0 ? (
           <View style={styles.recentSection}>
             <Text style={styles.recentTitle}>
-              Recent Activity ({recentTouchpoints.length})
+              Recent touchpoints ({recentTouchpoints.length})
             </Text>
             <View style={styles.timeline}>
-              {recentTouchpoints.map(({ touchpoint: tp, activityName, threadId: aId }) => (
+              {recentTouchpoints.map(({ touchpoint: tp, threadName, threadId: aId }) => (
                 <Pressable
                   key={tp.id}
                   style={styles.timelineEntry}
                   onPress={() => router.push(`/thread/${aId}`)}
                   accessibilityRole="button"
-                  accessibilityLabel={`View ${activityName}`}
+                  accessibilityLabel={`View ${threadName}`}
                 >
                   <View style={styles.dotColumn}>
                     <View
@@ -318,8 +320,8 @@ export default function LifeAreaDetailScreen() {
                   </View>
                   <View style={styles.entryContent}>
                     <View style={styles.entryHeader}>
-                      <Text style={styles.entryActivityName} numberOfLines={1}>
-                        {activityName}
+                      <Text style={styles.entryThreadName} numberOfLines={1}>
+                        {threadName}
                       </Text>
                       <Text style={styles.entryTimestamp}>
                         {formatLastTouched(tp.timestamp)}
@@ -338,12 +340,12 @@ export default function LifeAreaDetailScreen() {
         ) : null}
 
         {/* ════════════════════════════════════════════
-            ACTIVITY BUBBLES (when more than one activity)
+            THREAD BUBBLES (when more than one thread)
             ════════════════════════════════════════════ */}
-        {activityVizItems.length > 0 ? (
+        {threadVizItems.length > 0 ? (
           <View style={styles.vizSection}>
             <LifeAreaVisualization
-              items={activityVizItems}
+              items={threadVizItems}
               onSelect={(threadId) => {
                 if (threadId) router.push(`/thread/${threadId}`);
               }}
@@ -353,9 +355,9 @@ export default function LifeAreaDetailScreen() {
         ) : null}
 
         {/* ════════════════════════════════════════════
-            ACTIVITIES BY STATE
+            THREADS BY STATE
             ════════════════════════════════════════════ */}
-        {totalActivities === 0 ? (
+        {totalThreads === 0 ? (
           <View style={styles.emptyContainer}>
             <EmptyView
               title="No threads in this area"
@@ -365,8 +367,8 @@ export default function LifeAreaDetailScreen() {
         ) : (
           <View style={styles.sectionsZone}>
             {STATE_SECTIONS.map(({ state, label }) => {
-              const stateActivities = groupedByState[state];
-              if (stateActivities.length === 0) return null;
+              const stateThreads = groupedByState[state];
+              if (stateThreads.length === 0) return null;
 
               return (
                 <View key={state} style={styles.stateSection}>
@@ -379,15 +381,15 @@ export default function LifeAreaDetailScreen() {
                     >
                       <Text style={styles.stateChipText}>{label}</Text>
                       <Text style={styles.stateChipCount}>
-                        {stateActivities.length}
+                        {stateThreads.length}
                       </Text>
                     </View>
                   </View>
 
-                  {stateActivities.map((activity) => (
+                  {stateThreads.map((thread) => (
                     <ThreadCard
-                      key={activity.id}
-                      thread={activity}
+                      key={thread.id}
+                      thread={thread}
                       accentColor={color}
                     />
                   ))}
@@ -453,7 +455,7 @@ const styles = StyleSheet.create({
     color: Colors.light.textMuted,
   },
 
-  // ─── Recent Activity (timeline style) ────────────────
+  // ─── Recent touchpoints (timeline style) ────────────────
   recentSection: {
     paddingHorizontal: Spacing.screenPadding,
     paddingTop: Spacing.depthVerticalPadding,
@@ -503,7 +505,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 2,
   },
-  entryActivityName: {
+  entryThreadName: {
     fontSize: 13,
     fontWeight: "600",
     color: Colors.light.text,
@@ -528,7 +530,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screenPadding,
   },
 
-  // ─── Activity Sections ──────────────────────────────
+  // ─── Thread sections ──────────────────────────────
   sectionsZone: {
     paddingHorizontal: Spacing.screenPadding,
     paddingTop: Spacing.depthVerticalPadding,

@@ -27,7 +27,7 @@ interface FocusListProps {
   onDelete: (objective: Objective) => void;
   onBatchArchiveCompleted: () => void;
   onOpenArchived: () => void;
-  /** When provided, objective action sheet shows inline label edit (Activity-style). */
+  /** When provided, objective action sheet shows inline label edit (thread-detail-style). */
   onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
   isMutating?: boolean;
   /** When false, the add-objective input is hidden. Default true. */

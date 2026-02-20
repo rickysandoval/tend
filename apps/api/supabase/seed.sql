@@ -1,7 +1,7 @@
 -- P10-T02: Rich temporal seed data for local UX evaluation.
 -- Intent:
 -- - Reflect realistic personal usage across life areas.
--- - Cover all activity states (idea/active/completed/archived).
+-- - Cover all thread states (idea/active/completed/archived).
 -- - Cover all objective states (open/completed/archived).
 -- - Include time-shifted touchpoints (today, recent, mid, month+, very old)
 --   so overview quiet/reconnect logic is testable immediately after reset.

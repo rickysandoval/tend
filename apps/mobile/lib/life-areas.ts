@@ -1,7 +1,7 @@
 /**
- * Life area logic — pure functions for color mapping and activity grouping.
+ * Life area logic — pure functions for color mapping and thread grouping.
  *
- * Life areas are now first-class backend entities. Grouping uses `activity.lifeAreaId`
+ * Life areas are now first-class backend entities. Grouping uses `thread.lifeAreaId`
  * and fetched `LifeArea` metadata (name, color). Falls back to hash-based colors
  * when a life area has no stored color.
  *
@@ -25,7 +25,7 @@ import { isValidHex, normalizeHex, hexToTint } from "@/lib/color-utils";
  */
 export type ResolvedLifeAreaColor = LifeAreaColor | { accent: string; tint: string };
 
-/** A life area group with its activities and rendering metadata. */
+/** A life area group with its threads and rendering metadata. */
 export interface LifeAreaGroup {
   /** Life area backend ID (null for "Other" group) */
   id: string | null;
@@ -33,17 +33,17 @@ export interface LifeAreaGroup {
   name: string;
   /** Resolved color (palette or custom hex) for section headers, borders, badges */
   color: ResolvedLifeAreaColor;
-  /** Activities in this area */
-  activities: Thread[];
-  /** Number of activities */
-  activityCount: number;
-  /** Most recent touch across all activities in this area */
+  /** Threads in this area */
+  threads: Thread[];
+  /** Number of threads */
+  threadCount: number;
+  /** Most recent touch across all threads in this area */
   lastTouchedAt: string | undefined;
   /** Whether this is the "Other" (uncategorized) group */
   isUncategorized: boolean;
 }
 
-/** The label used for activities without a life area. */
+/** The label used for threads without a life area. */
 export const UNCATEGORIZED_AREA_NAME = "Other";
 
 // ─── Color Mapping ──────────────────────────────────────
@@ -92,18 +92,18 @@ export function resolveLifeAreaColor(lifeArea?: LifeArea): ResolvedLifeAreaColor
 // ─── Grouping ───────────────────────────────────────────
 
 /**
- * Group activities by their lifeAreaId, using fetched LifeArea metadata.
+ * Group threads by their lifeAreaId, using fetched LifeArea metadata.
  *
- * Activities without a lifeAreaId are grouped under "Other".
- * Each group includes metadata: color, activity count, last touched.
+ * Threads without a lifeAreaId are grouped under "Other".
+ * Each group includes metadata: color, thread count, last touched.
  * Groups are sorted: by sortOrder (if set), then alphabetical, "Other" always last.
  *
- * @param activities - Array of activities to group
+ * @param threads - Array of threads to group
  * @param lifeAreas - Array of LifeArea entities from backend
  * @returns Array of LifeAreaGroup objects, sorted with "Other" last
  */
-export function groupActivitiesByLifeArea(
-  activities: Thread[],
+export function groupThreadsByLifeArea(
+  threads: Thread[],
   lifeAreas: LifeArea[] = []
 ): LifeAreaGroup[] {
   // Build a lookup map: id → LifeArea
@@ -112,22 +112,22 @@ export function groupActivitiesByLifeArea(
     areaById.set(la.id, la);
   }
 
-  // Group activities by lifeAreaId (null → "Other")
+  // Group threads by lifeAreaId (null → "Other")
   const groupMap = new Map<string | null, Thread[]>();
 
-  for (const activity of activities) {
-    const key = activity.lifeAreaId ?? null;
+  for (const thread of threads) {
+    const key = thread.lifeAreaId ?? null;
     const existing = groupMap.get(key);
     if (existing) {
-      existing.push(activity);
+      existing.push(thread);
     } else {
-      groupMap.set(key, [activity]);
+      groupMap.set(key, [thread]);
     }
   }
 
   const groups: LifeAreaGroup[] = [];
 
-  for (const [lifeAreaId, areaActivities] of groupMap) {
+  for (const [lifeAreaId, areaThreads] of groupMap) {
     const isUncategorized = lifeAreaId === null;
     const lifeArea = lifeAreaId ? areaById.get(lifeAreaId) : undefined;
 
@@ -139,28 +139,28 @@ export function groupActivitiesByLifeArea(
       ? LifeAreaColors[0]
       : resolveLifeAreaColor(lifeArea);
 
-    const lastTouchedAt = getMostRecentTouch(areaActivities);
+    const lastTouchedAt = getMostRecentTouch(areaThreads);
 
     groups.push({
       id: lifeAreaId,
       name,
       color,
-      activities: areaActivities,
-      activityCount: areaActivities.length,
+      threads: areaThreads,
+      threadCount: areaThreads.length,
       lastTouchedAt,
       isUncategorized,
     });
   }
 
-  // Include life areas that have no activities so they still appear on overview/all-threads
+  // Include life areas that have no threads so they still appear on overview/all-threads
   for (const lifeArea of lifeAreas) {
     if (groupMap.has(lifeArea.id)) continue;
     groups.push({
       id: lifeArea.id,
       name: lifeArea.name,
       color: resolveLifeAreaColor(lifeArea),
-      activities: [],
-      activityCount: 0,
+      threads: [],
+      threadCount: 0,
       lastTouchedAt: undefined,
       isUncategorized: false,
     });
@@ -182,15 +182,15 @@ export function groupActivitiesByLifeArea(
 }
 
 /**
- * Get the most recent `lastTouchedAt` from a set of activities.
+ * Get the most recent `lastTouchedAt` from a set of threads.
  * Returns undefined if none have been touched.
  */
-function getMostRecentTouch(activities: Thread[]): string | undefined {
+function getMostRecentTouch(threads: Thread[]): string | undefined {
   let latest: string | undefined;
-  for (const a of activities) {
-    if (!a.lastTouchedAt) continue;
-    if (!latest || a.lastTouchedAt > latest) {
-      latest = a.lastTouchedAt;
+  for (const t of threads) {
+    if (!t.lastTouchedAt) continue;
+    if (!latest || t.lastTouchedAt > latest) {
+      latest = t.lastTouchedAt;
     }
   }
   return latest;

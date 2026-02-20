@@ -92,9 +92,9 @@ export function lifeAreaGroupsToWeights(
   const cutoffIso = cutoff.toISOString();
 
   return groups.map((g) => {
-    const activityIds = new Set(g.activities.map((a) => a.id));
+    const threadIds = new Set(g.threads.map((t) => t.id));
     const timestamps = touchpoints
-      .filter((tp) => activityIds.has(tp.threadId))
+      .filter((tp) => threadIds.has(tp.threadId))
       .map((tp) => tp.timestamp);
     const weight = weightFromTouchpointTimestamps(timestamps, { now, windowDays });
     const touchpointCount = timestamps.filter((ts) => ts >= cutoffIso).length;
@@ -108,18 +108,18 @@ export function lifeAreaGroupsToWeights(
   });
 }
 
-/** Minimal activity shape for activity-level weight computation. */
-export interface ActivityForWeight {
+/** Minimal thread shape for thread-level weight computation. */
+export interface ThreadForWeight {
   id: string;
   name: string;
 }
 
 /**
- * Convert activities to per-activity weights for visualization (e.g. bubbles by activity in a life area).
- * Same inverse-decay logic as life areas; assigns a color per activity by index for differentiation.
+ * Convert threads to per-thread weights for visualization (e.g. bubbles by thread in a life area).
+ * Same inverse-decay logic as life areas; assigns a color per thread by index for differentiation.
  */
-export function activitiesToWeights(
-  activities: ActivityForWeight[],
+export function threadsToWeights(
+  threads: ThreadForWeight[],
   options: {
     touchpoints: TouchpointForWeight[];
     now?: Date;
@@ -131,16 +131,16 @@ export function activitiesToWeights(
   cutoff.setUTCDate(cutoff.getUTCDate() - windowDays);
   const cutoffIso = cutoff.toISOString();
 
-  return activities.map((activity, index) => {
+  return threads.map((thread, index) => {
     const timestamps = touchpoints
-      .filter((tp) => tp.threadId === activity.id)
+      .filter((tp) => tp.threadId === thread.id)
       .map((tp) => tp.timestamp);
     const weight = weightFromTouchpointTimestamps(timestamps, { now, windowDays });
     const touchpointCount = timestamps.filter((ts) => ts >= cutoffIso).length;
     const color = LifeAreaColors[index % LifeAreaColors.length];
     return {
-      id: activity.id,
-      name: activity.name,
+      id: thread.id,
+      name: thread.name,
       color,
       weight,
       touchpointCount,

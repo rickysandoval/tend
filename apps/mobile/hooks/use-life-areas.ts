@@ -1,12 +1,12 @@
 /**
- * Life area hooks — fetch life areas from backend and group activities.
+ * Life area hooks — fetch life areas from backend and group threads.
  *
  * Life areas are now first-class backend entities fetched via GET /life-areas.
- * Activities reference life areas via `lifeAreaId`.
- * Grouping merges fetched life area metadata (color, name) with activities.
+ * Threads reference life areas via `lifeAreaId`.
+ * Grouping merges fetched life area metadata (color, name) with threads.
  *
  * Usage:
- *   const { areas, allActivities } = useActivitiesByLifeArea();
+ *   const { areas, allThreads } = useThreadsByLifeArea();
  *   const { lifeAreas } = useLifeAreas();
  */
 
@@ -18,7 +18,7 @@ import {
 } from "@tanstack/react-query";
 import { useThreads, useActiveThreads, useShelfThreads } from "./use-threads";
 import {
-  groupActivitiesByLifeArea,
+  groupThreadsByLifeArea,
   type LifeAreaGroup,
 } from "@/lib/life-areas";
 import type {
@@ -96,32 +96,32 @@ export function useUpdateLifeArea() {
   });
 }
 
-// --- Activity grouping hooks (now using backend life areas) ---
+// --- Thread grouping hooks (now using backend life areas) ---
 
 /**
- * Hook: group ALL activities (across all states) by life area.
+ * Hook: group ALL threads (across all states) by life area.
  *
- * Fetches life areas from backend and merges with activity data.
+ * Fetches life areas from backend and merges with thread data.
  * Returns grouped data ready for rendering:
- *   - `areas`: LifeAreaGroup[] with color, activities, metadata
- *   - `allActivities`: flat list for convenience
+ *   - `areas`: LifeAreaGroup[] with color, threads, metadata
+ *   - `allThreads`: flat list for convenience
  *   - `lifeAreas`: raw LifeArea entities from backend
  *   - loading/error states
  */
-export function useActivitiesByLifeArea() {
+export function useThreadsByLifeArea() {
   const threadQuery = useThreads({ limit: 100 }); // all states, enough for overview/all-threads
   const lifeAreaQuery = useLifeAreas();
-  const activities: Thread[] = threadQuery.data?.data ?? [];
+  const threads: Thread[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
-    () => groupActivitiesByLifeArea(activities, lifeAreas),
-    [activities, lifeAreas]
+    () => groupThreadsByLifeArea(threads, lifeAreas),
+    [threads, lifeAreas]
   );
 
   return {
     areas,
-    allActivities: activities,
+    allThreads: threads,
     lifeAreas,
     isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
     isError: threadQuery.isError || lifeAreaQuery.isError,
@@ -134,25 +134,25 @@ export function useActivitiesByLifeArea() {
 }
 
 /**
- * Hook: group ACTIVE activities only by life area.
+ * Hook: group ACTIVE threads only by life area.
  *
  * Used on the Overview screen to show life-area-grouped layout
- * of just active activities.
+ * of just active threads.
  */
-export function useActiveActivitiesByLifeArea() {
+export function useActiveThreadsByLifeArea() {
   const threadQuery = useActiveThreads();
   const lifeAreaQuery = useLifeAreas();
-  const activities: Thread[] = threadQuery.data?.data ?? [];
+  const threads: Thread[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
-    () => groupActivitiesByLifeArea(activities, lifeAreas),
-    [activities, lifeAreas]
+    () => groupThreadsByLifeArea(threads, lifeAreas),
+    [threads, lifeAreas]
   );
 
   return {
     areas,
-    allActivities: activities,
+    allThreads: threads,
     lifeAreas,
     isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
     isError: threadQuery.isError || lifeAreaQuery.isError,
@@ -165,24 +165,24 @@ export function useActiveActivitiesByLifeArea() {
 }
 
 /**
- * Hook: group SHELF/IDEA activities by life area.
+ * Hook: group SHELF/IDEA threads by life area.
  *
  * Used on the Shelf screen to show life-area-grouped layout.
  */
-export function useShelfActivitiesByLifeArea() {
+export function useShelfThreadsByLifeArea() {
   const threadQuery = useShelfThreads();
   const lifeAreaQuery = useLifeAreas();
-  const activities: Thread[] = threadQuery.data?.data ?? [];
+  const threads: Thread[] = threadQuery.data?.data ?? [];
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
 
   const areas = useMemo(
-    () => groupActivitiesByLifeArea(activities, lifeAreas),
-    [activities, lifeAreas]
+    () => groupThreadsByLifeArea(threads, lifeAreas),
+    [threads, lifeAreas]
   );
 
   return {
     areas,
-    allActivities: activities,
+    allThreads: threads,
     lifeAreas,
     isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
     isError: threadQuery.isError || lifeAreaQuery.isError,

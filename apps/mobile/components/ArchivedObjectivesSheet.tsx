@@ -31,7 +31,7 @@ interface ArchivedObjectivesSheetProps {
   onReopen: (id: string) => void;
   onEdit: (objective: Objective) => void;
   onDelete: (objective: Objective) => void;
-  /** When provided, action sheet shows inline label edit (Activity-style). */
+  /** When provided, action sheet shows inline label edit (thread-detail-style). */
   onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
 }
 

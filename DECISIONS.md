@@ -358,3 +358,17 @@ Use this file to capture architecture-affecting decisions that may impact implem
 - Consequences:
   - One new dependency: react-native-svg (standard in RN ecosystem, works on all targets).
   - Layout logic is testable in isolation. Organic blobs can be added later by replacing circle drawing with SVG paths while reusing the same layout positions if desired.
+
+## ADR-0020: Catching Mobile-Only Issues Before Release
+
+- Status: Accepted
+- Date: 2026-02-19
+- Context:
+  - CI runs typecheck and unit/integration tests only (no native runtime). Android-only bugs (e.g. native prop type mismatches in react-native-screens 4.17+) can ship and crash the app on device. We need a repeatable way to catch these before release.
+- Decision:
+  - **Pre-release gate:** Before any mobile release, run an Android build and smoke-test the app. At minimum: `cd apps/mobile && eas build --platform android --profile preview`, then install the APK on a device or emulator and open the main screens. This exercises the native stack and catches runtime crashes that unit tests do not.
+  - **Native dependency pins:** When we pin a native dependency for stability (e.g. react-native-screens 4.16.0 due to Android boolean-prop bug in 4.17+), document the pin and reason in DECISIONS.md and in a short comment in package.json. On upgrade, re-run the Android build and smoke test.
+  - **Optional CI:** A CI job that runs `eas build --platform android --profile preview --non-interactive` when `apps/mobile/**` or root `package.json`/lockfile change can catch regressions on PR/main. Requires `EXPO_TOKEN` secret and consumes EAS build minutes; enable if the team wants automated native validation.
+- Consequences:
+  - Release checklist and RUNBOOK explicitly include "build and test Android" for mobile changes. Pinned native deps are audited on upgrade.
+  - react-native-screens is pinned to 4.16.0 until upstream fixes the String→Boolean Android regression (see react-native-screens#3470 / react-navigation#12847).

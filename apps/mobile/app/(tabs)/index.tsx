@@ -14,7 +14,7 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useActiveActivitiesByLifeArea } from "@/hooks/use-life-areas";
+import { useActiveThreadsByLifeArea } from "@/hooks/use-life-areas";
 import { useCreateTouchpoint, useRecentTouchpoints } from "@/hooks/use-touchpoints";
 import { useCalendarEvents } from "@/hooks/use-calendar";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
@@ -37,7 +37,7 @@ import {
 } from "@/lib/chart-filter-storage";
 
 /**
- * Overview screen — active activities grouped by life area.
+ * Overview screen — active threads grouped by life area.
  *
  * Layout:
  *   - "Your Continuity" heading
@@ -45,15 +45,15 @@ import {
  *   - "This Week" reflection card
  *   - "What's Next?" gentle suggestions
  *   - Life area sections (collapsible, colored headers)
- *   - "See All Activities" link
+ *   - "See All Threads" link
  *
- * Data: useActiveActivitiesByLifeArea() groups active activities by category.
- * Each area section contains activity cards with quick-touch prompts for gently inactive ones.
+ * Data: useActiveThreadsByLifeArea() groups active threads by category.
+ * Each area section contains thread cards with quick-touch prompts for gently inactive ones.
  */
 export default function OverviewScreen() {
   const router = useRouter();
-  const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
-    useActiveActivitiesByLifeArea();
+  const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
+    useActiveThreadsByLifeArea();
   const createTouchpoint = useCreateTouchpoint();
   const recentTouchpointsQuery = useRecentTouchpoints(TOUCHPOINT_WEIGHT_WINDOW_DAYS);
   const calendarQuery = useCalendarEvents();
@@ -62,7 +62,7 @@ export default function OverviewScreen() {
   // Default: all areas collapsed (user taps to expand)
   const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
 
-  // Session-level dismiss tracking for quiet-activity prompts
+  // Session-level dismiss tracking for quiet-thread prompts
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   // Chart filter: excluded life area keys (id ?? name). Persisted; only keys for current areas are applied.
@@ -124,10 +124,10 @@ export default function OverviewScreen() {
     [createTouchpoint]
   );
 
-  const handleDismiss = useCallback((activityId: string) => {
+  const handleDismiss = useCallback((threadId: string) => {
     setDismissedIds((prev) => {
       const next = new Set(prev);
-      next.add(activityId);
+      next.add(threadId);
       return next;
     });
   }, []);
@@ -169,19 +169,20 @@ export default function OverviewScreen() {
     const minR = 0.15;
     const maxR = 0.65;
     const minREmpty = 0.11;
-    // sqrt scale so one dominant weight doesn't squash the rest into similar small radii
-    const scaled = weights.map((w) => Math.sqrt(w.weight));
-    const scaleMin = Math.min(...scaled);
-    const scaleMax = Math.max(...scaled);
-    const scaleRange = scaleMax - scaleMin;
+    // Scale radius by fixed reference max (1.0 = one touchpoint today) so similar low weights
+    // don't get stretched to max/min and look wildly different (see life-area detail same logic).
+    const REFERENCE_WEIGHT_MAX = 1;
+    const maxWeightInSet = Math.max(0, ...weights.map((w) => w.weight));
+    // When the set has low weight, shrink circles so they don't fill the card (which would imply high presence).
+    const weightScale = maxWeightInSet <= 0 ? 1 : Math.min(1, Math.sqrt(maxWeightInSet) / Math.sqrt(REFERENCE_WEIGHT_MAX));
     const radii = weights.map((w) => {
       if (w.weight === 0) return minREmpty;
       const s = Math.sqrt(w.weight);
-      const t = scaleRange === 0 ? 0.5 : (s - scaleMin) / scaleRange;
-      return minR + t * (maxR - minR);
+      const t = Math.min(1, s / Math.sqrt(REFERENCE_WEIGHT_MAX));
+      return (minR + t * (maxR - minR)) * weightScale;
     });
     const packed = packCircles(radii, {
-      maxRadius: 1.5,
+      maxRadius: 1.5 * weightScale,
       padding: 0.01,
       repulsionIterations: 12,
     });
@@ -245,9 +246,9 @@ export default function OverviewScreen() {
             isLoading={calendarQuery.isLoading}
           />
 
-          <ThisWeekCard activities={allActivities} lifeAreas={lifeAreas} />
+          <ThisWeekCard threads={allThreads} lifeAreas={lifeAreas} />
 
-          <WhatsNextSection activities={allActivities} lifeAreas={lifeAreas} />
+          <WhatsNextSection threads={allThreads} lifeAreas={lifeAreas} />
 
           <LifeAreaVisualization
             items={lifeAreaVizItems}
@@ -265,7 +266,7 @@ export default function OverviewScreen() {
             onToggle={handleChartFilterToggle}
           />
 
-          {allActivities.length === 0 ? (
+          {allThreads.length === 0 ? (
             <View style={styles.section}>
               <EmptyView
                 title="Welcome to your continuity space"
@@ -289,12 +290,12 @@ export default function OverviewScreen() {
               ))}
 
               <Pressable
-                style={styles.allActivitiesLink}
+                style={styles.allThreadsLink}
                 onPress={() => router.push("/all-threads")}
                 accessibilityRole="link"
                 accessibilityLabel="See all threads"
               >
-                <Text style={styles.allActivitiesText}>See All Threads</Text>
+                <Text style={styles.allThreadsText}>See All Threads</Text>
                 <FontAwesome
                   name="chevron-right"
                   size={12}
@@ -341,15 +342,15 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sectionGap,
   },
 
-  // ─── All Activities Link ─────────────────────────
-  allActivitiesLink: {
+  // ─── All Threads Link ─────────────────────────
+  allThreadsLink: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing.lg,
     gap: Spacing.sm,
   },
-  allActivitiesText: {
+  allThreadsText: {
     ...Typography.bodyEmphasis,
     color: Colors.light.tint,
   },
