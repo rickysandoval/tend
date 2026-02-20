@@ -1,12 +1,12 @@
 /**
  * "What's Next?" gentle intentions section — life-area-aware.
  *
- * Shows activities that are (A) past their nudge time (gentleIntervalDays) or
- * (B) untouched for 30+ days. Single-activity areas render one tappable chip
- * (e.g. "Friends · 1w ago"); multi-activity areas show header + pills.
+ * Shows threads that are (A) past their nudge time (gentleIntervalDays) or
+ * (B) untouched for 30+ days. Single-thread areas render one tappable chip
+ * (e.g. "Friends · 1w ago"); multi-thread areas show header + pills.
  *
  * Uses lifeAreaId + lifeAreas for consistent color mapping across the app.
- * Fallback: when no life areas exist, shows flat activity chips.
+ * Fallback: when no life areas exist, shows flat thread chips.
  */
 
 import { useMemo, useCallback } from "react";
@@ -21,15 +21,15 @@ import { isGentlyInactive } from "@/lib/thread-helpers";
 import type { Thread, LifeArea } from "@/lib/api/types";
 
 interface WhatsNextSectionProps {
-  activities: Thread[];
+  threads: Thread[];
   lifeAreas?: LifeArea[];
 }
 
 interface QuietArea {
   areaName: string;
-  activities: Thread[];
+  threads: Thread[];
   accentColor: string;
-  /** For single-activity areas, use activity name as display name */
+  /** For single-thread areas, use thread name as display name */
   isSingleThread: boolean;
 }
 
@@ -55,19 +55,19 @@ function isQuietForWhatsNext(thread: Thread, now: Date): boolean {
 }
 
 /**
- * Group quiet activities by life area.
+ * Group quiet threads by life area.
  * Quiet = (A) gently inactive (past nudge interval) or (B) untouched 30+ days.
  * Uses lifeAreaId for consistent color mapping.
  */
 function getQuietAreas(
-  activities: Thread[],
+  threads: Thread[],
   lifeAreas: LifeArea[],
   now: Date = new Date()
 ): { quietAreas: QuietArea[]; hasLifeAreas: boolean } {
-  const hasLifeAreas = activities.some((a) => a.lifeAreaId);
+  const hasLifeAreas = threads.some((t) => t.lifeAreaId);
   const areaById = new Map(lifeAreas.map((la) => [la.id, la]));
 
-  const untouched = activities.filter((a) => isQuietForWhatsNext(a, now));
+  const untouched = threads.filter((t) => isQuietForWhatsNext(t, now));
 
   if (untouched.length === 0 || !hasLifeAreas) {
     return {
@@ -77,18 +77,18 @@ function getQuietAreas(
   }
 
   const groupMap = new Map<string | null, Thread[]>();
-  for (const a of untouched) {
-    const key = a.lifeAreaId ?? null;
+  for (const t of untouched) {
+    const key = t.lifeAreaId ?? null;
     const existing = groupMap.get(key);
     if (existing) {
-      existing.push(a);
+      existing.push(t);
     } else {
-      groupMap.set(key, [a]);
+      groupMap.set(key, [t]);
     }
   }
 
   const quietAreas: QuietArea[] = [];
-  for (const [lifeAreaId, areaActivities] of groupMap) {
+  for (const [lifeAreaId, areaThreads] of groupMap) {
     const lifeArea = lifeAreaId ? areaById.get(lifeAreaId) : undefined;
     const areaName = lifeArea?.name ?? UNCATEGORIZED_AREA_NAME;
     const color = lifeAreaId
@@ -96,9 +96,9 @@ function getQuietAreas(
       : LifeAreaColors[0];
     quietAreas.push({
       areaName,
-      activities: areaActivities,
+      threads: areaThreads,
       accentColor: color.accent,
-      isSingleThread: areaActivities.length === 1,
+      isSingleThread: areaThreads.length === 1,
     });
   }
 
@@ -106,30 +106,30 @@ function getQuietAreas(
 }
 
 export function WhatsNextSection({
-  activities,
+  threads,
   lifeAreas = [],
 }: WhatsNextSectionProps) {
   const router = useRouter();
 
   const { quietAreas, hasLifeAreas } = useMemo(
-    () => getQuietAreas(activities, lifeAreas),
-    [activities, lifeAreas]
+    () => getQuietAreas(threads, lifeAreas),
+    [threads, lifeAreas]
   );
 
   const handlePress = useCallback(
-    (activityId: string) => {
-      router.push(`/thread/${activityId}`);
+    (threadId: string) => {
+      router.push(`/thread/${threadId}`);
     },
     [router]
   );
 
-  // Hidden when no activities
-  if (activities.length === 0) return null;
+  // Hidden when no threads
+  if (threads.length === 0) return null;
 
-  // Fallback: no life areas — use flat activity chips
+  // Fallback: no life areas — use flat thread chips
   if (!hasLifeAreas) {
     return (
-      <WhatsNextFallback activities={activities} onPress={handlePress} />
+      <WhatsNextFallback threads={threads} onPress={handlePress} />
     );
   }
 
@@ -157,15 +157,15 @@ export function WhatsNextSection({
                   { borderColor: area.accentColor },
                 ],
               ]}
-              onPress={() => handlePress(area.activities[0].id)}
+              onPress={() => handlePress(area.threads[0].id)}
             >
               <Text style={styles.chipText} numberOfLines={1}>
                 <Text style={[styles.areaNameText, { color: area.accentColor }]}>
-                  {area.activities[0].name}
+                  {area.threads[0].name}
                 </Text>
                 {" · "}
                 {formatRecencyShort(
-                  area.activities[0].lastTouchedAt ?? area.activities[0].createdAt,
+                  area.threads[0].lastTouchedAt ?? area.threads[0].createdAt,
                   now
                 )}
               </Text>
@@ -179,9 +179,9 @@ export function WhatsNextSection({
               </Text>
 
               <View style={styles.chipContainer}>
-                {area.activities.map((activity) => (
+                {area.threads.map((thread) => (
                   <Pressable
-                    key={activity.id}
+                    key={thread.id}
                     style={({ pressed }) => [
                       styles.chip,
                       { borderColor: area.accentColor + "40" },
@@ -190,15 +190,15 @@ export function WhatsNextSection({
                         { borderColor: area.accentColor },
                       ],
                     ]}
-                    onPress={() => handlePress(activity.id)}
+                    onPress={() => handlePress(thread.id)}
                   >
                     <Text style={styles.chipText} numberOfLines={1}>
                       <Text style={[styles.areaNameText, { color: area.accentColor }]}>
-                        {activity.name}
+                        {thread.name}
                       </Text>
                       {" · "}
                       {formatRecencyShort(
-                        activity.lastTouchedAt ?? activity.createdAt,
+                        thread.lastTouchedAt ?? thread.createdAt,
                         now
                       )}
                     </Text>
@@ -214,17 +214,17 @@ export function WhatsNextSection({
 }
 
 /**
- * Fallback — flat activity chips when no categories exist.
+ * Fallback — flat thread chips when no categories exist.
  */
 function WhatsNextFallback({
-  activities,
+  threads,
   onPress,
 }: {
-  activities: Thread[];
+  threads: Thread[];
   onPress: (id: string) => void;
 }) {
   const now = new Date();
-  const untouched = activities.filter((a) => isQuietForWhatsNext(a, now));
+  const untouched = threads.filter((t) => isQuietForWhatsNext(t, now));
 
   if (untouched.length === 0) return null;
 
@@ -234,20 +234,20 @@ function WhatsNextFallback({
         Anything you'd like to reconnect with?
       </Text>
       <View style={styles.chipContainer}>
-        {untouched.map((activity) => (
+        {untouched.map((thread) => (
           <Pressable
-            key={activity.id}
+            key={thread.id}
             style={({ pressed }) => [
               styles.chip,
               pressed && styles.chipPressed,
             ]}
-            onPress={() => onPress(activity.id)}
+            onPress={() => onPress(thread.id)}
           >
             <Text style={styles.chipText} numberOfLines={1}>
-              {activity.name}
+              {thread.name}
               {" · "}
               {formatRecencyShort(
-                activity.lastTouchedAt ?? activity.createdAt,
+                thread.lastTouchedAt ?? thread.createdAt,
                 now
               )}
             </Text>

@@ -20,8 +20,8 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useActivitiesByLifeArea } from "@/hooks/use-life-areas";
-import { groupActivitiesByLifeArea } from "@/lib/life-areas";
+import { useThreadsByLifeArea } from "@/hooks/use-life-areas";
+import { groupThreadsByLifeArea } from "@/lib/life-areas";
 import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/thread-helpers";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import type { Thread, ThreadState } from "@/lib/api/types";
@@ -63,8 +63,8 @@ const STATE_LABELS: Record<ThreadState, string> = {
 
 export default function AllThreadsScreen() {
   const router = useRouter();
-  const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
-    useActivitiesByLifeArea();
+  const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
+    useThreadsByLifeArea();
 
   const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
 
@@ -72,30 +72,30 @@ export default function AllThreadsScreen() {
   const filteredAreas = useMemo(() => {
     const filtered =
       activeFilter === "all"
-        ? allActivities
-        : allActivities.filter((a) => a.state === activeFilter);
+        ? allThreads
+        : allThreads.filter((t) => t.state === activeFilter);
 
-    return groupActivitiesByLifeArea(filtered, lifeAreas);
-  }, [allActivities, activeFilter, lifeAreas]);
+    return groupThreadsByLifeArea(filtered, lifeAreas);
+  }, [allThreads, activeFilter, lifeAreas]);
 
   // Count per filter for badge display
   const filterCounts = useMemo(() => {
     const counts: Record<FilterValue, number> = {
-      all: allActivities.length,
+      all: allThreads.length,
       active: 0,
       idea: 0,
       completed: 0,
       archived: 0,
     };
-    for (const a of allActivities) {
-      counts[a.state] = (counts[a.state] || 0) + 1;
+    for (const t of allThreads) {
+      counts[t.state] = (counts[t.state] || 0) + 1;
     }
     return counts;
-  }, [allActivities]);
+  }, [allThreads]);
 
   const handleThreadPress = useCallback(
-    (activityId: string) => {
-      router.push(`/thread/${activityId}`);
+    (threadId: string) => {
+      router.push(`/thread/${threadId}`);
     },
     [router]
   );
@@ -210,7 +210,7 @@ export default function AllThreadsScreen() {
                   {area.name}
                 </Text>
                 <Text style={styles.areaCount}>
-                  {area.activityCount}
+                  {area.threadCount}
                 </Text>
                 {area.id ? (
                   <FontAwesome
@@ -224,38 +224,38 @@ export default function AllThreadsScreen() {
 
               {/* Thread cards (wrapped to match Overview cardList padding) */}
               <View style={styles.areaCardList}>
-                {area.activities.map((activity) => (
+                {area.threads.map((thread) => (
                   <Pressable
-                    key={activity.id}
+                    key={thread.id}
                     style={({ pressed }) => [
-                      styles.activityCard,
+                      styles.threadCard,
                       { borderLeftColor: area.color.accent },
-                      pressed && styles.activityCardPressed,
+                      pressed && styles.threadCardPressed,
                     ]}
-                    onPress={() => handleThreadPress(activity.id)}
+                    onPress={() => handleThreadPress(thread.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`View ${activity.name}`}
+                    accessibilityLabel={`View ${thread.name}`}
                   >
                     <View style={styles.cardTopRow}>
-                      <Text style={styles.activityName} numberOfLines={1}>
-                        {activity.name}
+                      <Text style={styles.threadName} numberOfLines={1}>
+                        {thread.name}
                       </Text>
                       <View
                         style={[
                           styles.stateBadge,
-                          { backgroundColor: STATE_BADGE_COLORS[activity.state] },
+                          { backgroundColor: STATE_BADGE_COLORS[thread.state] },
                         ]}
                       >
                         <Text style={styles.stateBadgeText}>
-                          {STATE_LABELS[activity.state]}
+                          {STATE_LABELS[thread.state]}
                         </Text>
                       </View>
                     </View>
                     <Text style={styles.lastTouched}>
-                      {activity.lastTouchedAt ? formatLastTouched(activity.lastTouchedAt) : "New"}
+                      {thread.lastTouchedAt ? formatLastTouched(thread.lastTouchedAt) : "New"}
                     </Text>
                     <Text style={styles.nudgeLabel}>
-                      {formatGentleIntervalLabel(activity.gentleIntervalDays)}
+                      {formatGentleIntervalLabel(thread.gentleIntervalDays)}
                     </Text>
                   </Pressable>
                 ))}
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   },
 
   // ─── Thread Card ────────────────
-  activityCard: {
+  threadCard: {
     backgroundColor: Colors.light.surface,
     borderRadius: Spacing.cardRadius,
     padding: Spacing.cardPadding,
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.border,
     borderLeftWidth: 3,
   },
-  activityCardPressed: {
+  threadCardPressed: {
     opacity: 0.7,
   },
   cardTopRow: {
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: Spacing.xs,
   },
-  activityName: {
+  threadName: {
     ...Typography.bodyEmphasis,
     color: Colors.light.text,
     flex: 1,

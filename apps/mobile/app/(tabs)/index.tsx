@@ -14,7 +14,7 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useActiveActivitiesByLifeArea } from "@/hooks/use-life-areas";
+import { useActiveThreadsByLifeArea } from "@/hooks/use-life-areas";
 import { useCreateTouchpoint, useRecentTouchpoints } from "@/hooks/use-touchpoints";
 import { useCalendarEvents } from "@/hooks/use-calendar";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
@@ -22,14 +22,11 @@ import { UpcomingEvents } from "@/components/UpcomingEvents";
 import { ThisWeekCard } from "@/components/ThisWeekCard";
 import { WhatsNextSection } from "@/components/WhatsNextSection";
 import { LifeAreaSection } from "@/components/LifeAreaSection";
-import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
+import { ActivityCircleViz, type ActivityCircleItem } from "@/components/ActivityCircleViz";
 import { ChartFilterSheet } from "@/components/ChartFilterSheet";
 import { CreateThreadFAB } from "@/components/CreateThreadFAB";
-import {
-  lifeAreaGroupsToWeights,
-  TOUCHPOINT_WEIGHT_WINDOW_DAYS,
-} from "@/lib/weight-from-life-areas";
-import { packCircles } from "@/lib/circle-packing";
+import { computeThreadCircles } from "@/lib/thread-activity-weights";
+import { useActivityConfig } from "@/contexts/activity-config";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import {
   getChartFilterExcluded,
@@ -37,7 +34,7 @@ import {
 } from "@/lib/chart-filter-storage";
 
 /**
- * Overview screen — active activities grouped by life area.
+ * Overview screen — active threads grouped by life area.
  *
  * Layout:
  *   - "Your Continuity" heading
@@ -45,24 +42,25 @@ import {
  *   - "This Week" reflection card
  *   - "What's Next?" gentle suggestions
  *   - Life area sections (collapsible, colored headers)
- *   - "See All Activities" link
+ *   - "See All Threads" link
  *
- * Data: useActiveActivitiesByLifeArea() groups active activities by category.
- * Each area section contains activity cards with quick-touch prompts for gently inactive ones.
+ * Data: useActiveThreadsByLifeArea() groups active threads by category.
+ * Each area section contains thread cards with quick-touch prompts for gently inactive ones.
  */
 export default function OverviewScreen() {
   const router = useRouter();
-  const { areas, allActivities, lifeAreas, isLoading, isError, error, refetch } =
-    useActiveActivitiesByLifeArea();
+  const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
+    useActiveThreadsByLifeArea();
   const createTouchpoint = useCreateTouchpoint();
-  const recentTouchpointsQuery = useRecentTouchpoints(TOUCHPOINT_WEIGHT_WINDOW_DAYS);
+  const { config: vizConfig } = useActivityConfig();
+  const recentTouchpointsQuery = useRecentTouchpoints(vizConfig.cutoffDays);
   const calendarQuery = useCalendarEvents();
 
   // Session-level expand tracking — not persisted across app restarts
   // Default: all areas collapsed (user taps to expand)
   const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
 
-  // Session-level dismiss tracking for quiet-activity prompts
+  // Session-level dismiss tracking for quiet-thread prompts
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   // Chart filter: excluded life area keys (id ?? name). Persisted; only keys for current areas are applied.
@@ -124,10 +122,10 @@ export default function OverviewScreen() {
     [createTouchpoint]
   );
 
-  const handleDismiss = useCallback((activityId: string) => {
+  const handleDismiss = useCallback((threadId: string) => {
     setDismissedIds((prev) => {
       const next = new Set(prev);
-      next.add(activityId);
+      next.add(threadId);
       return next;
     });
   }, []);
@@ -156,46 +154,27 @@ export default function OverviewScreen() {
     [areas, excludedFromChartIds]
   );
 
-  const lifeAreaVizItems = useMemo(() => {
+  const lifeAreaVizItems: ActivityCircleItem[] = useMemo(() => {
     if (includedAreas.length === 0) return [];
-    const touchpointsForWeight =
+    const allTouchpoints =
       recentTouchpointsQuery.data?.data?.map((tp) => ({
         threadId: tp.threadId,
         timestamp: tp.timestamp,
       })) ?? [];
-    const weights = lifeAreaGroupsToWeights(includedAreas, {
-      touchpoints: touchpointsForWeight,
+    const threadInputs = includedAreas.map((area) => {
+      const threadIds = new Set(area.threads.map((t) => t.id));
+      const areaTouchpoints = allTouchpoints
+        .filter((tp) => threadIds.has(tp.threadId))
+        .map((tp) => new Date(tp.timestamp));
+      return { id: area.id ?? area.name, touchpoints: areaTouchpoints };
     });
-    const minR = 0.15;
-    const maxR = 0.65;
-    const minREmpty = 0.11;
-    // sqrt scale so one dominant weight doesn't squash the rest into similar small radii
-    const scaled = weights.map((w) => Math.sqrt(w.weight));
-    const scaleMin = Math.min(...scaled);
-    const scaleMax = Math.max(...scaled);
-    const scaleRange = scaleMax - scaleMin;
-    const radii = weights.map((w) => {
-      if (w.weight === 0) return minREmpty;
-      const s = Math.sqrt(w.weight);
-      const t = scaleRange === 0 ? 0.5 : (s - scaleMin) / scaleRange;
-      return minR + t * (maxR - minR);
-    });
-    const packed = packCircles(radii, {
-      maxRadius: 1.5,
-      padding: 0.01,
-      repulsionIterations: 12,
-    });
-    const overlapFactor = 0.99;
-    return weights.map((w, i) => ({
-      id: w.id,
-      name: w.name,
-      color: w.color,
-      x: packed[i].x,
-      y: packed[i].y,
-      r: packed[i].r * overlapFactor,
-      empty: w.weight === 0,
+    const circles = computeThreadCircles(threadInputs, new Date(), vizConfig);
+    return circles.map((c, i) => ({
+      ...c,
+      name: includedAreas[i].name,
+      color: includedAreas[i].color,
     }));
-  }, [includedAreas, recentTouchpointsQuery.data?.data]);
+  }, [includedAreas, recentTouchpointsQuery.data?.data, vizConfig]);
 
   if (isLoading) {
     return (
@@ -245,17 +224,17 @@ export default function OverviewScreen() {
             isLoading={calendarQuery.isLoading}
           />
 
-          <ThisWeekCard activities={allActivities} lifeAreas={lifeAreas} />
+          <ThisWeekCard threads={allThreads} lifeAreas={lifeAreas} />
 
-          <WhatsNextSection activities={allActivities} lifeAreas={lifeAreas} />
+          <WhatsNextSection threads={allThreads} lifeAreas={lifeAreas} />
 
-          <LifeAreaVisualization
+          <ActivityCircleViz
             items={lifeAreaVizItems}
-            onSelect={(id) => {
-              if (id != null) router.push(`/life-area/${id}`);
-            }}
+            maxConfigRadius={vizConfig.maxRadius}
+            onSelect={(id) => router.push(`/life-area/${id}`)}
             onFilterPress={() => setChartFilterSheetVisible(true)}
             filterActive={excludedFromChartIds.size > 0}
+            subtitle="Your continuity at a glance"
           />
           <ChartFilterSheet
             visible={chartFilterSheetVisible}
@@ -265,7 +244,7 @@ export default function OverviewScreen() {
             onToggle={handleChartFilterToggle}
           />
 
-          {allActivities.length === 0 ? (
+          {allThreads.length === 0 ? (
             <View style={styles.section}>
               <EmptyView
                 title="Welcome to your continuity space"
@@ -289,12 +268,12 @@ export default function OverviewScreen() {
               ))}
 
               <Pressable
-                style={styles.allActivitiesLink}
+                style={styles.allThreadsLink}
                 onPress={() => router.push("/all-threads")}
                 accessibilityRole="link"
                 accessibilityLabel="See all threads"
               >
-                <Text style={styles.allActivitiesText}>See All Threads</Text>
+                <Text style={styles.allThreadsText}>See All Threads</Text>
                 <FontAwesome
                   name="chevron-right"
                   size={12}
@@ -341,15 +320,15 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sectionGap,
   },
 
-  // ─── All Activities Link ─────────────────────────
-  allActivitiesLink: {
+  // ─── All Threads Link ─────────────────────────
+  allThreadsLink: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing.lg,
     gap: Spacing.sm,
   },
-  allActivitiesText: {
+  allThreadsText: {
     ...Typography.bodyEmphasis,
     color: Colors.light.tint,
   },

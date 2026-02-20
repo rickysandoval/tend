@@ -315,7 +315,7 @@ describe("life-areas endpoints", () => {
     expect(res.statusCode).toBe(404);
   });
 
-  // ── ACTIVITY INTEGRATION ─────────────────
+  // ── THREAD INTEGRATION ─────────────────
   it("creates a thread with lifeAreaId", async () => {
     // Create area
     const areaRes = await app.inject({

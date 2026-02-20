@@ -20,7 +20,7 @@
  * SEMANTIC — status and feedback (non-interactive badges, alerts)
  *   statusActive, success, warning, danger
  *
- * LIFE AREA COLORS — contextual only: section headers, activity card left border.
+ * LIFE AREA COLORS — contextual only: section headers, thread card left border.
  *   Do NOT use for: timeline dots, status dots, chips, summaries.
  *
  * Usage:
@@ -99,7 +99,7 @@ const Colors = {
  * (spread across hue); similar hues (e.g. second green, neutral) are toward the end.
  * New life areas get the first unused palette color in this order.
  *
- * USE ONLY FOR: section headers, activity card left border, life area badges.
+ * USE ONLY FOR: section headers, thread card left border, life area badges.
  * DO NOT USE FOR: timeline dots, status dots, chips, summaries — use app palette.
  *
  * Each color provides:

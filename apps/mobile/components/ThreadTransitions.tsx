@@ -1,7 +1,7 @@
 /**
- * Activity State Transitions — contextual actions on the Detail screen.
+ * Thread State Transitions — contextual actions on the Detail screen.
  *
- * Shows only valid transitions for the current activity state.
+ * Shows only valid transitions for the current thread state.
  * Uses calm, philosophy-aligned copy from the PRD:
  *
  *  | Current State | → Target State | Copy |

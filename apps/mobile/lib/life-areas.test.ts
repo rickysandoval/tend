@@ -4,7 +4,7 @@ import type { Thread } from "@/lib/api/types";
 import {
   getLifeAreaColor,
   resolveLifeAreaColor,
-  groupActivitiesByLifeArea,
+  groupThreadsByLifeArea,
   UNCATEGORIZED_AREA_NAME,
 } from "./life-areas";
 import { LifeAreaColors } from "@/constants/Colors";
@@ -102,48 +102,48 @@ describe("resolveLifeAreaColor", () => {
   });
 });
 
-// ─── groupActivitiesByLifeArea ────────────────────
+// ─── groupThreadsByLifeArea ────────────────────
 
-describe("groupActivitiesByLifeArea", () => {
+describe("groupThreadsByLifeArea", () => {
   it("returns empty array for empty input", () => {
-    expect(groupActivitiesByLifeArea([])).toEqual([]);
+    expect(groupThreadsByLifeArea([])).toEqual([]);
   });
 
-  it("groups activities by lifeAreaId", () => {
+  it("groups threads by lifeAreaId", () => {
     const lifeAreas = [
       makeLifeArea({ id: "la-1", name: "Music", color: "ocean" }),
       makeLifeArea({ id: "la-2", name: "Health", color: "sage" }),
     ];
-    const activities = [
+    const threads = [
       makeThread({ id: "1", lifeAreaId: "la-1" }),
       makeThread({ id: "2", lifeAreaId: "la-1" }),
       makeThread({ id: "3", lifeAreaId: "la-2" }),
     ];
 
-    const groups = groupActivitiesByLifeArea(activities, lifeAreas);
+    const groups = groupThreadsByLifeArea(threads, lifeAreas);
     const names = groups.map((g) => g.name);
 
     expect(names).toContain("Music");
     expect(names).toContain("Health");
 
     const music = groups.find((g) => g.name === "Music")!;
-    expect(music.activityCount).toBe(2);
-    expect(music.activities.map((a) => a.id)).toEqual(["1", "2"]);
+    expect(music.threadCount).toBe(2);
+    expect(music.threads.map((t) => t.id)).toEqual(["1", "2"]);
     expect(music.id).toBe("la-1");
   });
 
-  it("puts uncategorized activities under 'Other'", () => {
+  it("puts uncategorized threads under 'Other'", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music" })];
-    const activities = [
+    const threads = [
       makeThread({ id: "1", lifeAreaId: undefined }),
       makeThread({ id: "2", lifeAreaId: "la-1" }),
     ];
 
-    const groups = groupActivitiesByLifeArea(activities, lifeAreas);
+    const groups = groupThreadsByLifeArea(threads, lifeAreas);
     const other = groups.find((g) => g.name === UNCATEGORIZED_AREA_NAME)!;
 
     expect(other).toBeDefined();
-    expect(other.activityCount).toBe(1);
+    expect(other.threadCount).toBe(1);
     expect(other.isUncategorized).toBe(true);
     expect(other.id).toBeNull();
   });
@@ -154,23 +154,23 @@ describe("groupActivitiesByLifeArea", () => {
       makeLifeArea({ id: "la-2", name: "Art", sortOrder: 1 }),
       makeLifeArea({ id: "la-3", name: "Music" }),
     ];
-    const activities = [
+    const threads = [
       makeThread({ id: "1", lifeAreaId: "la-1" }),
       makeThread({ id: "2", lifeAreaId: undefined }),
       makeThread({ id: "3", lifeAreaId: "la-2" }),
       makeThread({ id: "4", lifeAreaId: "la-3" }),
     ];
 
-    const groups = groupActivitiesByLifeArea(activities, lifeAreas);
+    const groups = groupThreadsByLifeArea(threads, lifeAreas);
     const names = groups.map((g) => g.name);
 
     // sortOrder 1 (Art), sortOrder 2 (Zzz), no sortOrder (Music), then Other
     expect(names).toEqual(["Art", "Zzz", "Music", UNCATEGORIZED_AREA_NAME]);
   });
 
-  it("computes lastTouchedAt as the most recent across area activities", () => {
+  it("computes lastTouchedAt as the most recent across area threads", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music" })];
-    const activities = [
+    const threads = [
       makeThread({
         id: "1",
         lifeAreaId: "la-1",
@@ -188,25 +188,25 @@ describe("groupActivitiesByLifeArea", () => {
       }),
     ];
 
-    const groups = groupActivitiesByLifeArea(activities, lifeAreas);
+    const groups = groupThreadsByLifeArea(threads, lifeAreas);
     const music = groups.find((g) => g.name === "Music")!;
 
     expect(music.lastTouchedAt).toBe("2026-02-10T00:00:00Z");
   });
 
-  it("returns undefined lastTouchedAt when no activities have been touched", () => {
+  it("returns undefined lastTouchedAt when no threads have been touched", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music" })];
-    const activities = [
+    const threads = [
       makeThread({ id: "1", lifeAreaId: "la-1", lastTouchedAt: undefined }),
     ];
 
-    const groups = groupActivitiesByLifeArea(activities, lifeAreas);
+    const groups = groupThreadsByLifeArea(threads, lifeAreas);
     expect(groups[0].lastTouchedAt).toBeUndefined();
   });
 
   it("assigns 'Other' the first palette color (stable default)", () => {
-    const activities = [makeThread({ id: "1", lifeAreaId: undefined })];
-    const groups = groupActivitiesByLifeArea(activities);
+    const threads = [makeThread({ id: "1", lifeAreaId: undefined })];
+    const groups = groupThreadsByLifeArea(threads);
     const other = groups.find((g) => g.isUncategorized)!;
 
     expect(other.color.accent).toBe(LifeAreaColors[0].accent);
@@ -215,9 +215,9 @@ describe("groupActivitiesByLifeArea", () => {
 
   it("uses stored color from life area entity", () => {
     const lifeAreas = [makeLifeArea({ id: "la-1", name: "Music", color: "ocean" })];
-    const activities = [makeThread({ id: "1", lifeAreaId: "la-1" })];
+    const threads = [makeThread({ id: "1", lifeAreaId: "la-1" })];
 
-    const groups = groupActivitiesByLifeArea(activities, lifeAreas);
+    const groups = groupThreadsByLifeArea(threads, lifeAreas);
     expect("name" in groups[0].color && groups[0].color.name).toBe("ocean");
   });
 });

@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from "react-native";
+import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 
 import Colors from "@/constants/Colors";
@@ -75,6 +76,7 @@ function SettingsRow({
 // ---------------------------------------------------------------------------
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { signOut } = useAuth();
 
   const appVersion = Constants.expoConfig?.version ?? "—";
@@ -88,6 +90,16 @@ export default function SettingsScreen() {
       {/* ── Integrations ─────────────────────────── */}
       <SettingsSection title="Integrations">
         <FitbitSettingsCard />
+      </SettingsSection>
+
+      {/* ── Dev / tuning ────────────────────────── */}
+      <SettingsSection title="Development">
+        <SettingsRow
+          label="Viz tuning"
+          value="Sliders for circle algorithm"
+          onPress={() => router.push("/tune-v2")}
+          last
+        />
       </SettingsSection>
 
       {/* ── Account ──────────────────────────────── */}

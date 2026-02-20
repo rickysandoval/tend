@@ -14,7 +14,7 @@ describe("touchpoints endpoints", () => {
     authHeader = ctx.authHeader;
     userId = ctx.userId;
 
-    // Create a parent activity
+    // Create a parent thread
     const actRes = await app.inject({
       method: "POST",
       url: "/threads",
@@ -58,7 +58,7 @@ describe("touchpoints endpoints", () => {
     expect(body.data.id).toBeDefined();
   });
 
-  it("updates activity lastTouchedAt on touchpoint creation", async () => {
+  it("updates thread lastTouchedAt on touchpoint creation", async () => {
     const ts = new Date().toISOString();
     await app.inject({
       method: "POST",
@@ -304,12 +304,12 @@ describe("touchpoints endpoints", () => {
     expect(getRes.statusCode).toBe(404);
   });
 
-  it("recomputes activity lastTouchedAt after touchpoint delete", async () => {
+  it("recomputes thread lastTouchedAt after touchpoint delete", async () => {
     const actRes = await app.inject({
       method: "POST",
       url: "/threads",
       headers: authHeader,
-      payload: { name: "Recompute test activity", state: "active" },
+      payload: { name: "Recompute test thread", state: "active" },
     });
     const recomputeThreadId = actRes.json().data.id;
 

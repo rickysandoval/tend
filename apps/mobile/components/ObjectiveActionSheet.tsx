@@ -1,7 +1,7 @@
 /**
  * ObjectiveActionSheet — contextual menu for an objective.
  *
- * Activity-style: card rows (surfaceRaised, icon + label, semantic color),
+ * Thread-detail-style: card rows (surfaceRaised, icon + label, semantic color),
  * danger separate. When onUpdateLabel is provided: inline label edit (tap-to-edit,
  * optimistic) + Archive/Reopen; otherwise Edit | Archive | Delete (or Reopen when archived).
  * Opened via long-press on mobile or via hover-revealed affordance on web.
@@ -38,7 +38,7 @@ interface ObjectiveActionSheetProps {
   hideArchive?: boolean;
   /**
    * When provided, show inline label edit (tap-to-edit, optimistic) and omit Edit action.
-   * Same mental model as Activity sheet: properties + actions in one place.
+   * Same mental model as thread-detail-style sheet: properties + actions in one place.
    */
   onUpdateLabel?: (newLabel: string) => void;
 }

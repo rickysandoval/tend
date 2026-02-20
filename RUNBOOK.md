@@ -204,6 +204,21 @@ eas build --platform android --profile preview   # APK for Android
 # 5. Download from Expo dashboard (APK or iOS link), install on device
 ```
 
+### Catching mobile-only issues before release
+
+CI runs typecheck and tests only; it does not run the native app. Android/iOS-only bugs (e.g. native prop type crashes) can slip through. To catch them:
+
+1. **Before any mobile release:** Run an Android build and smoke-test the app:
+   ```bash
+   cd apps/mobile
+   eas build --platform android --profile preview
+   ```
+   Install the resulting APK on a device or emulator and open the main screens (Overview, Shelf, a thread, life area). This exercises the native stack and would have caught issues like the react-native-screens 4.17+ Android crash.
+
+2. **When upgrading native deps:** After changing `apps/mobile/package.json` (especially react-native, expo, react-native-screens, react-navigation), run the Android build and smoke test again. See DECISIONS.md ADR-0020 for the react-native-screens 4.16.0 pin and rationale.
+
+3. **Optional CI:** You can add a workflow that runs `eas build --platform android --profile preview --non-interactive` when `apps/mobile/**` or lockfile changes (requires `EXPO_TOKEN` secret). See ADR-0020.
+
 ### Release with DB Migrations
 
 **Order: DB first → API second → Mobile third. Always.**

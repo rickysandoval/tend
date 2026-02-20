@@ -2,7 +2,7 @@
  * Typography scale for the Tend app.
  *
  * Four distinct levels creating visible rhythm:
- *   - Hero: Activity names on detail screen, emotional anchor
+ *   - Hero: Thread names on detail screen, emotional anchor
  *   - Title: Screen headings ("Your Continuity")
  *   - Section: Section headers within screens
  *   - Body: Standard content text
@@ -18,7 +18,7 @@
 import { TextStyle } from "react-native";
 
 export const Typography = {
-  /** Large display text — activity names in hero zone, emotional anchor */
+  /** Large display text — thread names in hero zone, emotional anchor */
   hero: {
     fontSize: 32,
     fontWeight: "800",
@@ -49,7 +49,7 @@ export const Typography = {
     lineHeight: 24,
   } as TextStyle,
 
-  /** Emphasized body text — activity names in cards, bold inline */
+  /** Emphasized body text — thread names in cards, bold inline */
   bodyEmphasis: {
     fontSize: 16,
     fontWeight: "600",

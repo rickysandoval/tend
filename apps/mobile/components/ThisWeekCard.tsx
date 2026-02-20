@@ -4,10 +4,10 @@
  * Speaks in life area terms when life areas are assigned:
  *   - Active areas: "This week you connected with Music and Projects"
  *   - Quiet areas: "Self Care has been quiet — ready when you are"
- *   - Single-activity areas use the activity name instead of area name
+ *   - Single-thread areas use the thread name instead of area name
  *
  * Uses lifeAreaId + lifeAreas for consistent color mapping across the app.
- * Fallback: when no life areas are assigned, uses activity-level language.
+ * Fallback: when no life areas are assigned, uses thread-level language.
  */
 
 import { useMemo } from "react";
@@ -20,41 +20,41 @@ import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas"
 import type { Thread, LifeArea } from "@/lib/api/types";
 
 interface ThisWeekCardProps {
-  activities: Thread[];
+  threads: Thread[];
   lifeAreas?: LifeArea[];
 }
 
-/** Check if an activity was actually touched in the last 7 days. */
-function wasTouchedThisWeek(a: Thread, sevenDaysAgo: number): boolean {
-  // Only count real touchpoints — creating an activity ≠ connecting with it
-  if (!a.lastTouchedAt) return false;
-  return new Date(a.lastTouchedAt).getTime() >= sevenDaysAgo;
+/** Check if a thread was actually touched in the last 7 days. */
+function wasTouchedThisWeek(t: Thread, sevenDaysAgo: number): boolean {
+  // Only count real touchpoints — creating a thread != connecting with it
+  if (!t.lastTouchedAt) return false;
+  return new Date(t.lastTouchedAt).getTime() >= sevenDaysAgo;
 }
 
 interface AreaWeekSummary {
-  /** Display name — area name or activity name for single-activity areas */
+  /** Display name — area name or thread name for single-thread areas */
   displayName: string;
-  /** Whether any activity in this area was touched this week */
+  /** Whether any thread in this area was touched this week */
   touchedThisWeek: boolean;
-  /** Activity count in area */
+  /** Thread count in area */
   count: number;
   /** Life area accent color for this area */
   accentColor: string;
 }
 
 /**
- * Group activities by life area and summarize each area's week status.
+ * Group threads by life area and summarize each area's week status.
  * Uses lifeAreaId for consistent color mapping.
  */
 function summarizeWeekByArea(
-  activities: Thread[],
+  threads: Thread[],
   lifeAreas: LifeArea[],
   now: Date = new Date()
 ): { areas: AreaWeekSummary[]; hasLifeAreas: boolean } {
   const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
   const areaById = new Map(lifeAreas.map((la) => [la.id, la]));
 
-  const hasLifeAreas = activities.some((a) => a.lifeAreaId);
+  const hasLifeAreas = threads.some((t) => t.lifeAreaId);
 
   if (!hasLifeAreas) {
     return { areas: [], hasLifeAreas: false };
@@ -62,19 +62,19 @@ function summarizeWeekByArea(
 
   const groupMap = new Map<
     string | null,
-    { activities: Thread[]; touched: boolean }
+    { threads: Thread[]; touched: boolean }
   >();
 
-  for (const a of activities) {
-    const key = a.lifeAreaId ?? null;
+  for (const t of threads) {
+    const key = t.lifeAreaId ?? null;
     const existing = groupMap.get(key);
-    const touched = wasTouchedThisWeek(a, sevenDaysAgo);
+    const touched = wasTouchedThisWeek(t, sevenDaysAgo);
 
     if (existing) {
-      existing.activities.push(a);
+      existing.threads.push(t);
       if (touched) existing.touched = true;
     } else {
-      groupMap.set(key, { activities: [a], touched });
+      groupMap.set(key, { threads: [t], touched });
     }
   }
 
@@ -86,12 +86,12 @@ function summarizeWeekByArea(
       ? resolveLifeAreaColor(lifeArea)
       : LifeAreaColors[0];
     const displayName =
-      data.activities.length === 1 ? data.activities[0].name : name;
+      data.threads.length === 1 ? data.threads[0].name : name;
 
     areas.push({
       displayName,
       touchedThisWeek: data.touched,
-      count: data.activities.length,
+      count: data.threads.length,
       accentColor: color.accent,
     });
   }
@@ -159,20 +159,20 @@ function formatNameList(names: string[]): string {
 }
 
 export function ThisWeekCard({
-  activities,
+  threads,
   lifeAreas = [],
 }: ThisWeekCardProps) {
   const { areas, hasLifeAreas } = useMemo(
-    () => summarizeWeekByArea(activities, lifeAreas),
-    [activities, lifeAreas]
+    () => summarizeWeekByArea(threads, lifeAreas),
+    [threads, lifeAreas]
   );
 
-  // Don't show the card when there are no activities at all
-  if (activities.length === 0) return null;
+  // Don't show the card when there are no threads at all
+  if (threads.length === 0) return null;
 
-  // Fallback: no life areas assigned — use activity-level language
+  // Fallback: no life areas assigned — use thread-level language
   if (!hasLifeAreas) {
-    return <ThisWeekFallback activities={activities} />;
+    return <ThisWeekFallback threads={threads} />;
   }
 
   const activeAreas = areas.filter((a) => a.touchedThisWeek);
@@ -207,15 +207,15 @@ export function ThisWeekCard({
 
 /**
  * Fallback "This Week" card when no categories are assigned.
- * Uses the old activity-level language.
+ * Uses the old thread-level language.
  */
-function ThisWeekFallback({ activities }: { activities: Thread[] }) {
+function ThisWeekFallback({ threads }: { threads: Thread[] }) {
   const now = new Date();
   const sevenDaysAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
 
-  const touchedNames = activities
-    .filter((a) => wasTouchedThisWeek(a, sevenDaysAgo))
-    .map((a) => a.name);
+  const touchedNames = threads
+    .filter((t) => wasTouchedThisWeek(t, sevenDaysAgo))
+    .map((t) => t.name);
 
   const isQuietWeek = touchedNames.length === 0;
 

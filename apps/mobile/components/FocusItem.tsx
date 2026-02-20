@@ -23,7 +23,7 @@ interface FocusItemProps {
   onEdit: (objective: Objective) => void;
   onArchive: (objective: Objective) => void;
   onDelete: (objective: Objective) => void;
-  /** When provided, objective sheet shows inline label edit (Activity-style); no separate Edit flow */
+  /** When provided, objective sheet shows inline label edit (thread-detail-style); no separate Edit flow */
   onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
   disabled?: boolean;
 }
