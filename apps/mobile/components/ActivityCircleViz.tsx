@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -38,6 +39,10 @@ interface ActivityCircleVizProps {
   maxConfigRadius?: number;
   /** Gap between circles in pixels. */
   padding?: number;
+  /** When set, shows a small filter icon (top-right) that opens the chart filter. */
+  onFilterPress?: () => void;
+  /** When true, shows a visual indicator on the filter button that a filter is applied. */
+  filterActive?: boolean;
 }
 
 const FILL_OPACITY = 0.68;
@@ -62,6 +67,8 @@ export function ActivityCircleViz({
   subtitle,
   maxConfigRadius = 80,
   padding = 2,
+  onFilterPress,
+  filterActive = false,
 }: ActivityCircleVizProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const vizSize = Math.min(
@@ -70,9 +77,31 @@ export function ActivityCircleViz({
     400,
   );
 
+  const filterButton = onFilterPress ? (
+    <View style={styles.filterRow}>
+      <View style={styles.filterSpacer} />
+      <Pressable
+        onPress={onFilterPress}
+        style={[styles.filterButton, filterActive && styles.filterButtonActive]}
+        accessibilityLabel={filterActive ? "Adjust chart (filter active)" : "Adjust chart"}
+        accessibilityRole="button"
+      >
+        {filterActive ? (
+          <View style={styles.filterBadge}>
+            <FontAwesome name="sliders" size={16} color={Colors.light.tint} />
+            <View style={styles.filterDot} />
+          </View>
+        ) : (
+          <FontAwesome name="sliders" size={16} color={Colors.light.textSecondary} />
+        )}
+      </Pressable>
+    </View>
+  ) : null;
+
   if (items.length === 0) {
     return (
       <View style={styles.card}>
+        {filterButton}
         <Text style={styles.emptyMessage}>No threads to show</Text>
       </View>
     );
@@ -127,6 +156,7 @@ export function ActivityCircleViz({
 
   return (
     <View style={styles.card}>
+      {filterButton}
       <View style={[styles.svgWrap, { width: svgWidth, height: svgHeight }]}>
         <Svg viewBox={viewBox} style={styles.svg}>
           {/* Reference circle — fixed visual scale anchor, independent of content */}
@@ -208,6 +238,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
     paddingTop: 0,
     paddingBottom: Spacing.sm,
+    marginBottom: Spacing.sectionGap,
+  },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    marginBottom: Spacing.xs,
+    paddingTop: Spacing.xs,
+    paddingHorizontal: Spacing.xs,
+  },
+  filterSpacer: {
+    flex: 1,
+  },
+  filterButton: {
+    padding: Spacing.xs,
+  },
+  filterButtonActive: {},
+  filterBadge: {
+    position: "relative",
+  },
+  filterDot: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.light.tint,
   },
   emptyMessage: {
     ...Typography.body,

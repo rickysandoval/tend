@@ -1,9 +1,10 @@
 /**
- * Viz tuning v2 — experiment with the new thread-activity-weights algorithm.
- * Settings persist across reloads via SecureStore / localStorage.
+ * Viz tuning — adjust the thread-activity visualization algorithm.
+ *
+ * Edits are live-previewed but only applied to real screens on explicit Save.
  */
 
-import { useMemo, useState, useCallback, useEffect, useRef } from "react";
+import { useMemo, useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,9 +12,7 @@ import {
   ScrollView,
   TextInput,
   Pressable,
-  Platform,
 } from "react-native";
-import * as SecureStore from "expo-secure-store";
 import { useRouter } from "expo-router";
 
 import Colors from "@/constants/Colors";
@@ -31,8 +30,9 @@ import {
   ActivityCircleViz,
   type ActivityCircleItem,
 } from "@/components/ActivityCircleViz";
+import { useActivityConfig } from "@/contexts/activity-config";
 import { LoadingView, ErrorView } from "@/components/StateViews";
-import type { LifeAreaGroup, ResolvedLifeAreaColor } from "@/lib/life-areas";
+import type { LifeAreaGroup } from "@/lib/life-areas";
 
 // ---------------------------------------------------------------------------
 // Param row — label + number input (same pattern as tune.tsx)
@@ -197,71 +197,19 @@ const tableStyles = StyleSheet.create({
 });
 
 // ---------------------------------------------------------------------------
-// Tuning state — persists via SecureStore (native) / localStorage (web)
+// Draft config — live editing state, separate from saved config
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEY = "tldr:tuneV2Config";
-
-async function loadConfig(): Promise<ThreadActivityConfig | null> {
-  try {
-    let raw: string | null = null;
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      raw = localStorage.getItem(STORAGE_KEY);
-    } else {
-      raw = await SecureStore.getItemAsync(STORAGE_KEY);
-    }
-    if (raw == null) return null;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed === "object" && parsed !== null && "halfLifeDays" in parsed) {
-      return { ...DEFAULT_CONFIG, ...parsed } as ThreadActivityConfig;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function saveConfig(config: ThreadActivityConfig): Promise<void> {
-  try {
-    const value = JSON.stringify(config);
-    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, value);
-    } else {
-      await SecureStore.setItemAsync(STORAGE_KEY, value);
-    }
-  } catch {
-    // Ignore persistence errors
-  }
-}
-
-function useTuningParams() {
-  const [config, setConfig] = useState<ThreadActivityConfig>({ ...DEFAULT_CONFIG });
-  const loaded = useRef(false);
-
-  useEffect(() => {
-    loadConfig().then((saved) => {
-      if (saved) setConfig(saved);
-      loaded.current = true;
-    });
-  }, []);
-
-  // Persist on every change (after initial load)
-  useEffect(() => {
-    if (loaded.current) saveConfig(config);
-  }, [config]);
-
-  const update = useCallback(
-    <K extends keyof ThreadActivityConfig>(key: K, value: ThreadActivityConfig[K]) => {
-      setConfig((prev) => ({ ...prev, [key]: value }));
-    },
-    [],
+function configsEqual(a: ThreadActivityConfig, b: ThreadActivityConfig): boolean {
+  return (
+    a.halfLifeDays === b.halfLifeDays &&
+    a.cutoffDays === b.cutoffDays &&
+    a.spread === b.spread &&
+    a.anchorRate === b.anchorRate &&
+    a.relativeWeight === b.relativeWeight &&
+    a.minRadius === b.minRadius &&
+    a.maxRadius === b.maxRadius
   );
-
-  const reset = useCallback(() => {
-    setConfig({ ...DEFAULT_CONFIG });
-  }, []);
-
-  return { config, update, reset };
 }
 
 // ---------------------------------------------------------------------------
@@ -289,10 +237,38 @@ function buildThreadInputs(
 export default function TuneV2Screen() {
   const router = useRouter();
   const { areas, isLoading, isError, error, refetch } = useActiveThreadsByLifeArea();
-  const { config, update, reset } = useTuningParams();
+  const { config: savedConfig, save: persistConfig } = useActivityConfig();
+
+  // Local draft — initialized from saved config, editable without persisting
+  const [draft, setDraft] = useState<ThreadActivityConfig>({ ...savedConfig });
+  const isDirty = !configsEqual(draft, savedConfig);
+
+  // Re-sync draft when the saved config changes externally (e.g. first load from storage)
+  useEffect(() => {
+    setDraft((prev) => (configsEqual(prev, savedConfig) ? prev : { ...savedConfig }));
+  }, [savedConfig]);
+
+  const update = useCallback(
+    <K extends keyof ThreadActivityConfig>(key: K, value: ThreadActivityConfig[K]) => {
+      setDraft((prev) => ({ ...prev, [key]: value }));
+    },
+    [],
+  );
+
+  const handleSave = useCallback(() => {
+    persistConfig(draft);
+  }, [draft, persistConfig]);
+
+  const handleResetToDefaults = useCallback(() => {
+    setDraft({ ...DEFAULT_CONFIG });
+  }, []);
+
+  const handleResetToSaved = useCallback(() => {
+    setDraft({ ...savedConfig });
+  }, [savedConfig]);
 
   // Fetch touchpoints for the cutoff window (use a generous fetch window)
-  const recentQuery = useRecentTouchpoints(config.cutoffDays);
+  const recentQuery = useRecentTouchpoints(draft.cutoffDays);
   const touchpoints = useMemo(
     () =>
       recentQuery.data?.data?.map((tp) => ({
@@ -313,13 +289,13 @@ export default function TuneV2Screen() {
         touchpoints: areaTouchpoints.map((tp) => new Date(tp.timestamp)),
       };
     });
-    const circles = computeThreadCircles(threadInputs, new Date(), config);
+    const circles = computeThreadCircles(threadInputs, new Date(), draft);
     return circles.map((c, i) => ({
       ...c,
       name: areas[i].name,
       color: areas[i].color,
     }));
-  }, [areas, touchpoints, config]);
+  }, [areas, touchpoints, draft]);
 
   // ─── By thread (selected life area) ─────────────────────
   const [selectedAreaIndex, setSelectedAreaIndex] = useState(0);
@@ -333,13 +309,13 @@ export default function TuneV2Screen() {
       activeThreads.map((t) => t.id),
       touchpoints,
     );
-    const circles = computeThreadCircles(inputs, new Date(), config);
+    const circles = computeThreadCircles(inputs, new Date(), draft);
     return circles.map((c, i) => ({
       ...c,
       name: activeThreads[i].name,
       color: selectedArea.color,
     }));
-  }, [selectedArea, touchpoints, config]);
+  }, [selectedArea, touchpoints, draft]);
 
   if (isLoading) {
     return (
@@ -366,10 +342,10 @@ export default function TuneV2Screen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.title}>Viz tuning v2</Text>
+      <Text style={styles.title}>Viz tuning</Text>
       <Text style={styles.subtitle}>
-        New algorithm: exponential decay + absolute/relative blending.
-        Session-only; compare with the original tune page.
+        Adjust the circle visualization algorithm. Changes preview live below
+        but only apply to the real screens when you tap Save.
       </Text>
 
       {/* Scoring */}
@@ -378,7 +354,7 @@ export default function TuneV2Screen() {
         <View style={styles.card}>
           <ParamRow
             label="halfLifeDays"
-            value={config.halfLifeDays}
+            value={draft.halfLifeDays}
             onChange={(v) => update("halfLifeDays", v)}
             min={1}
             max={90}
@@ -387,7 +363,7 @@ export default function TuneV2Screen() {
           />
           <ParamRow
             label="cutoffDays"
-            value={config.cutoffDays}
+            value={draft.cutoffDays}
             onChange={(v) => update("cutoffDays", v)}
             min={7}
             max={365}
@@ -403,7 +379,7 @@ export default function TuneV2Screen() {
         <View style={styles.card}>
           <ParamRow
             label="spread"
-            value={config.spread}
+            value={draft.spread}
             onChange={(v) => update("spread", v)}
             min={0.1}
             max={1}
@@ -418,7 +394,7 @@ export default function TuneV2Screen() {
         <View style={styles.card}>
           <ParamRow
             label="anchorRate"
-            value={config.anchorRate}
+            value={draft.anchorRate}
             onChange={(v) => update("anchorRate", v)}
             min={0.1}
             max={3}
@@ -426,7 +402,7 @@ export default function TuneV2Screen() {
           />
           <ParamRow
             label="relativeWeight"
-            value={config.relativeWeight}
+            value={draft.relativeWeight}
             onChange={(v) => update("relativeWeight", v)}
             min={0}
             max={1}
@@ -441,7 +417,7 @@ export default function TuneV2Screen() {
         <View style={styles.card}>
           <ParamRow
             label="minRadius"
-            value={config.minRadius}
+            value={draft.minRadius}
             onChange={(v) => update("minRadius", v)}
             min={8}
             max={60}
@@ -450,7 +426,7 @@ export default function TuneV2Screen() {
           />
           <ParamRow
             label="maxRadius"
-            value={config.maxRadius}
+            value={draft.maxRadius}
             onChange={(v) => update("maxRadius", v)}
             min={40}
             max={160}
@@ -460,9 +436,26 @@ export default function TuneV2Screen() {
         </View>
       </View>
 
-      <Pressable onPress={reset} style={styles.resetButton}>
-        <Text style={styles.resetLabel}>Reset to defaults</Text>
-      </Pressable>
+      {/* Action buttons */}
+      <View style={styles.actionRow}>
+        <Pressable
+          onPress={handleSave}
+          style={[styles.actionButton, styles.saveButton, !isDirty && styles.actionButtonDisabled]}
+          disabled={!isDirty}
+        >
+          <Text style={[styles.saveLabel, !isDirty && styles.actionLabelDisabled]}>
+            {isDirty ? "Save" : "Saved"}
+          </Text>
+        </Pressable>
+        <Pressable onPress={handleResetToSaved} style={styles.actionButton} disabled={!isDirty}>
+          <Text style={[styles.actionLabel, !isDirty && styles.actionLabelDisabled]}>
+            Revert
+          </Text>
+        </Pressable>
+        <Pressable onPress={handleResetToDefaults} style={styles.actionButton}>
+          <Text style={styles.actionLabel}>Defaults</Text>
+        </Pressable>
+      </View>
 
       {/* Preview: By life area */}
       <View style={styles.section}>
@@ -473,7 +466,7 @@ export default function TuneV2Screen() {
           <>
             <ActivityCircleViz
               items={byLifeAreaItems}
-              maxConfigRadius={config.maxRadius}
+              maxConfigRadius={draft.maxRadius}
               onSelect={(id) => router.push(`/life-area/${id}`)}
               subtitle="Tap circle to open life area"
             />
@@ -522,8 +515,8 @@ export default function TuneV2Screen() {
               <>
                 <ActivityCircleViz
                   items={byThreadItems}
-                  maxConfigRadius={config.maxRadius}
-                  onSelect={(id) => router.push(`/thread/${id}`)}
+              maxConfigRadius={draft.maxRadius}
+              onSelect={(id) => router.push(`/thread/${id}`)}
                   subtitle={`Threads in ${selectedArea?.name ?? ""}`}
                 />
                 <ScoreTable items={byThreadItems} />
@@ -569,15 +562,33 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.cardRadius,
     overflow: "hidden",
   },
-  resetButton: {
-    alignSelf: "flex-start",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+  actionRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
     marginBottom: Spacing.lg,
   },
-  resetLabel: {
+  actionButton: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: 8,
+  },
+  actionButtonDisabled: {
+    opacity: 0.5,
+  },
+  saveButton: {
+    backgroundColor: Colors.light.tint,
+    borderRadius: 8,
+  },
+  saveLabel: {
+    ...Typography.bodyEmphasis,
+    color: "#ffffff",
+  },
+  actionLabel: {
     ...Typography.body,
     color: Colors.light.tint,
+  },
+  actionLabelDisabled: {
+    color: Colors.light.textMuted,
   },
   emptyHint: {
     ...Typography.caption,

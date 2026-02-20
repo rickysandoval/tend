@@ -26,10 +26,10 @@ import { useThreads } from "@/hooks/use-threads";
 import { LifeAreaSettingsSheet } from "@/components/LifeAreaSettingsSheet";
 import { listTouchpoints } from "@/lib/api/touchpoints";
 import { ThreadCard } from "@/components/ThreadCard";
-import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
+import { ActivityCircleViz, type ActivityCircleItem } from "@/components/ActivityCircleViz";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
-import { threadsToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
-import { packCircles } from "@/lib/circle-packing";
+import { computeThreadCircles } from "@/lib/thread-activity-weights";
+import { useActivityConfig } from "@/contexts/activity-config";
 import type { Thread, ThreadState, LifeArea, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
 
 // ─── State section config ─────────────────────────────
@@ -74,6 +74,7 @@ export default function LifeAreaDetailScreen() {
   const router = useRouter();
   const [settingsSheetVisible, setSettingsSheetVisible] = useState(false);
 
+  const { config: vizConfig } = useActivityConfig();
   const lifeAreaQuery = useLifeArea(lifeAreaId);
   const lifeAreasQuery = useLifeAreas();
   const activitiesQuery = useThreads({ lifeAreaId });
@@ -135,53 +136,23 @@ export default function LifeAreaDetailScreen() {
     [lifeArea]
   );
 
-  // Thread-level bubble viz: circles = active threads in this area. Stable color: all bubbles
-  // use the life area's resolved color so adding/removing threads does not reshuffle colors.
-  const threadVizItems = useMemo(() => {
+  const threadVizItems: ActivityCircleItem[] = useMemo(() => {
     if (activeThreads.length <= 1) return [];
     const activeIds = new Set(activeThreads.map((t) => t.id));
     const allTouchpoints = touchpointsQuery.data?.data ?? [];
-    const cutoff = new Date();
-    cutoff.setUTCDate(cutoff.getUTCDate() - TOUCHPOINT_WEIGHT_WINDOW_DAYS);
-    const cutoffIso = cutoff.toISOString();
-    const touchpointsForWeight = allTouchpoints
-      .filter((tp) => activeIds.has(tp.threadId) && tp.timestamp >= cutoffIso)
-      .map((tp) => ({ threadId: tp.threadId, timestamp: tp.timestamp }));
-    const weights = threadsToWeights(
-      activeThreads.map((t) => ({ id: t.id, name: t.name })),
-      { touchpoints: touchpointsForWeight }
-    );
-    const minR = 0.15;
-    const maxR = 0.65;
-    const minREmpty = 0.11;
-    // Scale radius by fixed reference max (1.0 = one touchpoint today) so that similar low weights
-    // (e.g. both ~1 week old) don't get stretched to max/min and look wildly different.
-    const REFERENCE_WEIGHT_MAX = 1;
-    const maxWeightInSet = Math.max(0, ...weights.map((w) => w.weight));
-    // When the set has low weight, shrink circles so they don't fill the card (which would imply high presence).
-    const weightScale = maxWeightInSet <= 0 ? 1 : Math.min(1, Math.sqrt(maxWeightInSet) / Math.sqrt(REFERENCE_WEIGHT_MAX));
-    const radii = weights.map((w) => {
-      if (w.weight === 0) return minREmpty;
-      const s = Math.sqrt(w.weight);
-      const t = Math.min(1, s / Math.sqrt(REFERENCE_WEIGHT_MAX));
-      return (minR + t * (maxR - minR)) * weightScale;
-    });
-    const packed = packCircles(radii, {
-      maxRadius: 1.5 * weightScale,
-      padding: 0.01,
-      repulsionIterations: 12,
-    });
-    const overlapFactor = 0.99;
-    return weights.map((w, i) => ({
-      id: w.id,
-      name: w.name,
-      color,
-      x: packed[i].x,
-      y: packed[i].y,
-      r: packed[i].r * overlapFactor,
-      empty: w.weight === 0,
+    const threadInputs = activeThreads.map((t) => ({
+      id: t.id,
+      touchpoints: allTouchpoints
+        .filter((tp) => tp.threadId === t.id)
+        .map((tp) => new Date(tp.timestamp)),
     }));
-  }, [activeThreads, touchpointsQuery.data?.data, color]);
+    const circles = computeThreadCircles(threadInputs, new Date(), vizConfig);
+    return circles.map((c, i) => ({
+      ...c,
+      name: activeThreads[i].name,
+      color,
+    }));
+  }, [activeThreads, touchpointsQuery.data?.data, color, vizConfig]);
 
   // Group threads by state
   const groupedByState = useMemo(() => {
@@ -344,11 +315,10 @@ export default function LifeAreaDetailScreen() {
             ════════════════════════════════════════════ */}
         {threadVizItems.length > 0 ? (
           <View style={styles.vizSection}>
-            <LifeAreaVisualization
+            <ActivityCircleViz
               items={threadVizItems}
-              onSelect={(threadId) => {
-                if (threadId) router.push(`/thread/${threadId}`);
-              }}
+              maxConfigRadius={vizConfig.maxRadius}
+              onSelect={(threadId) => router.push(`/thread/${threadId}`)}
               subtitle={`${lifeArea.name} at a glance`}
             />
           </View>

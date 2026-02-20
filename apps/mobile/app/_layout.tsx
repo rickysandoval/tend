@@ -7,6 +7,7 @@ import Constants from "expo-constants";
 import { AppQueryProvider } from "@/hooks/query-client";
 import { useDevAuth } from "@/hooks/use-dev-auth";
 import { AuthProvider, useAuth } from "@/contexts/auth";
+import { ActivityConfigProvider } from "@/contexts/activity-config";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { useFitbitAutoSync } from "@/hooks/use-fitbit-auto-sync";
 import Colors from "@/constants/Colors";
@@ -135,6 +136,7 @@ export default function RootLayout() {
 
   const content = (
     <AppQueryProvider>
+      <ActivityConfigProvider>
       <AuthGate>
         <StatusBar style="auto" />
         <Stack>
@@ -168,17 +170,14 @@ export default function RootLayout() {
             options={{ title: "Life Area Palette" }}
           />
           <Stack.Screen
-            name="tune"
-            options={{ title: "Viz tuning" }}
-          />
-          <Stack.Screen
             name="tune-v2"
-            options={{ title: "Viz tuning v2" }}
+            options={{ title: "Viz tuning" }}
           />
         </Stack>
         <FeedbackButton />
         <FitbitAutoSyncEffect />
       </AuthGate>
+      </ActivityConfigProvider>
     </AppQueryProvider>
   );
 
