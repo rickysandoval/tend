@@ -1,8 +1,10 @@
 # Product State — Personal Continuity App (tldr)
 
-> Last updated: 2026-02-11 (after Phase 12 completion)
+> Last updated: 2026-02-20
 
 This document describes what the app can do today — screens, interactions, data model, and known gaps. It's the single reference for product ideation so conversations stay grounded in reality.
+
+**Screenshots:** Current UI is captured in `apps/mobile/product-screenshots/` (e.g. `tend_overview.png`, `tend_thread.png`, `tend_life-area.png`, `thread_app-settings.png`, `thread_tune-visualization.png`). Use these to validate copy and layout when updating this doc.
 
 ## What the App Is
 
@@ -19,15 +21,17 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 ### Tab Bar (2 tabs)
 | Tab | Icon | Screen |
 |-----|------|--------|
-| Overview | 🏠 home | Active threads at a glance |
-| Shelf / Ideas | 💡 lightbulb | Shelved/idea threads waiting for the right moment |
+| Overview | home | Active threads at a glance (header: "Tend" + settings gear) |
+| Shelf | lightbulb | Shelved/idea threads |
 
 ### Additional Screens
 | Screen | Route | Access |
 |--------|-------|--------|
 | Thread Detail | `/thread/[id]` | Tap any thread card from Overview, Shelf, All Threads, or Life Area detail |
 | All Threads | `/all-threads` | "See All Threads" link on Overview |
-| Life Area Detail | `/life-area/[id]` | Tap life area name on Overview or All Activities |
+| Life Area Detail | `/life-area/[id]` | Tap life area name on Overview or All Threads; header has settings gear |
+| Settings | `/settings` | Gear icon in tab header (Overview/Shelf) |
+| Viz tuning | `/tune-v2` | Settings → Development → "Viz tuning" |
 | Not Found | `+not-found` | Invalid routes |
 
 ---
@@ -35,12 +39,14 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 ## Overview Screen (`app/(tabs)/index.tsx`)
 
 **What it shows:**
-1. **Header**: "Your Continuity" + "Active threads at a glance"
-2. **Upcoming Calendar Events** (if Google Calendar connected): Events grouped by day for next 7 days. Silently hidden if not connected.
-3. **"This Week" reflection card** (always visible, contextual)
-4. **"What's Next?" gentle suggestions** (below This Week)
-5. **Life area sections**: Active threads grouped by life area with colored headers
-6. **"See All Threads"** link at the bottom
+1. **Header**: App title "Tend" (left) + settings gear (right). Below the header, first card title: "Your Continuity" with subtitle "Active threads at a glance."
+2. **"This Week" reflection card** (contextual): "You connected with …" / "… have been quiet — ready when you are."
+3. **"What's Next?" gentle suggestions**: "Anything you'd like to reconnect with?" with tappable thread chips by life area.
+4. **Activity circle visualization**: Bubble chart of life areas by recent activity; "Your continuity at a glance." Tappable circles open life area detail. Filter control to include/exclude areas from the chart (persisted).
+5. **Life area sections**: Collapsible sections with colored headers; thread count and "N quiet" where relevant.
+6. **"See All Threads"** link at the bottom.
+
+*(Google Calendar / upcoming events are not in the current product plan; see ROADMAP.md for possible future integration.)*
 
 **Life area grouping:**
 - Threads grouped under collapsible life area sections with accent-colored headers
@@ -74,8 +80,8 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - Zero threads: "Welcome to your continuity space" + "Tap + to start something new"
 - No recently active: "All quiet here" + "Touch a thread to see it show up"
 
-**Floating Action Button ("+"):**
-- Visible on both Overview and Shelf tabs (bottom-right)
+**Floating action button ("+"):**
+- Single FAB on Overview and Shelf (bottom-right).
 - Opens creation sheet with three-step flow:
   1. Fork choice: "Something I'm doing" (active) / "An idea for later" (idea)
   2. Name text input with confirm button
@@ -129,19 +135,23 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 ## Life Area Detail Screen (`app/life-area/[id].tsx`)
 
 **What it shows:**
-- **Hero zone**: Life area name (large), color accent (left border), thread count badge, last touched across all threads
-- **Threads by state**: Active, Ideas, Completed, Archived sections (only non-empty sections shown)
-- Each thread card shows name, last touched, and the area's accent color
+- **Header**: Life area name + settings (gear) button.
+- **Hero zone**: Life area name (large), color accent (left border), thread count badge, "Last touched …" across all threads.
+- **Recent touchpoints**: "Recent touchpoints (N)" for last 7 days; initial list (e.g. 5) with "Show more" to expand. Each row shows thread name and relative time.
+- **Activity circle viz**: " [Area name] at a glance" — bubble chart of threads in this area by activity; tappable to open thread.
+- **Threads by state**: Active, Ideas, Completed, Archived sections (only non-empty sections shown). Each thread card shows name and last touched.
 
 **Navigation entry points:**
-- Tap a life area name (underlined, dotted) on the Overview screen section header
-- Tap a life area header row on the All Threads screen (with chevron indicator)
-- "Other" / uncategorized areas are not navigable (no backend ID)
+- Tap a life area name (underlined) on the Overview section header or on All Threads.
+- "Other" / uncategorized areas are not navigable (no backend ID).
+
+**Life area settings (gear → bottom sheet):**
+- Edit **name** (text input) and **color** (palette; "Change" to pick). Save applies PATCH to life area.
 
 **Empty state:** "No threads in this area" + "Create a thread and assign it to this life area"
 
 **Interactions:**
-- Tap thread card → navigate to thread detail
+- Tap thread card → navigate to thread detail. Tap gear → open life area settings sheet.
 
 ---
 
@@ -156,35 +166,40 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - Last touched relative time (e.g., "Touched today", "3 days ago", "No touch history yet")
 
 **2. PRIMARY zone:**
-- Quick Touch + Note as the most prominent interactive element
-- "Add Touchpoint" form: "Quick Touch" button + expandable note input
+- "What did you do? (optional)" note input with **Quick touch** and **Log** buttons (Log submits with optional note).
 
 **3. DEPTH zone:**
-- **Objectives section** (card-based, not checkboxes):
-  - Grouped by status: open first, then collapsible completed and archived sections
-  - Each objective shows label + action buttons:
-    - Open → "Complete" (✓) and "Archive" (📦)
-    - Completed → "Reopen" (↩) and "Archive" (📦)
-    - Archived → "Reopen" (↩)
-  - Inline "Add objective" form at the bottom (empty input shows feedback)
-  - Empty state: "No objectives yet — add one when you're ready"
-- **Touchpoint Timeline section:**
-  - Reverse chronological list
-  - Each entry shows: relative time, source badge (manual/quick touch/agent/fitbit), optional note
-  - Long-press touchpoint → opens edit sheet (timestamp + note editable)
-  - Web: hover-revealed edit button (no long-press needed)
-  - Empty state: "No touchpoints recorded yet"
+- **Current Objectives**: Card-based; "Add" for new objective. Tapping an objective opens an action sheet with:
+  - **Archive** (move out of active list) and **Delete** (permanent). Open objectives also offer **Complete** (✓) and **Archive** from the card.
+  - Completed/archived sections are collapsible; archived can be reopened or deleted from sheet.
+- **Touch history (N)**: Reverse-chronological list; each entry shows relative time, source badge (Manual, Quick touch, agent, fitbit, etc.), optional note. Long-press (or web hover) → edit sheet: date, time, note; **Save** / **Cancel**; **Remove from timeline** (delete touchpoint with confirmation).
 
-**Admin menu ("⋯" button in header, opens bottom sheet):**
-- Edit name (inline text input)
-- Life area picker (chip-based: existing areas + "+ New area" + "None")
-- Reconnect rhythm — gentle interval presets: "Every few days" (3d) / "Weekly" (7d) / "Twice a month" (14d) / "Monthly" (30d) / "No nudges" (null)
-- State transitions — shows only valid transitions for the current state:
-  - Active → "Mark as complete" / "Move to shelf — it'll be here when you're ready" / "Archive — you can always bring it back"
-  - Idea → "Start working on this" / "Archive"
-  - Completed → "Pick this back up" / "Archive"
-  - Archived → "Bring this back" / "Move to ideas"
-- Delete thread — buried in danger zone with confirmation dialog
+**Admin menu ("⋯" in header, opens bottom sheet):**
+- **NAME**, **LIFE AREA**, **RECONNECT RHYTHM** — editable (name text input; life area chip picker with existing + "New area" + "None"; rhythm presets: Every few days / Weekly / Twice a month / Monthly / No nudges).
+- **MOVE THIS THREAD** — valid state transitions only: Active → "Mark as complete" / "Move to shelf — it'll be here when you're ready" / "Archive — you can always bring it back"; Idea → "Start working on this" / "Archive"; etc.
+- **Remove this thread** — danger zone with confirmation.
+
+---
+
+## Settings Screen (`app/settings.tsx`)
+
+**Access:** Gear icon in the tab bar header (Overview and Shelf).
+
+**Sections:**
+- **Integrations:** Fitbit — "Connect" (or status when connected). OAuth callback redirects to Settings.
+- **Development:** "Viz tuning" — opens the Viz tuning screen (sliders for circle algorithm).
+- **Account:** "Sign out" when authenticated, or "Dev mode — no account" when using dev auth.
+- **About:** App version, Platform (e.g. web, android, ios).
+
+---
+
+## Viz Tuning Screen (`app/tune-v2.tsx`)
+
+**Access:** Settings → Development → Viz tuning.
+
+**Purpose:** Adjust the activity circle-pack algorithm used on Overview and Life Area detail. Changes preview live on the screen; **Save** persists, **Revert** discards unsaved changes, **Defaults** restores factory values.
+
+**Parameters (summary):** Scoring (e.g. half-life days, cutoff days), compression (spread), absolute reference (anchor rate, relative weight), circle sizing (min/max radius in px). Previews show "By Life Area" and "By Thread" (with life area filter) plus score/blend/radius tables.
 
 ---
 
@@ -254,17 +269,9 @@ Valid transitions:
 | note | string? | Optional context |
 | source | `manual \| mva \| agent \| fitbit` | How it was created (mva → "Quick touch" in UI) |
 
-**Touchpoints are append-only for existence** (cannot be deleted). `timestamp` and `note` fields can be edited; `source` and `threadId` are immutable after creation.
+Touchpoints can be **deleted** (e.g. accidental add, or undoing an objective-completion touchpoint). `timestamp` and `note` can be edited; `source` and `threadId` are immutable after creation. On delete, the thread's `lastTouchedAt` is recomputed server-side.
 
-### Google Calendar Token
-| Field | Type | Notes |
-|-------|------|-------|
-| userId | uuid | Primary key, one token set per user |
-| accessToken | string | Google OAuth access token |
-| refreshToken | string | For token renewal |
-| scope | string | Granted scopes |
-| tokenType | string | Usually "Bearer" |
-| expiryDate | datetime | When access token expires |
+*(Google Calendar Token table and calendar API exist in the codebase but are not part of the current product plan; see ROADMAP.md for calendar as a possible future integration.)*
 
 ---
 
@@ -303,16 +310,7 @@ Valid transitions:
 | POST | `/touchpoints` | Create |
 | GET | `/touchpoints/:id` | Get one |
 | PATCH | `/touchpoints/:id` | Edit `timestamp` and `note` only |
-| DELETE | `/touchpoints/:id` | Blocked (returns 400 — append-only for existence) |
-
-### Calendar
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/calendar/consent-url` | Google OAuth consent URL |
-| POST | `/calendar/callback` | Exchange auth code for tokens |
-| GET | `/calendar/status` | Connection status |
-| GET | `/calendar/events` | Upcoming 7-day events |
-| POST | `/calendar/disconnect` | Remove Google Calendar connection |
+| DELETE | `/touchpoints/:id` | Remove touchpoint; thread `lastTouchedAt` recomputed |
 
 ### Utility
 | Method | Path | Description |
@@ -327,20 +325,24 @@ Valid transitions:
 
 | Component | Used In | Purpose |
 |-----------|---------|---------|
-| `LifeAreaSection` | Overview | Collapsible life area section with colored header, activity cards, quiet-activity prompts |
-| `ActivityCard` | Overview, All Activities | Tappable card showing name, life area color, state, last touched |
+| `TendTitle` | Tab header | App branding "Tend" in header |
+| `LifeAreaSection` | Overview | Collapsible life area section with colored header, thread cards, quiet-thread prompts |
+| `ActivityCard` / `ThreadCard` | Overview, All Threads, Life Area | Tappable card: name, life area color, state, last touched |
 | `ShelfActivityCard` | Shelf | Card with Activate + Log Touch actions |
 | `QuietActivityPromptCard` | Overview (within LifeAreaSection) | Gentle prompt with quick-touch icon, dismiss |
-| `CreateActivityFAB` | Overview, Shelf | Floating "+" button opening creation sheet |
+| `CreateThreadFAB` | Overview, Shelf | Floating "+" opening creation sheet |
 | `CreateActivitySheet` | FAB modal | Three-step creation: fork → name → life area picker |
-| `EditActivitySheet` | Detail (bottom sheet) | Admin: name, life area picker, interval, transitions, delete |
-| `EditTouchpointSheet` | Detail (bottom sheet) | Edit touchpoint timestamp + note |
-| `ThisWeekCard` | Overview | Life-area-level reflection: areas connected with this week |
-| `WhatsNextSection` | Overview | Life-area-grouped suggestions for untouched activities |
-| `FocusList` | Detail | Card-based objectives grouped by status |
-| `TouchpointTimeline` | Detail | Reverse-chrono list with long-press/hover edit |
-| `AddTouchpointForm` | Detail | Quick Touch + optional note |
-| `UpcomingEvents` | Overview | Day-grouped calendar events |
+| `EditThreadSheet` | Thread Detail (⋯ menu) | Admin: name, life area, reconnect rhythm, state transitions, delete thread |
+| `EditTouchpointSheet` | Thread Detail | Edit touchpoint date, time, note; "Remove from timeline" (delete) |
+| `ObjectiveActionSheet` | Thread Detail (tap objective) | Objective actions: Complete, Archive, Reopen, Delete |
+| `LifeAreaSettingsSheet` | Life Area Detail (gear) | Edit life area name and color |
+| `ThisWeekCard` | Overview | Life-area reflection: "You connected with …" / "… quiet — ready when you are" |
+| `WhatsNextSection` | Overview | "Anything you'd like to reconnect with?" chips by life area |
+| `ActivityCircleViz` | Overview, Life Area Detail | Bubble chart by activity; filter (Overview); tappable circles |
+| `ChartFilterSheet` | Overview | Include/exclude life areas from circle viz (persisted) |
+| `FocusList` | Thread Detail | Card-based objectives; add, complete, archive, reopen, delete |
+| `TouchpointTimeline` | Thread Detail | Reverse-chrono touch history; long-press/hover → edit sheet |
+| `AddTouchpointForm` | Thread Detail | "What did you do? (optional)" + Quick touch / Log |
 | `MutationErrorBanner` | All screens | Inline error with dismiss |
 | `StateViews` | All screens | `LoadingView`, `EmptyView`, `ErrorView` |
 
@@ -365,13 +367,13 @@ Dark mode tokens exist in code but are not used anywhere.
 All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), life area grouping + visual identity (P8), polish/fixes (P9), local data durability (P10), post-playtest UX fixes (P11), life areas as backend entity (P12).
 
 ### Remaining Gaps (see ROADMAP.md for full details)
-- **Life area management UI** — No standalone screen to rename, recolor, reorder, or delete life areas. Changes happen implicitly through activity create/edit flows. The life area detail page shows activities but has no edit/admin capabilities for the area itself.
+- **Life area management (partial)** — Life area **name and color** are editable via the gear sheet on Life Area detail. No standalone management screen, no reorder, no delete life area.
 - **Drop `threads.category` (DB column)** — API and types use `lifeAreaId` only; DB column can be dropped in a future migration if desired.
 - ~~**`ThisWeekCard` / `WhatsNextSection` migration**~~ — Migrated to `lifeAreaId` + `lifeAreas` for consistent color mapping.
 - **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; deferred to roadmap. Current quiet-activity prompt is a generic quick-touch affordance.
-- **Google Calendar connect UI** — OAuth flow exists in API but no mobile screen to initiate it.
-- **Settings/Preferences screen** — No way to configure anything.
-- **Search activities** — All Activities screen adds filtering but not text search.
+- **Google Calendar** — Not in current product plan; API exists but calendar and connect UI are deferred to ROADMAP as a maybe.
+- **Settings** — Settings screen exists (Integrations, Development/Viz tuning, Account, About). No user preferences beyond viz tuning and integrations.
+- **Search activities** — All Threads has state filter chips but no text search by name.
 - **Dark mode** — Tokens defined, not wired.
 - **Multi-user authentication** — Architecture supports it, no auth UI exists.
 - **Onboarding / first-run experience** — Shaped direction exists, deferred past Phase 8.
@@ -391,9 +393,9 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 - Adding a new screen requires a new file in `apps/mobile/app/` (file-based routing).
 - Adding a new tab requires updating `app/(tabs)/_layout.tsx`.
 - New data entities require: domain types → OpenAPI schema → DB migration → API routes → mobile hooks → UI.
-- Touchpoints are append-only for existence (cannot delete). Timestamp and note can be edited; source and threadId are immutable.
+- Touchpoints can be deleted (DELETE); timestamp and note can be edited. Source and threadId are immutable. On delete, thread lastTouchedAt is recomputed.
 - Activity state transitions are governed by a state machine — not all transitions are valid.
-- Calendar integration requires Google OAuth credentials configured on the API server.
+- Calendar is not in the current product plan (see ROADMAP). If added later, integration would require Google OAuth credentials on the API server.
 - All data is user-scoped — no sharing, collaboration, or public features.
 - Life areas have per-user, case-insensitive name uniqueness enforced at DB level.
 - `POST /life-areas` is idempotent — same name returns the existing entity rather than creating a duplicate.

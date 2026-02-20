@@ -152,8 +152,16 @@ export function packAbsolute(radii: number[], gap: number = 0): PackedCircle[] {
     if (!moved) break;
   }
 
-  // Re-center at centroid
-  const cx = copies.reduce((s, c) => s + c.x, 0) / copies.length;
-  const cy = copies.reduce((s, c) => s + c.y, 0) / copies.length;
+  // Re-center at bounding-box midpoint (accounts for circle radii so
+  // overflow is balanced equally on all sides of the viewBox center).
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const c of copies) {
+    minX = Math.min(minX, c.x - c.r);
+    maxX = Math.max(maxX, c.x + c.r);
+    minY = Math.min(minY, c.y - c.r);
+    maxY = Math.max(maxY, c.y + c.r);
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
   return copies.map((c) => ({ x: c.x - cx, y: c.y - cy, r: c.r }));
 }

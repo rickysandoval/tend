@@ -81,18 +81,9 @@ Acceptance criteria:
 - MVA interactions remain optional and non-punitive.
 - Touchpoint entries created correctly from MVA actions.
 
-## Phase 5 - Google Calendar Integration
+## Phase 5 - Google Calendar Integration (Deferred to ROADMAP)
 
-Scope:
-- Implement Google consent and upcoming-week event display.
-
-Outputs:
-- Auth alignment for calendar scopes.
-- Event fetch and rendering in overview.
-
-Acceptance criteria:
-- Calendar data loads reliably and degrades gracefully on failure.
-- No cross-user data leakage in token or event access.
+Not in the current product plan. Calendar integration (OAuth, upcoming-week events on Overview) and any features that depend on it are documented in ROADMAP.md as maybes to flesh out later. API and DB support may remain in the codebase but are not actively developed.
 
 ## Phase 6 - Calm UX and Language Polish
 

@@ -126,7 +126,7 @@ export function ActivityCircleViz({
   // Content is never shrunk. If circles extend past the reference, the viewBox
   // grows to accommodate them (the reference circle just sits behind).
   const packed = rawPacked;
-  const vbExtent = Math.max(contentBound - 15, REF_RADIUS);
+  const vbExtent = Math.max(contentBound - 10, REF_RADIUS);
   const vbW = vbExtent * 2;
   const vbH = vbExtent * 2;
 

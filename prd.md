@@ -14,11 +14,7 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * Achieve >80% weekly active usage in the first 30 days, even as scope expands to backend/API and objectives
 
-* Reliably connect to Google Calendar, providing a trustworthy, non-disruptive view of upcoming events
-
 ### User Goals
-
-* Eliminate overload from juggling separate calendars, task managers, and notes by consolidating into one intuitive space
 
 * Re-enter neglected or shelved activities without stress, pressure, or punitive design
 
@@ -94,9 +90,9 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
   * Filters to *Active* activities only for "Recently Active" and "Gently Inactive"
 
-  * Upcoming 7-day Google Calendar (event titles/times, density indicator)
+  * Dismissable MVA actions for each gently inactive activity
 
-  * Dismissable MVA actions for each gently inactive activity (never forced, always optional)
+  * *(Google Calendar / upcoming events are not in the current product plan; see ROADMAP for possible future integration.)* (never forced, always optional)
 
 * **Shelf/Idea View:**
 
@@ -138,8 +134,6 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 * **Local-first UX:** All UI responsive to offline/online state; queued sync for backend
 
-* **Google Calendar Integration:** OAuth2 consent, read-only access, event metadata pulled/displayed
-
 * **Gentle, Uniform UI:** Consistent navigation (Overview → Activity Detail ↔ Shelf), accessibility, and non-punitive language throughout
 
 ---
@@ -148,25 +142,23 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 ### **Overview Screen**
 
-1. **Upcoming Load:** Seven-day Google Calendar preview (titles/times, density: Light/Normal/Heavy)
-
-2. **Recently Active:** Quick reassurance list ("touched in last X days") — only active activities
+1. **Recently Active:** Quick reassurance list ("touched in last X days") — only active activities
 
   * For each activity, show: objectives completed *this week* (e.g., "✓ 2 completed this week")
 
   * Display next 1-2 available objectives if defined (respects sequential ordering)
 
-3. **Gently Inactive:** Calm, neutral list (e.g., "Quiet lately"), tap expands to dismissable list of MVAs
+2. **Gently Inactive:** Calm, neutral list (e.g., "Quiet lately"), tap expands to dismissable list of MVAs
 
-4. **Navigation Buttons:**
+3. **Navigation Buttons:**
 
   * "Ideas/Shelf" (view and edit shelved/idea activities)
 
   * "All Activities" (archive/review, sort, filter)
 
-5. **MVA Interaction:** Selecting MVA is optional and dismissable; marks as touched if completed
+4. **MVA Interaction:** Selecting MVA is optional and dismissable; marks as touched if completed
 
-6. **Add Activity:** Quick button, supports all lifecycle states at creation (Idea, Active, etc.)
+5. **Add Activity:** Quick button, supports all lifecycle states at creation (Idea, Active, etc.)
 
 ### **Activity Detail Screen**
 
@@ -215,8 +207,6 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 ### **Technical**
 
 * **API Usage Patterns:** Frequency, typical agent-driven vs user-initiated actions, latency/success rate
-
-* **Google Calendar Integration Reliability:** >99% consistent event loads
 
 * **Multi-device Readiness:** Backend/IDs designed for sync, even if not enabled in MVP
 
@@ -284,11 +274,7 @@ MVA Interaction Improvements
 
 * Quick mark-as-touched, undo, optional notes
 
-**Phase 5:**  
-
-Google Calendar Integration
-
-* OAuth2, event pulling, upcoming load display
+**Phase 5:** *(Google Calendar integration deferred to ROADMAP — not in current product plan.)*
 
 **Phase 6:**  
 
@@ -889,13 +875,13 @@ Phase 14 adds the first Settings screen, the first third-party fitness integrati
 ### Settings Screen
 
 #### Problem
-The app has no settings or preferences screen. Sign-out lives in a temporary location. Google Calendar connection has API support but no mobile UI. As integrations grow, there's no home for configuration.
+The app has no settings or preferences screen. Sign-out lives in a temporary location. As integrations grow, there's no home for configuration. (Google Calendar is not in the current product plan; see ROADMAP.)
 
 #### Solution
 A Settings screen accessible via a gear icon in the Overview header (top-right area, near or replacing any existing header controls). It is a stack screen, not a tab — settings are infrequent and shouldn't compete with Overview and Shelf for tab real estate.
 
 **Sections:**
-- **Integrations** — Fitbit (new), with space for Google Calendar later
+- **Integrations** — Fitbit (new). Calendar not in current plan (see ROADMAP).
 - **Account** — Sign out button, app version display
 - **About** — App version, build number
 
@@ -910,7 +896,7 @@ A Settings screen accessible via a gear icon in the Overview header (top-right a
 - Empty/default state is welcoming: "No integrations connected yet — connect services to enrich your continuity automatically"
 
 #### Non-Requirements
-- No Google Calendar connect UI in this phase (infrastructure exists but UX is deferred to keep phase focused)
+- Google Calendar is not in the current product plan (deferred to ROADMAP).
 - No dark mode toggle (tokens exist, wiring deferred)
 - No notification preferences (notifications not implemented)
 - No data export (deferred)

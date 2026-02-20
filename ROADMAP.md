@@ -71,17 +71,20 @@
 
 ## Settings / Preferences Screen
 
-- **Status:** 🌱 Seed
-- **Context:** No user configuration surface exists. Needed as a prerequisite for dark mode toggle, notification preferences, calendar management, and account settings.
-- **Direction:** Simple settings screen accessible from a profile/gear icon. Initial sections: appearance (dark mode), connected accounts (Google Calendar), about/version.
-- **Why deferred:** No user-configurable preferences exist yet. Settings screen is a shell without content until other features need it.
+- **Status:** 🌱 Seed (partially addressed — Settings screen exists with Integrations, Development, Account, About)
+- **Context:** Settings screen exists. May be extended for dark mode, notification preferences, and account settings.
+- **Direction:** Additional sections as needed (e.g. appearance, connected accounts for any future integrations). Calendar is not in current plan (see Google Calendar below).
+- **Why deferred:** Current Settings covers Fitbit and Viz tuning; more preferences when we need them.
 
-## Google Calendar Connect UI (Mobile)
+## Google Calendar and calendar-dependent features (maybe, flesh out later)
 
-- **Status:** 🪴 Shaped
-- **Context:** The API supports Google Calendar OAuth (consent URL, callback, disconnect). But there's no mobile UI to initiate the flow. Calendar events show on Overview only if tokens were set up via API.
-- **Direction:** A "Connect Google Calendar" card on the Overview (when not connected) or in Settings. Tap → open browser for OAuth consent → callback → connected. Disconnect option in Settings.
-- **Why deferred:** Calendar integration works end-to-end via API. Mobile UI is a UX improvement, not a blocker.
+- **Status:** ⏸️ Parked — not in current product plan
+- **Context:** Calendar is no longer planned for the main product. The API supports Google Calendar OAuth (consent URL, callback, disconnect, events). Upcoming events on Overview and any "upcoming week" flows depend on calendar. These are all deferred.
+- **Direction (if we revisit):**
+  - **Connect UI:** A "Connect Google Calendar" card in Settings or on Overview when not connected. Tap → OAuth consent → callback → connected. Disconnect in Settings.
+  - **Overview:** Seven-day upcoming events (titles/times, optionally density). Silently hidden when not connected.
+  - **Dependencies:** Google OAuth credentials on API server; mobile UI for connect flow.
+- **Why deferred:** Not a current priority. API and DB (e.g. `google_calendar_tokens`) may remain in the codebase but are not actively developed. Flesh out and promote to a phase when/if we want calendar in the product.
 
 ## Notifications
 

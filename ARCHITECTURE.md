@@ -54,8 +54,7 @@ This document defines implementation constraints for the Personal Continuity app
 - Session strategy:
   - Use provider identity for user authentication
   - API enforces authenticated access to user-scoped resources
-- Calendar integration alignment:
-  - Google auth choices should support future calendar consent and token handling
+- Calendar is not in the current product plan (see ROADMAP). If added later, auth choices would support calendar consent and token handling.
 
 ## API and Contracts
 
@@ -132,14 +131,9 @@ These constraints exist to support long-running and multi-agent development with
   - last-write-wins with timestamps
   - preserve touchpoint history for auditability
 
-## Google Calendar Integration Plan
+## Google Calendar (Deferred to ROADMAP)
 
-- Build contract scaffolding early (Phase 1/2):
-  - API interfaces, data types, feature flags, and placeholders
-- Implement full integration in Phase 5:
-  - OAuth consent flow hardening
-  - event fetch/sync
-  - upcoming-week presentation
+Calendar integration is not in the current product plan. ROADMAP.md lists it as a maybe to flesh out later. If we add it later: contract scaffolding and API/DB already exist; remaining work would be OAuth UX, event fetch/sync, and upcoming-week presentation on Overview.
 
 ## Testing Baseline
 
