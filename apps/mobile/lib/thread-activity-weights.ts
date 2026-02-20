@@ -16,12 +16,12 @@ export interface ThreadActivityConfig {
 }
 
 export const DEFAULT_CONFIG: ThreadActivityConfig = {
-  halfLifeDays: 14,
-  cutoffDays: 90,
-  spread: 0.5,
-  anchorRate: 0.5,
-  relativeWeight: 0.3,
-  minRadius: 24,
+  halfLifeDays: 7,
+  cutoffDays: 30,
+  spread: 0.8,
+  anchorRate: 1.0,
+  relativeWeight: 0.1,
+  minRadius: 20,
   maxRadius: 80,
 };
 

@@ -171,6 +171,10 @@ export default function RootLayout() {
             name="tune"
             options={{ title: "Viz tuning" }}
           />
+          <Stack.Screen
+            name="tune-v2"
+            options={{ title: "Viz tuning v2" }}
+          />
         </Stack>
         <FeedbackButton />
         <FitbitAutoSyncEffect />

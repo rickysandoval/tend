@@ -20,6 +20,8 @@ export interface PackCirclesOptions {
   padding?: number;
   /** Number of repulsion iterations to remove overlaps. Default 12. */
   repulsionIterations?: number;
+  /** When false, skip the final bounding-fit scaling. Circles are centered and repulsed but retain their input radii. Default true. */
+  normalize?: boolean;
 }
 
 /**
@@ -90,6 +92,7 @@ export function packCircles(
   const maxRadius = options.maxRadius ?? 1;
   const padding = options.padding ?? 0;
   const repulsionIterations = options.repulsionIterations ?? 12;
+  const normalize = options.normalize ?? true;
   if (radii.length === 0) return [];
 
   const gap = padding;
@@ -245,6 +248,8 @@ export function packCircles(
     y: c.y - cy2,
     r: c.r,
   }));
+
+  if (!normalize) return translated;
 
   const boundingRadius = Math.max(
     ...translated.map((c) => Math.sqrt(c.x * c.x + c.y * c.y) + c.r),

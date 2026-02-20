@@ -248,7 +248,7 @@ describe("config levers", () => {
   it("relativeWeight=1 makes most-active thread hit near MAX_RADIUS even with low activity", () => {
     const result = computeThreadCircles(
       [
-        { id: "a", touchpoints: [daysAgo(60)] },
+        { id: "a", touchpoints: [daysAgo(20)] },
         { id: "b", touchpoints: [] },
       ],
       NOW,
@@ -260,7 +260,7 @@ describe("config levers", () => {
   it("relativeWeight=0 (pure absolute) keeps low-activity threads small", () => {
     const result = computeThreadCircles(
       [
-        { id: "a", touchpoints: [daysAgo(60)] },
+        { id: "a", touchpoints: [daysAgo(20)] },
         { id: "b", touchpoints: [] },
       ],
       NOW,
