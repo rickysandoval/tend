@@ -26,10 +26,10 @@ import { useThreads } from "@/hooks/use-threads";
 import { LifeAreaSettingsSheet } from "@/components/LifeAreaSettingsSheet";
 import { listTouchpoints } from "@/lib/api/touchpoints";
 import { ThreadCard } from "@/components/ThreadCard";
-import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
+import { ActivityCircleViz, type ActivityCircleItem } from "@/components/ActivityCircleViz";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
-import { threadsToWeights, TOUCHPOINT_WEIGHT_WINDOW_DAYS } from "@/lib/weight-from-life-areas";
-import { packCircles } from "@/lib/circle-packing";
+import { computeThreadCircles } from "@/lib/thread-activity-weights";
+import { useActivityConfig } from "@/contexts/activity-config";
 import type { Thread, ThreadState, LifeArea, Touchpoint, TouchpointListResponse } from "@/lib/api/types";
 
 // ─── State section config ─────────────────────────────
@@ -53,10 +53,10 @@ const STATE_BADGE_COLORS: Record<ThreadState, string> = {
   archived: Colors.light.statusArchived,
 };
 
-/** Number of recent touchpoints to show in the summary. */
-const RECENT_TOUCHPOINT_COUNT = 5;
-/** Fetch touchpoints from the last N days so we have enough to filter by life area (API default limit is 20). */
-const RECENT_TOUCHPOINT_WINDOW_DAYS = 30;
+/** Time window for "Recent touchpoints" section (days). */
+const RECENT_TOUCHPOINT_WINDOW_DAYS = 7;
+/** Number of recent touchpoints to show initially; "Show more" reveals the rest. */
+const RECENT_TOUCHPOINT_INITIAL_SHOW = 5;
 const RECENT_TOUCHPOINT_FETCH_LIMIT = 300;
 
 // ─── Screen Component ─────────────────────────────────
@@ -74,6 +74,7 @@ export default function LifeAreaDetailScreen() {
   const router = useRouter();
   const [settingsSheetVisible, setSettingsSheetVisible] = useState(false);
 
+  const { config: vizConfig } = useActivityConfig();
   const lifeAreaQuery = useLifeArea(lifeAreaId);
   const lifeAreasQuery = useLifeAreas();
   const activitiesQuery = useThreads({ lifeAreaId });
@@ -96,13 +97,12 @@ export default function LifeAreaDetailScreen() {
     return map;
   }, [threads]);
 
-  // Fetch recent user touchpoints (time window + higher limit), then filter to this area's threads.
-  // Without this we'd use API default limit 20 and could miss touchpoints for this life area.
+  // Fetch touchpoints from at least the viz cutoff window so the thread bubble viz has full data.
   const touchpointsQuery = useQuery<TouchpointListResponse, Error>({
-    queryKey: ["touchpoints", "list", { windowDays: RECENT_TOUCHPOINT_WINDOW_DAYS, limit: RECENT_TOUCHPOINT_FETCH_LIMIT }],
+    queryKey: ["touchpoints", "list", { windowDays: vizConfig.cutoffDays, limit: RECENT_TOUCHPOINT_FETCH_LIMIT }],
     queryFn: () => {
       const since = new Date();
-      since.setUTCDate(since.getUTCDate() - RECENT_TOUCHPOINT_WINDOW_DAYS);
+      since.setUTCDate(since.getUTCDate() - vizConfig.cutoffDays);
       return listTouchpoints({
         since: since.toISOString(),
         limit: RECENT_TOUCHPOINT_FETCH_LIMIT,
@@ -111,18 +111,28 @@ export default function LifeAreaDetailScreen() {
     enabled: threadIds.size > 0,
   });
 
-  const recentTouchpoints: RecentTouchpoint[] = useMemo(() => {
+  // Recent touchpoints: last 7 days only, sorted newest first. Count = total in window.
+  const recentTouchpointsInWindow: RecentTouchpoint[] = useMemo(() => {
     const allTouchpoints = touchpointsQuery.data?.data ?? [];
+    const cutoff = new Date();
+    cutoff.setUTCDate(cutoff.getUTCDate() - RECENT_TOUCHPOINT_WINDOW_DAYS);
+    const cutoffIso = cutoff.toISOString();
     return allTouchpoints
-      .filter((tp) => threadIds.has(tp.threadId))
+      .filter((tp) => threadIds.has(tp.threadId) && tp.timestamp >= cutoffIso)
       .sort((a, b) => (b.timestamp > a.timestamp ? 1 : -1))
-      .slice(0, RECENT_TOUCHPOINT_COUNT)
       .map((tp) => ({
         touchpoint: tp,
         threadName: threadNameById.get(tp.threadId) ?? "Unknown",
         threadId: tp.threadId,
       }));
   }, [touchpointsQuery.data, threadIds, threadNameById]);
+
+  const [showAllRecent, setShowAllRecent] = useState(false);
+  const recentCount = recentTouchpointsInWindow.length;
+  const recentToDisplay = showAllRecent
+    ? recentTouchpointsInWindow
+    : recentTouchpointsInWindow.slice(0, RECENT_TOUCHPOINT_INITIAL_SHOW);
+  const hasMoreRecent = recentCount > RECENT_TOUCHPOINT_INITIAL_SHOW;
 
   const activeThreads = useMemo(
     () => threads.filter((t) => t.state === "active"),
@@ -135,53 +145,23 @@ export default function LifeAreaDetailScreen() {
     [lifeArea]
   );
 
-  // Thread-level bubble viz: circles = active threads in this area. Stable color: all bubbles
-  // use the life area's resolved color so adding/removing threads does not reshuffle colors.
-  const threadVizItems = useMemo(() => {
+  const threadVizItems: ActivityCircleItem[] = useMemo(() => {
     if (activeThreads.length <= 1) return [];
     const activeIds = new Set(activeThreads.map((t) => t.id));
     const allTouchpoints = touchpointsQuery.data?.data ?? [];
-    const cutoff = new Date();
-    cutoff.setUTCDate(cutoff.getUTCDate() - TOUCHPOINT_WEIGHT_WINDOW_DAYS);
-    const cutoffIso = cutoff.toISOString();
-    const touchpointsForWeight = allTouchpoints
-      .filter((tp) => activeIds.has(tp.threadId) && tp.timestamp >= cutoffIso)
-      .map((tp) => ({ threadId: tp.threadId, timestamp: tp.timestamp }));
-    const weights = threadsToWeights(
-      activeThreads.map((t) => ({ id: t.id, name: t.name })),
-      { touchpoints: touchpointsForWeight }
-    );
-    const minR = 0.15;
-    const maxR = 0.65;
-    const minREmpty = 0.11;
-    // Scale radius by fixed reference max (1.0 = one touchpoint today) so that similar low weights
-    // (e.g. both ~1 week old) don't get stretched to max/min and look wildly different.
-    const REFERENCE_WEIGHT_MAX = 1;
-    const maxWeightInSet = Math.max(0, ...weights.map((w) => w.weight));
-    // When the set has low weight, shrink circles so they don't fill the card (which would imply high presence).
-    const weightScale = maxWeightInSet <= 0 ? 1 : Math.min(1, Math.sqrt(maxWeightInSet) / Math.sqrt(REFERENCE_WEIGHT_MAX));
-    const radii = weights.map((w) => {
-      if (w.weight === 0) return minREmpty;
-      const s = Math.sqrt(w.weight);
-      const t = Math.min(1, s / Math.sqrt(REFERENCE_WEIGHT_MAX));
-      return (minR + t * (maxR - minR)) * weightScale;
-    });
-    const packed = packCircles(radii, {
-      maxRadius: 1.5 * weightScale,
-      padding: 0.01,
-      repulsionIterations: 12,
-    });
-    const overlapFactor = 0.99;
-    return weights.map((w, i) => ({
-      id: w.id,
-      name: w.name,
-      color,
-      x: packed[i].x,
-      y: packed[i].y,
-      r: packed[i].r * overlapFactor,
-      empty: w.weight === 0,
+    const threadInputs = activeThreads.map((t) => ({
+      id: t.id,
+      touchpoints: allTouchpoints
+        .filter((tp) => tp.threadId === t.id)
+        .map((tp) => new Date(tp.timestamp)),
     }));
-  }, [activeThreads, touchpointsQuery.data?.data, color]);
+    const circles = computeThreadCircles(threadInputs, new Date(), vizConfig);
+    return circles.map((c, i) => ({
+      ...c,
+      name: activeThreads[i].name,
+      color,
+    }));
+  }, [activeThreads, touchpointsQuery.data?.data, color, vizConfig]);
 
   // Group threads by state
   const groupedByState = useMemo(() => {
@@ -295,13 +275,16 @@ export default function LifeAreaDetailScreen() {
             RECENT TOUCHPOINTS
             Last few touchpoints across all threads in this area
             ════════════════════════════════════════════ */}
-        {recentTouchpoints.length > 0 ? (
+        {recentCount > 0 ? (
           <View style={styles.recentSection}>
             <Text style={styles.recentTitle}>
-              Recent touchpoints ({recentTouchpoints.length})
+              Recent touchpoints ({recentCount})
+            </Text>
+            <Text style={styles.recentSubtitle}>
+              Last {RECENT_TOUCHPOINT_WINDOW_DAYS} days
             </Text>
             <View style={styles.timeline}>
-              {recentTouchpoints.map(({ touchpoint: tp, threadName, threadId: aId }) => (
+              {recentToDisplay.map(({ touchpoint: tp, threadName, threadId: aId }) => (
                 <Pressable
                   key={tp.id}
                   style={styles.timelineEntry}
@@ -336,6 +319,18 @@ export default function LifeAreaDetailScreen() {
                 </Pressable>
               ))}
             </View>
+            {hasMoreRecent ? (
+              <Pressable
+                style={styles.showMoreButton}
+                onPress={() => setShowAllRecent((prev) => !prev)}
+                accessibilityRole="button"
+                accessibilityLabel={showAllRecent ? "Show less" : "Show more"}
+              >
+                <Text style={styles.showMoreLabel}>
+                  {showAllRecent ? "Show less" : "Show more"}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -344,11 +339,10 @@ export default function LifeAreaDetailScreen() {
             ════════════════════════════════════════════ */}
         {threadVizItems.length > 0 ? (
           <View style={styles.vizSection}>
-            <LifeAreaVisualization
+            <ActivityCircleViz
               items={threadVizItems}
-              onSelect={(threadId) => {
-                if (threadId) router.push(`/thread/${threadId}`);
-              }}
+              maxConfigRadius={vizConfig.maxRadius}
+              onSelect={(threadId) => router.push(`/thread/${threadId}`)}
               subtitle={`${lifeArea.name} at a glance`}
             />
           </View>
@@ -471,6 +465,11 @@ const styles = StyleSheet.create({
   recentTitle: {
     ...Typography.sectionHeader,
     color: Colors.light.text,
+    marginBottom: Spacing.xs,
+  },
+  recentSubtitle: {
+    ...Typography.caption,
+    color: Colors.light.textMuted,
     marginBottom: Spacing.sectionHeaderGap,
   },
   timeline: {
@@ -522,6 +521,17 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     marginTop: 2,
     lineHeight: 20,
+  },
+  showMoreButton: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    marginTop: Spacing.xs,
+    alignSelf: "flex-start",
+  },
+  showMoreLabel: {
+    ...Typography.body,
+    color: Colors.light.tint,
+    fontWeight: "600",
   },
 
   // ─── Empty ──────────────────────────────────────────

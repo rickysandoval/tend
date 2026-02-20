@@ -22,14 +22,11 @@ import { UpcomingEvents } from "@/components/UpcomingEvents";
 import { ThisWeekCard } from "@/components/ThisWeekCard";
 import { WhatsNextSection } from "@/components/WhatsNextSection";
 import { LifeAreaSection } from "@/components/LifeAreaSection";
-import { LifeAreaVisualization } from "@/components/LifeAreaVisualization";
+import { ActivityCircleViz, type ActivityCircleItem } from "@/components/ActivityCircleViz";
 import { ChartFilterSheet } from "@/components/ChartFilterSheet";
 import { CreateThreadFAB } from "@/components/CreateThreadFAB";
-import {
-  lifeAreaGroupsToWeights,
-  TOUCHPOINT_WEIGHT_WINDOW_DAYS,
-} from "@/lib/weight-from-life-areas";
-import { packCircles } from "@/lib/circle-packing";
+import { computeThreadCircles } from "@/lib/thread-activity-weights";
+import { useActivityConfig } from "@/contexts/activity-config";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import {
   getChartFilterExcluded,
@@ -55,7 +52,8 @@ export default function OverviewScreen() {
   const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
     useActiveThreadsByLifeArea();
   const createTouchpoint = useCreateTouchpoint();
-  const recentTouchpointsQuery = useRecentTouchpoints(TOUCHPOINT_WEIGHT_WINDOW_DAYS);
+  const { config: vizConfig } = useActivityConfig();
+  const recentTouchpointsQuery = useRecentTouchpoints(vizConfig.cutoffDays);
   const calendarQuery = useCalendarEvents();
 
   // Session-level expand tracking — not persisted across app restarts
@@ -156,47 +154,27 @@ export default function OverviewScreen() {
     [areas, excludedFromChartIds]
   );
 
-  const lifeAreaVizItems = useMemo(() => {
+  const lifeAreaVizItems: ActivityCircleItem[] = useMemo(() => {
     if (includedAreas.length === 0) return [];
-    const touchpointsForWeight =
+    const allTouchpoints =
       recentTouchpointsQuery.data?.data?.map((tp) => ({
         threadId: tp.threadId,
         timestamp: tp.timestamp,
       })) ?? [];
-    const weights = lifeAreaGroupsToWeights(includedAreas, {
-      touchpoints: touchpointsForWeight,
+    const threadInputs = includedAreas.map((area) => {
+      const threadIds = new Set(area.threads.map((t) => t.id));
+      const areaTouchpoints = allTouchpoints
+        .filter((tp) => threadIds.has(tp.threadId))
+        .map((tp) => new Date(tp.timestamp));
+      return { id: area.id ?? area.name, touchpoints: areaTouchpoints };
     });
-    const minR = 0.15;
-    const maxR = 0.65;
-    const minREmpty = 0.11;
-    // Scale radius by fixed reference max (1.0 = one touchpoint today) so similar low weights
-    // don't get stretched to max/min and look wildly different (see life-area detail same logic).
-    const REFERENCE_WEIGHT_MAX = 1;
-    const maxWeightInSet = Math.max(0, ...weights.map((w) => w.weight));
-    // When the set has low weight, shrink circles so they don't fill the card (which would imply high presence).
-    const weightScale = maxWeightInSet <= 0 ? 1 : Math.min(1, Math.sqrt(maxWeightInSet) / Math.sqrt(REFERENCE_WEIGHT_MAX));
-    const radii = weights.map((w) => {
-      if (w.weight === 0) return minREmpty;
-      const s = Math.sqrt(w.weight);
-      const t = Math.min(1, s / Math.sqrt(REFERENCE_WEIGHT_MAX));
-      return (minR + t * (maxR - minR)) * weightScale;
-    });
-    const packed = packCircles(radii, {
-      maxRadius: 1.5 * weightScale,
-      padding: 0.01,
-      repulsionIterations: 12,
-    });
-    const overlapFactor = 0.99;
-    return weights.map((w, i) => ({
-      id: w.id,
-      name: w.name,
-      color: w.color,
-      x: packed[i].x,
-      y: packed[i].y,
-      r: packed[i].r * overlapFactor,
-      empty: w.weight === 0,
+    const circles = computeThreadCircles(threadInputs, new Date(), vizConfig);
+    return circles.map((c, i) => ({
+      ...c,
+      name: includedAreas[i].name,
+      color: includedAreas[i].color,
     }));
-  }, [includedAreas, recentTouchpointsQuery.data?.data]);
+  }, [includedAreas, recentTouchpointsQuery.data?.data, vizConfig]);
 
   if (isLoading) {
     return (
@@ -250,13 +228,13 @@ export default function OverviewScreen() {
 
           <WhatsNextSection threads={allThreads} lifeAreas={lifeAreas} />
 
-          <LifeAreaVisualization
+          <ActivityCircleViz
             items={lifeAreaVizItems}
-            onSelect={(id) => {
-              if (id != null) router.push(`/life-area/${id}`);
-            }}
+            maxConfigRadius={vizConfig.maxRadius}
+            onSelect={(id) => router.push(`/life-area/${id}`)}
             onFilterPress={() => setChartFilterSheetVisible(true)}
             filterActive={excludedFromChartIds.size > 0}
+            subtitle="Your continuity at a glance"
           />
           <ChartFilterSheet
             visible={chartFilterSheetVisible}

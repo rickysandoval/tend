@@ -97,7 +97,7 @@ export default function SettingsScreen() {
         <SettingsRow
           label="Viz tuning"
           value="Sliders for circle algorithm"
-          onPress={() => router.push("/tune")}
+          onPress={() => router.push("/tune-v2")}
           last
         />
       </SettingsSection>
