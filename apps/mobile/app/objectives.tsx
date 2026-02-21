@@ -44,7 +44,7 @@ interface ThreadMeta {
 export default function ObjectivesScreen() {
   const router = useRouter();
   const openQuery = useOpenObjectives();
-  const threadsQuery = useThreads();
+  const threadsQuery = useThreads({ limit: 100 });
   const lifeAreasQuery = useLifeAreas();
 
   const [excludedThreadIds, setExcludedThreadIds] = useState<Set<string>>(new Set());
