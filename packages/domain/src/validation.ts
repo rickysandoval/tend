@@ -6,6 +6,7 @@
 export const LIMITS = {
   threadName: { min: 1, max: 500 },
   objectiveLabel: { min: 1, max: 500 },
+  objectiveTarget: { max: 500 },
   touchpointNote: { max: 2000 },
   lifeAreaName: { min: 1, max: 200 },
   lifeAreaColor: { max: 50 },
@@ -72,6 +73,16 @@ export function validateObjectiveLabel(raw: string): ValidationResult {
   }
   if (value.length > LIMITS.objectiveLabel.max) {
     return resultErr(`label must be at most ${LIMITS.objectiveLabel.max} characters.`);
+  }
+  return resultOk(value);
+}
+
+/** Optional objective target (free text). Trimmed; max length only; empty string treated as omit. */
+export function validateObjectiveTarget(raw: string | undefined): ValidationResult {
+  if (raw === undefined || raw === null) return resultOk("");
+  const value = trim(raw);
+  if (value.length > LIMITS.objectiveTarget.max) {
+    return resultErr(`target must be at most ${LIMITS.objectiveTarget.max} characters.`);
   }
   return resultOk(value);
 }

@@ -53,6 +53,25 @@ describe("objectives endpoints", () => {
     expect(body.data.createdAt).toBeDefined();
   });
 
+  it("creates an objective with target and sortOrder", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/objectives",
+      headers: authHeader,
+      payload: {
+        threadId,
+        label: "Finish song",
+        target: "by end of month",
+        sortOrder: 1,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body.data.label).toBe("Finish song");
+    expect(body.data.target).toBe("by end of month");
+    expect(body.data.sortOrder).toBe(1);
+  });
+
   it("rejects creation with missing required fields", async () => {
     const res = await app.inject({
       method: "POST",
@@ -88,6 +107,38 @@ describe("objectives endpoints", () => {
     const body = res.json();
     for (const obj of body.data) {
       expect(obj.threadId).toBe(threadId);
+    }
+  });
+
+  it("filters objectives by status=open", async () => {
+    const openRes = await app.inject({
+      method: "POST",
+      url: "/objectives",
+      headers: authHeader,
+      payload: { threadId, label: "Status filter open A" },
+    });
+    const openId = openRes.json().data.id;
+
+    const completedRes = await app.inject({
+      method: "POST",
+      url: "/objectives",
+      headers: authHeader,
+      payload: { threadId, label: "Status filter completed B", status: "completed" },
+    });
+    expect(completedRes.statusCode).toBe(201);
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/objectives?status=open",
+      headers: authHeader,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const ids = body.data.map((o: { id: string }) => o.id);
+    expect(ids).toContain(openId);
+    expect(ids).not.toContain(completedRes.json().data.id);
+    for (const obj of body.data) {
+      expect(obj.status).toBe("open");
     }
   });
 
@@ -140,6 +191,27 @@ describe("objectives endpoints", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data.label).toBe("Practice major scales");
+  });
+
+  it("updates objective target and sortOrder", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/objectives",
+      headers: authHeader,
+      payload: { threadId, label: "Reorder test" },
+    });
+    const objectiveId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/objectives/${objectiveId}`,
+      headers: authHeader,
+      payload: { target: "by Friday", sortOrder: 0 },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json().data;
+    expect(body.target).toBe("by Friday");
+    expect(body.sortOrder).toBe(0);
   });
 
   // ── UPDATE (status transition) ───────────

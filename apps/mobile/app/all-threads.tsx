@@ -24,6 +24,7 @@ import { useThreadsByLifeArea } from "@/hooks/use-life-areas";
 import { groupThreadsByLifeArea } from "@/lib/life-areas";
 import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/thread-helpers";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
+import { EditThreadSheet } from "@/components/EditThreadSheet";
 import type { Thread, ThreadState } from "@/lib/api/types";
 
 // ─── Filter Chip Definitions ─────────────────────────
@@ -66,7 +67,8 @@ export default function AllThreadsScreen() {
   const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
     useThreadsByLifeArea();
 
-  const [activeFilter, setActiveFilter] = useState<FilterValue>("all");
+  const [activeFilter, setActiveFilter] = useState<FilterValue>("active");
+  const [editingThread, setEditingThread] = useState<Thread | null>(null);
 
   // Filter activities, then re-group by life area
   const filteredAreas = useMemo(() => {
@@ -222,42 +224,64 @@ export default function AllThreadsScreen() {
                 ) : null}
               </Pressable>
 
-              {/* Thread cards (wrapped to match Overview cardList padding) */}
+              {/* Thread cards: name/recency left; status + rhythm + edit right */}
               <View style={styles.areaCardList}>
                 {area.threads.map((thread) => (
-                  <Pressable
+                  <View
                     key={thread.id}
-                    style={({ pressed }) => [
+                    style={[
                       styles.threadCard,
                       { borderLeftColor: area.color.accent },
-                      pressed && styles.threadCardPressed,
                     ]}
-                    onPress={() => handleThreadPress(thread.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${thread.name}`}
                   >
-                    <View style={styles.cardTopRow}>
-                      <Text style={styles.threadName} numberOfLines={1}>
-                        {thread.name}
-                      </Text>
-                      <View
-                        style={[
-                          styles.stateBadge,
-                          { backgroundColor: STATE_BADGE_COLORS[thread.state] },
-                        ]}
-                      >
-                        <Text style={styles.stateBadgeText}>
-                          {STATE_LABELS[thread.state]}
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.cardMain,
+                        pressed && styles.threadCardPressed,
+                      ]}
+                      onPress={() => handleThreadPress(thread.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${thread.name}`}
+                    >
+                      <View style={styles.cardLeft}>
+                        <Text style={styles.threadName} numberOfLines={1}>
+                          {thread.name}
+                        </Text>
+                        <Text style={styles.lastTouched}>
+                          {thread.lastTouchedAt
+                            ? formatLastTouched(thread.lastTouchedAt)
+                            : "New"}
                         </Text>
                       </View>
-                    </View>
-                    <Text style={styles.lastTouched}>
-                      {thread.lastTouchedAt ? formatLastTouched(thread.lastTouchedAt) : "New"}
-                    </Text>
-                    <Text style={styles.nudgeLabel}>
-                      {formatGentleIntervalLabel(thread.gentleIntervalDays)}
-                    </Text>
-                  </Pressable>
+                      <View style={styles.cardRight}>
+                        <View
+                          style={[
+                            styles.stateBadge,
+                            { backgroundColor: STATE_BADGE_COLORS[thread.state] },
+                          ]}
+                        >
+                          <Text style={styles.stateBadgeText}>
+                            {STATE_LABELS[thread.state]}
+                          </Text>
+                        </View>
+                        <Text style={styles.nudgeLabel}>
+                          {formatGentleIntervalLabel(thread.gentleIntervalDays)}
+                        </Text>
+                        <Pressable
+                          style={styles.editButton}
+                          onPress={() => setEditingThread(thread)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit ${thread.name}`}
+                        >
+                          <FontAwesome
+                            name="pencil"
+                            size={14}
+                            color={Colors.light.textMuted}
+                          />
+                        </Pressable>
+                      </View>
+                    </Pressable>
+                  </View>
                 ))}
               </View>
             </View>
@@ -265,6 +289,13 @@ export default function AllThreadsScreen() {
           </View>
         )}
       </ScrollView>
+      {editingThread ? (
+        <EditThreadSheet
+          thread={editingThread}
+          visible={true}
+          onClose={() => setEditingThread(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -337,7 +368,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screenPadding,
   },
 
-  // ─── Area Section (match Overview LifeAreaSection spacing) ─────
+  // ─── Area Section ─────────────────────────────────────────────
   areaSection: {
     marginBottom: Spacing.lg,
   },
@@ -371,7 +402,7 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.xs,
   },
 
-  // ─── Thread Card ────────────────
+  // ─── Thread Card (name/recency left; status + rhythm + edit right) ─────
   threadCard: {
     backgroundColor: Colors.light.surface,
     borderRadius: Spacing.cardRadius,
@@ -384,17 +415,22 @@ const styles = StyleSheet.create({
   threadCardPressed: {
     opacity: 0.7,
   },
-  cardTopRow: {
+  cardMain: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
-    marginBottom: Spacing.xs,
+  },
+  cardLeft: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  cardRight: {
+    alignItems: "flex-end",
   },
   threadName: {
     ...Typography.bodyEmphasis,
     color: Colors.light.text,
-    flex: 1,
-    marginRight: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   stateBadge: {
     paddingHorizontal: Spacing.badgePaddingH,
@@ -414,5 +450,9 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Colors.light.textMuted,
     marginTop: 2,
+  },
+  editButton: {
+    marginTop: Spacing.sm,
+    padding: Spacing.xs,
   },
 });

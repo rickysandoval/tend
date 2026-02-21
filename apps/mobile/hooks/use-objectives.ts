@@ -57,6 +57,22 @@ export function useObjectives(
   });
 }
 
+export const openObjectivesKey = [...objectiveKeys.all, "open"] as const;
+
+/** Fetch all open objectives (for Objectives screen and Overview count). */
+export function useOpenObjectives(
+  options?: Omit<
+    UseQueryOptions<ObjectiveListResponse, Error>,
+    "queryKey" | "queryFn"
+  >
+) {
+  return useQuery<ObjectiveListResponse, Error>({
+    queryKey: openObjectivesKey,
+    queryFn: () => listObjectives({ status: "open", limit: 100 }),
+    ...options,
+  });
+}
+
 // --- Mutation hooks ---
 
 /** Create a new objective. Invalidates objective and thread caches. */
@@ -67,6 +83,7 @@ export function useCreateObjective() {
     mutationFn: createObjective,
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: openObjectivesKey });
       queryClient.invalidateQueries({
         queryKey: threadKeys.detail(variables.threadId),
       });
@@ -120,6 +137,12 @@ export function useUpdateObjective() {
               ...(variables.body.label !== undefined
                 ? { label: variables.body.label }
                 : {}),
+              ...(variables.body.target !== undefined
+                ? { target: variables.body.target || undefined }
+                : {}),
+              ...(variables.body.sortOrder !== undefined
+                ? { sortOrder: variables.body.sortOrder }
+                : {}),
               ...(variables.body.status !== undefined
                 ? {
                     status: variables.body.status,
@@ -156,6 +179,7 @@ export function useUpdateObjective() {
 
     onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: openObjectivesKey });
       queryClient.invalidateQueries({
         queryKey: threadKeys.detail(variables.threadId),
       });
@@ -210,6 +234,7 @@ export function useDeleteObjective() {
     },
     onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: objectiveKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: openObjectivesKey });
       queryClient.invalidateQueries({
         queryKey: threadKeys.detail(variables.threadId),
       });

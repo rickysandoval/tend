@@ -35,6 +35,10 @@ export interface Objective {
   userId: string;
   label: string;
   status: ObjectiveStatus;
+  /** Optional user-defined target (e.g. "by end of month"). */
+  target?: string;
+  /** Manual reorder within a thread; lower = higher in list. */
+  sortOrder?: number;
   createdAt: string;
   completedAt?: string;
   archivedAt?: string;

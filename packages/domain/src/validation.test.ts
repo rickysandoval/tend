@@ -3,6 +3,7 @@ import {
   LIMITS,
   validateThreadName,
   validateObjectiveLabel,
+  validateObjectiveTarget,
   validateTouchpointNote,
   validateLifeAreaName,
   validateLifeAreaColor,
@@ -39,6 +40,20 @@ describe("validation", () => {
     });
     it("rejects over max", () => {
       const result = validateObjectiveLabel("a".repeat(LIMITS.objectiveLabel.max + 1));
+      expect(result.ok).toBe(false);
+    });
+  });
+
+  describe("validateObjectiveTarget", () => {
+    it("accepts undefined or empty", () => {
+      expect(validateObjectiveTarget(undefined)).toEqual({ ok: true, value: "" });
+      expect(validateObjectiveTarget("")).toEqual({ ok: true, value: "" });
+    });
+    it("accepts within max and trims", () => {
+      expect(validateObjectiveTarget("  by end of month  ")).toEqual({ ok: true, value: "by end of month" });
+    });
+    it("rejects over max", () => {
+      const result = validateObjectiveTarget("a".repeat(LIMITS.objectiveTarget.max + 1));
       expect(result.ok).toBe(false);
     });
   });

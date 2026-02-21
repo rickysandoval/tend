@@ -154,6 +154,10 @@ export default function RootLayout() {
             options={{ title: "All Threads" }}
           />
           <Stack.Screen
+            name="objectives"
+            options={{ title: "Objectives" }}
+          />
+          <Stack.Screen
             name="life-area/[id]"
             options={{ title: "Life Area" }}
           />

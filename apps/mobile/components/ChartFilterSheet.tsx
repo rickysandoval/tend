@@ -61,9 +61,9 @@ export function ChartFilterSheet({
                   onValueChange={(value) => onToggle(key, value)}
                   trackColor={{
                     false: Colors.light.border,
-                    true: Colors.light.tint,
+                    true: Colors.light.border,
                   }}
-                  thumbColor={Colors.light.surface}
+                  thumbColor={Colors.light.textMuted}
                 />
               </Pressable>
             );

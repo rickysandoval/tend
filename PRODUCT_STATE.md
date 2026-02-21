@@ -43,18 +43,9 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 2. **"This Week" reflection card** (contextual): "You connected with …" / "… have been quiet — ready when you are."
 3. **"What's Next?" gentle suggestions**: "Anything you'd like to reconnect with?" with tappable thread chips by life area.
 4. **Activity circle visualization**: Bubble chart of life areas by recent activity; "Your continuity at a glance." Tappable circles open life area detail. Filter control to include/exclude areas from the chart (persisted).
-5. **Life area sections**: Collapsible sections with colored headers; thread count and "N quiet" where relevant.
-6. **"See All Threads"** link at the bottom.
+5. **"See All Threads"** link when the user has threads; otherwise an empty state. There is no life-area list on Overview — "See All Threads" is the only way to the full list from Overview.
 
 *(Google Calendar / upcoming events are not in the current product plan; see ROADMAP.md for possible future integration.)*
-
-**Life area grouping:**
-- Threads grouped under collapsible life area sections with accent-colored headers
-- Default state: all sections collapsed
-- Collapsed header shows: area name + recency (left), count + chevron (right), "N threads · M quiet" below
-- Quiet areas (all threads gently inactive) get softer visual treatment (reduced opacity)
-- Threads without a life area grouped under "Other" (sorted last)
-- Expand/collapse state is session-persisted (resets on app restart)
 
 **"This Week" reflection card:**
 - Speaks in life area terms: "This week you connected with Music and Projects"
@@ -69,12 +60,6 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - "Anything you'd like to reconnect with?"
 - Hidden when all active threads were touched this week
 - Tapping navigates to thread detail
-
-**Quiet thread prompts (within expanded life area sections):**
-- Gently inactive threads show QuietThreadPromptCard (dismissable)
-- Quick-touch icon on the right edge
-- Dismissed prompts fall back to regular thread cards (dimmed)
-- Dismiss state is session-only
 
 **Empty states:**
 - Zero threads: "Welcome to your continuity space" + "Tap + to start something new"
@@ -92,12 +77,8 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - Optimistic insert → navigates to new thread's detail
 
 **Interactions:**
-- Tap life area header → expand/collapse section
-- Tap life area name (underlined) → navigate to life area detail page
-- Tap thread card → navigate to thread detail
-- Quick touch (from prompt) → creates touchpoint with `source: "mva"` (displays as "Quick touch")
-- Dismiss → hides prompt for session, shows regular card
-- "See All Threads" → navigate to All Threads screen
+- Tap circle in visualization → navigate to life area detail
+- "See All Threads" → navigate to All Threads screen (full list of threads)
 
 ---
 
@@ -326,12 +307,10 @@ Touchpoints can be **deleted** (e.g. accidental add, or undoing an objective-com
 | Component | Used In | Purpose |
 |-----------|---------|---------|
 | `TendTitle` | Tab header | App branding "Tend" in header |
-| `LifeAreaSection` | Overview | Collapsible life area section with colored header, thread cards, quiet-thread prompts |
-| `ActivityCard` / `ThreadCard` | Overview, All Threads, Life Area | Tappable card: name, life area color, state, last touched |
-| `ShelfActivityCard` | Shelf | Card with Activate + Log Touch actions |
-| `QuietActivityPromptCard` | Overview (within LifeAreaSection) | Gentle prompt with quick-touch icon, dismiss |
+| `ThreadCard` | All Threads, Life Area Detail | Tappable card: name, life area color, state, last touched |
+| `ShelfThreadCard` | Shelf | Card with Activate + Log Touch actions |
 | `CreateThreadFAB` | Overview, Shelf | Floating "+" opening creation sheet |
-| `CreateActivitySheet` | FAB modal | Three-step creation: fork → name → life area picker |
+| `CreateThreadSheet` | FAB modal | Three-step creation: fork → name → life area picker |
 | `EditThreadSheet` | Thread Detail (⋯ menu) | Admin: name, life area, reconnect rhythm, state transitions, delete thread |
 | `EditTouchpointSheet` | Thread Detail | Edit touchpoint date, time, note; "Remove from timeline" (delete) |
 | `ObjectiveActionSheet` | Thread Detail (tap objective) | Objective actions: Complete, Archive, Reopen, Delete |

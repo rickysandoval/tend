@@ -230,7 +230,7 @@ export default function LifeAreaDetailScreen() {
           title: lifeArea.name,
           headerRight: () => (
             <Pressable onPress={openSettings} style={headerStyles.settingsBtn}>
-              <FontAwesome name="cog" size={20} color={Colors.light.text} />
+              <FontAwesome name="ellipsis-h" size={20} color={Colors.light.text} />
             </Pressable>
           ),
         }}

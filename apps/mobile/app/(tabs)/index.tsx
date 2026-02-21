@@ -15,13 +15,13 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useActiveThreadsByLifeArea } from "@/hooks/use-life-areas";
+import { useOpenObjectives } from "@/hooks/use-objectives";
 import { useCreateTouchpoint, useRecentTouchpoints } from "@/hooks/use-touchpoints";
 import { useCalendarEvents } from "@/hooks/use-calendar";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { UpcomingEvents } from "@/components/UpcomingEvents";
 import { ThisWeekCard } from "@/components/ThisWeekCard";
 import { WhatsNextSection } from "@/components/WhatsNextSection";
-import { LifeAreaSection } from "@/components/LifeAreaSection";
 import { ActivityCircleViz, type ActivityCircleItem } from "@/components/ActivityCircleViz";
 import { ChartFilterSheet } from "@/components/ChartFilterSheet";
 import { CreateThreadFAB } from "@/components/CreateThreadFAB";
@@ -34,34 +34,27 @@ import {
 } from "@/lib/chart-filter-storage";
 
 /**
- * Overview screen — active threads grouped by life area.
+ * Overview screen — active threads at a glance.
  *
  * Layout:
  *   - "Your Continuity" heading
  *   - Upcoming calendar events
  *   - "This Week" reflection card
  *   - "What's Next?" gentle suggestions
- *   - Life area sections (collapsible, colored headers)
- *   - "See All Threads" link
+ *   - Activity circle visualization (life areas by recent activity)
+ *   - "See All Threads" link when threads exist, or empty state when none
  *
- * Data: useActiveThreadsByLifeArea() groups active threads by category.
- * Each area section contains thread cards with quick-touch prompts for gently inactive ones.
+ * Data: useActiveThreadsByLifeArea() for This Week, What's Next, viz, and the link.
  */
 export default function OverviewScreen() {
   const router = useRouter();
   const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
     useActiveThreadsByLifeArea();
+  const openObjectivesQuery = useOpenObjectives();
   const createTouchpoint = useCreateTouchpoint();
   const { config: vizConfig } = useActivityConfig();
   const recentTouchpointsQuery = useRecentTouchpoints(vizConfig.cutoffDays);
   const calendarQuery = useCalendarEvents();
-
-  // Session-level expand tracking — not persisted across app restarts
-  // Default: all areas collapsed (user taps to expand)
-  const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
-
-  // Session-level dismiss tracking for quiet-thread prompts
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   // Chart filter: excluded life area keys (id ?? name). Persisted; only keys for current areas are applied.
   const [excludedFromChartIds, setExcludedFromChartIds] = useState<Set<string>>(new Set());
@@ -97,45 +90,6 @@ export default function OverviewScreen() {
       return pruned.length === prev.size ? prev : new Set(pruned);
     });
   }, [areas]);
-
-  const handleToggleArea = useCallback((areaName: string) => {
-    setExpandedAreas((prev) => {
-      const next = new Set(prev);
-      if (next.has(areaName)) {
-        next.delete(areaName);
-      } else {
-        next.add(areaName);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleQuickTouchFromPrompt = useCallback(
-    (threadId: string, note: string | undefined) => {
-      createTouchpoint.mutate({
-        threadId,
-        timestamp: new Date().toISOString(),
-        note,
-        source: "mva",
-      });
-    },
-    [createTouchpoint]
-  );
-
-  const handleDismiss = useCallback((threadId: string) => {
-    setDismissedIds((prev) => {
-      const next = new Set(prev);
-      next.add(threadId);
-      return next;
-    });
-  }, []);
-
-  const handleNavigateToLifeArea = useCallback(
-    (lifeAreaId: string) => {
-      router.push(`/life-area/${lifeAreaId}`);
-    },
-    [router]
-  );
 
   const handleChartFilterToggle = useCallback((areaKey: string, included: boolean) => {
     setExcludedFromChartIds((prev) => {
@@ -236,6 +190,24 @@ export default function OverviewScreen() {
             filterActive={excludedFromChartIds.size > 0}
             subtitle="Your continuity at a glance"
           />
+          {openObjectivesQuery.data?.data && openObjectivesQuery.data.data.length > 0 ? (
+            <Pressable
+              style={styles.objectivesLink}
+              onPress={() => router.push("/objectives")}
+              accessibilityRole="link"
+              accessibilityLabel={`${openObjectivesQuery.data.data.length} open objectives`}
+            >
+              <Text style={styles.objectivesLinkText}>
+                {openObjectivesQuery.data.data.length} open objective
+                {openObjectivesQuery.data.data.length === 1 ? "" : "s"}
+              </Text>
+              <FontAwesome
+                name="chevron-right"
+                size={12}
+                color={Colors.light.tint}
+              />
+            </Pressable>
+          ) : null}
           <ChartFilterSheet
             visible={chartFilterSheetVisible}
             onClose={() => setChartFilterSheetVisible(false)}
@@ -252,35 +224,19 @@ export default function OverviewScreen() {
               />
             </View>
           ) : (
-            <>
-              {areas.map((area) => (
-                <LifeAreaSection
-                  key={area.id ?? area.name}
-                  area={area}
-                  expanded={expandedAreas.has(area.id ?? area.name)}
-                  onToggle={() => handleToggleArea(area.id ?? area.name)}
-                  onNavigate={handleNavigateToLifeArea}
-                  onQuickTouch={handleQuickTouchFromPrompt}
-                  onDismiss={handleDismiss}
-                  dismissedIds={dismissedIds}
-                  isMutating={createTouchpoint.isPending}
-                />
-              ))}
-
-              <Pressable
-                style={styles.allThreadsLink}
-                onPress={() => router.push("/all-threads")}
-                accessibilityRole="link"
-                accessibilityLabel="See all threads"
-              >
-                <Text style={styles.allThreadsText}>See All Threads</Text>
-                <FontAwesome
-                  name="chevron-right"
-                  size={12}
-                  color={Colors.light.tint}
-                />
-              </Pressable>
-            </>
+            <Pressable
+              style={styles.allThreadsLink}
+              onPress={() => router.push("/all-threads")}
+              accessibilityRole="link"
+              accessibilityLabel="See all threads"
+            >
+              <Text style={styles.allThreadsText}>See All Threads</Text>
+              <FontAwesome
+                name="chevron-right"
+                size={12}
+                color={Colors.light.tint}
+              />
+            </Pressable>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -320,6 +276,18 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sectionGap,
   },
 
+  // ─── Objectives link ─────────────────────────
+  objectivesLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  objectivesLinkText: {
+    ...Typography.bodyEmphasis,
+    color: Colors.light.tint,
+  },
   // ─── All Threads Link ─────────────────────────
   allThreadsLink: {
     flexDirection: "row",

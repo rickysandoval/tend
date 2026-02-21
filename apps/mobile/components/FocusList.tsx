@@ -6,10 +6,13 @@
  *   - "Archive completed" link below list when there are completed objectives
  *   - "Archived (N)" tappable row — opens sheet with archived list (no inline rendering)
  *   - Use "completed" throughout, not "acknowledged"
+ *
+ * When onReorder is provided, open objectives are rendered in a drag list; reorder is persisted via the callback.
  */
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import DragList, { type DragListRenderItemInfo } from "react-native-draglist";
 import type { ObjectiveStatus } from "@/lib/api/types";
 import type { ObjectivesByStatus } from "@/hooks/use-thread-detail";
 import type { Objective } from "@/lib/api/types";
@@ -29,6 +32,10 @@ interface FocusListProps {
   onOpenArchived: () => void;
   /** When provided, objective action sheet shows inline label edit (thread-detail-style). */
   onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
+  /** When provided, objective action sheet shows optional target field. */
+  onUpdateTarget?: (objectiveId: string, newTarget: string) => void;
+  /** When provided, open objectives are draggable; this is called with the new order to persist. */
+  onReorder?: (newOrder: Objective[]) => void;
   isMutating?: boolean;
   /** When false, the add-objective input is hidden. Default true. */
   showAddForm?: boolean;
@@ -44,6 +51,8 @@ export function FocusList({
   onBatchArchiveCompleted,
   onOpenArchived,
   onUpdateLabel,
+  onUpdateTarget,
+  onReorder,
   isMutating,
   showAddForm = true,
 }: FocusListProps) {
@@ -61,13 +70,21 @@ export function FocusList({
     setAddError(null);
   };
 
+  const handleReordered = useCallback(
+    async (fromIndex: number, toIndex: number) => {
+      if (!onReorder) return;
+      const copy = [...objectives.open];
+      const [removed] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, removed);
+      onReorder(copy);
+    },
+    [objectives.open, onReorder]
+  );
+
   const hasAnyObjectives =
     objectives.open.length + objectives.completed.length + objectives.archived.length > 0;
   const hasCompleted = objectives.completed.length > 0;
   const hasArchived = objectives.archived.length > 0;
-
-  // Combined list: open first, completed at bottom
-  const mainListItems = [...objectives.open, ...objectives.completed];
 
   return (
     <View dataSet={{ component: "FocusList" }}>
@@ -102,9 +119,30 @@ export function FocusList({
         </>
       ) : null}
 
-      {/* Single list: open + completed */}
-      {mainListItems.length > 0 ? (
-        mainListItems.map((obj) => (
+      {/* Open objectives (drag-to-reorder when onReorder provided) */}
+      {objectives.open.length > 0 && onReorder ? (
+        <DragList<Objective>
+          data={objectives.open}
+          keyExtractor={(obj) => obj.id}
+          onReordered={handleReordered}
+          renderItem={(info: DragListRenderItemInfo<Objective>) => (
+            <FocusItem
+              focus={info.item}
+              onTransition={onTransition}
+              onEdit={onEdit}
+              onArchive={onArchive}
+              onDelete={onDelete}
+              onUpdateLabel={onUpdateLabel}
+              onUpdateTarget={onUpdateTarget}
+              onDragStart={info.onDragStart}
+              onDragEnd={info.onDragEnd}
+              isDragging={info.isActive}
+              disabled={isMutating}
+            />
+          )}
+        />
+      ) : objectives.open.length > 0 ? (
+        objectives.open.map((obj) => (
           <FocusItem
             key={obj.id}
             focus={obj}
@@ -113,16 +151,34 @@ export function FocusList({
             onArchive={onArchive}
             onDelete={onDelete}
             onUpdateLabel={onUpdateLabel}
+            onUpdateTarget={onUpdateTarget}
             disabled={isMutating}
           />
         ))
-      ) : !hasAnyObjectives && !showAddForm ? (
+      ) : null}
+
+      {/* Completed objectives (no reorder) */}
+      {objectives.completed.length > 0
+        ? objectives.completed.map((obj) => (
+            <FocusItem
+              key={obj.id}
+              focus={obj}
+              onTransition={onTransition}
+              onEdit={onEdit}
+              onArchive={onArchive}
+              onDelete={onDelete}
+              onUpdateLabel={onUpdateLabel}
+              onUpdateTarget={onUpdateTarget}
+              disabled={isMutating}
+            />
+          ))
+        : null}
+
+      {!hasAnyObjectives && !showAddForm ? (
         <Text style={styles.emptyHint}>
           No objectives yet — add one when you have a direction in mind
         </Text>
-      ) : (
-        null
-      )}
+      ) : null}
 
       {/* Archive completed batch — subtle link when there are completed objectives */}
       {hasCompleted ? (

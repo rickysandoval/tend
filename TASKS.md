@@ -264,6 +264,110 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 - **Order:** Contract (T01) and domain (T02) can start in parallel; DB (T03) and API (T04) depend on them; mobile (T05–T06) and docs (T07) follow. Execute T01 → T02 → T03 → T04 → T05 → T06 → T07 for a single-agent flow.
 - **Seed data:** Update `seed.sql` in the same migration or a follow-up so inserts use `threads` and `thread_id`; covered in T03 scope.
 
+## Phase 20 - Overview simplification, All Threads enhancements, Objectives visibility
+
+**Scope:**
+
+- **Part 1:** Remove the life-area collapsible list from the Overview. Keep header, This Week, What's Next, activity circle viz, and "See All Threads" link (plus empty state when no threads). No deletion of components yet.
+- **Part 2:** All Threads screen: (1) Edit button on each thread card (below status chip) that opens thread settings (EditThreadSheet). (2) Default status filter chip set to "Active" instead of "All". (3) Card layout: move reconnect rhythm to the right side of the card, under the status chip.
+- **Part 3:** Objectives visibility and light improvements: (1) GET /objectives optional `status=open` query param. (2) Optional `target` (free text) and `sortOrder` (manual reorder) on objectives — contract, domain, DB, API. (3) Mobile: open-objectives hook, "Objectives" screen (open objectives grouped by thread; row shows label + thread name + optional target; tap → thread detail; empty state). (4) Overview: one line/link "N open objectives" → Objectives screen. (5) Thread detail: edit objective target, reorder open objectives (drag or up/down).
+- **Part 4:** Cleanup: remove unused components (LifeAreaSection, QuietActivityPromptCard, etc.) and update PRODUCT_STATE.md.
+
+**Reference:** Plan in `.cursor/plans/overview_simplification_and_objectives_visibility_5daea92c.plan.md`.
+
+### P20-T01 - Remove life-area list from Overview
+
+- Status: `done`
+- Tags: `apps/mobile`, `overview`
+- Depends on: none
+- Deliverables:
+  - In [apps/mobile/app/(tabs)/index.tsx](apps/mobile/app/(tabs)/index.tsx): Remove the block that maps over `areas` and renders `LifeAreaSection`. Keep the "See All Threads" link below the viz when `allThreads.length > 0`; keep existing `EmptyView` when `allThreads.length === 0`.
+  - Remove state and handlers only used by the list: `expandedAreas`, `dismissedIds`, `handleToggleArea`, `handleQuickTouchFromPrompt`, `handleDismiss`, `handleNavigateToLifeArea`. Keep `useActiveThreadsByLifeArea` (or equivalent) for This Week, What's Next, viz, and the link; only remove rendering of life-area sections.
+  - Do not delete `LifeAreaSection` or `QuietActivityPromptCard` components in this task (cleanup in P20-T07).
+  - Update PRODUCT_STATE.md Overview section: no life-area sections; "See All Threads" is the only way to the full list from Overview.
+- Acceptance criteria:
+  - Overview shows header, This Week, What's Next, activity circle viz, then either "See All Threads" link (when threads exist) or empty state (when none). No collapsible life-area list.
+  - Typecheck and relevant tests pass. PRODUCT_STATE.md reflects new layout.
+
+### P20-T02 - All Threads: edit button, default Active filter, reconnect rhythm on card
+
+- Status: `done`
+- Tags: `apps/mobile`, `all-threads`
+- Depends on: none
+- Deliverables:
+  - **Edit button:** On each thread card on the All Threads screen, add an edit/settings control below the status chip that opens the same EditThreadSheet as from thread detail (thread name, life area, reconnect rhythm, state transitions, delete). Enables configuring threads without opening each one.
+  - **Default filter:** Set the initial selected status filter chip to "Active" instead of "All". User can still switch to All, Ideas, Completed, Archived.
+  - **Card layout:** Move reconnect rhythm (e.g. "Every few days", "Weekly") to the right side of the card, under the status chip, so name/area and state/rhythm are clearly grouped.
+- Acceptance criteria:
+  - Tapping edit on a card opens EditThreadSheet; changes persist and list updates.
+  - On first load, "Active" filter is selected and only active threads shown until user changes filter.
+  - Reconnect rhythm appears on the right under the status chip on each card.
+
+### P20-T03 - GET /objectives optional status query param (contract + API)
+
+- Status: `done`
+- Tags: `packages/contracts`, `apps/api`, `objectives`
+- Depends on: none
+- Deliverables:
+  - **Contract:** In OpenAPI, add optional query parameter `status` to GET /objectives (e.g. `status: open | completed | archived` or single value). Document that when omitted, all statuses are returned; when `status=open`, only open objectives returned.
+  - **API:** Implement filter in GET /objectives handler: when `status` is present, filter by that status; when omitted, keep current behavior (all objectives). Backward compatible.
+- Acceptance criteria:
+  - `pnpm --filter @tldr/contracts validate` passes.
+  - GET /objectives and GET /objectives?threadId=X unchanged when status omitted. GET /objectives?status=open returns only open objectives. API integration test covers status filter.
+
+### P20-T04 - Objective target (free text) + sortOrder (contract, domain, DB, API)
+
+- Status: `done`
+- Tags: `packages/contracts`, `packages/domain`, `apps/api`, `database`, `objectives`
+- Depends on: none
+- Deliverables:
+  - **Contract:** Add optional `target` (string, free text) and `sortOrder` (integer) to Objective schema; add to CreateObjectiveRequest and UpdateObjectiveRequest (PATCH) where applicable. Document that target is optional user-defined text (e.g. "by end of month"); sortOrder is for manual reorder within a thread.
+  - **Domain:** Extend objective types/validators for `target` (optional string, max length reasonable) and `sortOrder` (optional integer). No business rule beyond validation.
+  - **DB:** Migration adding `objectives.target` (text, nullable) and `objectives.sort_order` (integer, nullable). Existing rows get null/zero or deterministic order; new objectives can receive next sortOrder per thread if needed.
+  - **API:** POST and PATCH objectives accept and persist `target` and `sortOrder`; list returns them. PATCH supports reorder (e.g. send updated sortOrder for one or more objectives). Define convention for "move up/down" or "set order" (e.g. client sends full ordered list of ids or per-objective sortOrder).
+- Acceptance criteria:
+  - Contract validates; domain typecheck and tests pass; migration runs; API CRUD and list return target and sortOrder; reorder via PATCH works. Integration tests for create/update with target and sortOrder.
+
+### P20-T05 - Mobile: useOpenObjectives hook, Objectives screen, Overview link
+
+- Status: `done`
+- Tags: `apps/mobile`, `objectives`, `ui`
+- Depends on: P20-T03
+- Deliverables:
+  - **Hook:** Add `useOpenObjectives()` (or equivalent) that calls GET /objectives with `status=open` and sufficient limit, returning objectives with thread (and if available life area) info for display. Handle loading and empty states.
+  - **Objectives screen:** New screen at a route such as `app/objectives.tsx` (or `app/focus.tsx`), title **"Objectives"**. List open objectives grouped by thread; each row shows objective label, thread name, and optional target if present. Tap row → navigate to that thread's detail. Empty state: "No open objectives — add some from a thread when you're ready."
+  - **Overview:** Add one line/link (e.g. "N open objectives" or "Open objectives (N)") that navigates to the Objectives screen. Place below What's Next or below the viz. Only show when there is at least one open objective (or always show with count 0; product choice — prefer show when count > 0, hide or show "0" when none).
+- Acceptance criteria:
+  - Opening Objectives screen shows open objectives grouped by thread; tap goes to thread detail. Overview link shows count and navigates to Objectives. Empty state and loading state handled. Screen title is "Objectives".
+
+### P20-T06 - Mobile: thread detail — objective target edit and reorder
+
+- Status: `done`
+- Tags: `apps/mobile`, `objectives`, `ui`
+- Depends on: P20-T04
+- Deliverables:
+  - **Target:** In thread detail, allow editing the optional `target` on each objective (e.g. in the objective action sheet or inline). Save via PATCH; optimistic update and rollback on failure.
+  - **Reorder:** Allow manual reorder of open objectives within the thread (e.g. drag handle and drag, or up/down buttons). Persist order via PATCH (sortOrder). New objectives get a sortOrder that places them in a consistent position (e.g. end of list for now; no app setting for top vs bottom in this task).
+- Acceptance criteria:
+  - User can set/edit target on an objective and see it persist. User can reorder open objectives and order persists across reload. Completed/archived objectives are not reorderable (or are in a separate section and order is independent).
+
+### P20-T07 - Cleanup unused Overview list components
+
+- Status: `done`
+- Tags: `apps/mobile`, `cleanup`
+- Depends on: P20-T01
+- Deliverables:
+  - Confirm no remaining references to `LifeAreaSection`, `QuietActivityPromptCard`, and any thread-card or prompt components used only by the removed Overview list. Delete those components and any styles/utils used only by them.
+  - Update PRODUCT_STATE.md UI components table: remove or update entries for deleted components.
+- Acceptance criteria:
+  - Grep finds no imports or usage of the removed components. Build and typecheck pass. PRODUCT_STATE.md is accurate.
+
+---
+
+**Phase 20 – Execution order**
+
+- **Suggested order:** P20-T01 → P20-T02 (Overview and All Threads can be same or back-to-back). P20-T03 and P20-T04 can be done in parallel (status param vs target+sortOrder). Then P20-T05 (depends on T03), P20-T06 (depends on T04), then P20-T07 (depends on T01).
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

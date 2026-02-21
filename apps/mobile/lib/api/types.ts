@@ -104,11 +104,15 @@ export interface CreateObjectiveRequest {
   threadId: string;
   label: string;
   status?: ObjectiveStatus;
+  target?: string;
+  sortOrder?: number;
 }
 
 export interface UpdateObjectiveRequest {
   label?: string;
   status?: ObjectiveStatus;
+  target?: string;
+  sortOrder?: number;
 }
 
 export interface CreateTouchpointRequest {

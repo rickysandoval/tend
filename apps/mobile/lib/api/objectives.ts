@@ -13,6 +13,7 @@ import type {
 
 export interface ListObjectivesParams {
   threadId?: string;
+  status?: "open" | "completed" | "archived";
   limit?: number;
   offset?: number;
 }

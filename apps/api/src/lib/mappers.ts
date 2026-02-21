@@ -33,6 +33,8 @@ export interface ObjectiveRow {
   user_id: string;
   label: string;
   status: string;
+  target: string | null;
+  sort_order: number | null;
   created_at: string;
   completed_at: string | null;
   archived_at: string | null;
@@ -90,6 +92,8 @@ export function mapObjective(row: ObjectiveRow): Objective {
     status: row.status as Objective["status"],
     createdAt: row.created_at,
   };
+  if (row.target != null && row.target !== "") result.target = row.target;
+  if (row.sort_order != null) result.sortOrder = row.sort_order;
   if (row.completed_at != null) result.completedAt = row.completed_at;
   if (row.archived_at != null) result.archivedAt = row.archived_at;
   return result;

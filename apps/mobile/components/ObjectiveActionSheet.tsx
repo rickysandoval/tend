@@ -41,6 +41,8 @@ interface ObjectiveActionSheetProps {
    * Same mental model as thread-detail-style sheet: properties + actions in one place.
    */
   onUpdateLabel?: (newLabel: string) => void;
+  /** When provided, show optional target field (free text) with save via PATCH. */
+  onUpdateTarget?: (newTarget: string) => void;
 }
 
 export function ObjectiveActionSheet({
@@ -53,14 +55,21 @@ export function ObjectiveActionSheet({
   onDelete,
   hideArchive,
   onUpdateLabel,
+  onUpdateTarget,
 }: ObjectiveActionSheetProps) {
   const [editingLabel, setEditingLabel] = useState(false);
   const [labelValue, setLabelValue] = useState(objective?.label ?? "");
+  const [editingTarget, setEditingTarget] = useState(false);
+  const [targetValue, setTargetValue] = useState(objective?.target ?? "");
   const labelInputRef = useRef<TextInput>(null);
+  const targetInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
-    if (objective) setLabelValue(objective.label);
-  }, [objective?.id, objective?.label]);
+    if (objective) {
+      setLabelValue(objective.label);
+      setTargetValue(objective.target ?? "");
+    }
+  }, [objective?.id, objective?.label, objective?.target]);
 
   if (!objective) return null;
 
@@ -97,11 +106,23 @@ export function ObjectiveActionSheet({
     setEditingLabel(false);
   }, [labelValue, objective.label, onUpdateLabel]);
 
-  /** Backdrop tap: commit in-progress edit then close (§1). */
+  const handleSaveTarget = useCallback(() => {
+    const trimmed = targetValue.trim();
+    const current = (objective.target ?? "").trim();
+    if (trimmed !== current && onUpdateTarget) {
+      onUpdateTarget(trimmed);
+    } else {
+      setTargetValue(objective.target ?? "");
+    }
+    setEditingTarget(false);
+  }, [targetValue, objective.target, onUpdateTarget]);
+
+  /** Backdrop tap: commit in-progress edits then close (§1). */
   const handleClose = useCallback(() => {
     handleSaveLabel();
+    handleSaveTarget();
     onClose();
-  }, [handleSaveLabel, onClose]);
+  }, [handleSaveLabel, handleSaveTarget, onClose]);
 
   const scrollMaxHeight = Dimensions.get("window").height * 0.85;
 
@@ -135,6 +156,38 @@ export function ObjectiveActionSheet({
               ) : (
                 <Pressable onPress={handleStartEditLabel}>
                   <Text style={styles.fieldValue}>{objective.label}</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : null}
+
+          {onUpdateTarget != null ? (
+            <View style={styles.labelField}>
+              <Text style={styles.fieldLabel}>Target (optional)</Text>
+              {editingTarget ? (
+                <TextInput
+                  ref={targetInputRef}
+                  style={styles.textInput}
+                  placeholder="e.g. by end of month"
+                  placeholderTextColor={Colors.light.textMuted}
+                  value={targetValue}
+                  onChangeText={setTargetValue}
+                  onBlur={handleSaveTarget}
+                  onSubmitEditing={handleSaveTarget}
+                  returnKeyType="done"
+                  maxLength={500}
+                />
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    setTargetValue(objective.target ?? "");
+                    setEditingTarget(true);
+                    setTimeout(() => targetInputRef.current?.focus(), 100);
+                  }}
+                >
+                  <Text style={styles.fieldValue} numberOfLines={2}>
+                    {(objective.target ?? "").trim() || "Add a target…"}
+                  </Text>
                 </Pressable>
               )}
             </View>

@@ -4,6 +4,7 @@ import {
   DomainTransitionError,
   type ObjectiveStatus,
   validateObjectiveLabel,
+  validateObjectiveTarget,
 } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
@@ -17,79 +18,97 @@ import { recomputeThreadLastTouched } from "../lib/recompute-last-touched.js";
 
 export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
   // ── List objectives ──────────────────────
-  app.get<{ Querystring: { threadId?: string; limit?: string; offset?: string } }>(
-    "/objectives",
-    { preHandler: [requireAuth] },
-    async (request, reply) => {
-      const userId = request.user!.id;
-      const limit = Math.min(Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1), 100);
-      const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
+  app.get<{
+    Querystring: {
+      threadId?: string;
+      limit?: string;
+      offset?: string;
+      status?: "open" | "completed" | "archived";
+    };
+  }>("/objectives", { preHandler: [requireAuth] }, async (request, reply) => {
+    const userId = request.user!.id;
+    const limit = Math.min(Math.max(parseInt(request.query.limit ?? "20", 10) || 20, 1), 100);
+    const offset = Math.max(parseInt(request.query.offset ?? "0", 10) || 0, 0);
 
-      let query = supabaseAdmin
-        .from("objectives")
-        .select("*", { count: "exact" })
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .range(offset, offset + limit - 1);
+    let query = supabaseAdmin
+      .from("objectives")
+      .select("*", { count: "exact" })
+      .eq("user_id", userId)
+      .order("sort_order", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
 
-      if (request.query.threadId) {
-        query = query.eq("thread_id", request.query.threadId);
-      }
-
-      const { data, count, error } = await query;
-
-      if (error) {
-        return handleDbError(error, reply);
-      }
-
-      return {
-        data: (data as ObjectiveRow[]).map(mapObjective),
-        meta: { limit, offset, total: count ?? 0 },
-      };
+    if (request.query.threadId) {
+      query = query.eq("thread_id", request.query.threadId);
     }
-  );
+    if (request.query.status) {
+      query = query.eq("status", request.query.status);
+    }
+
+    const { data, count, error } = await query;
+
+    if (error) {
+      return handleDbError(error, reply);
+    }
+
+    return {
+      data: (data as ObjectiveRow[]).map(mapObjective),
+      meta: { limit, offset, total: count ?? 0 },
+    };
+  });
 
   // ── Create objective ─────────────────────
-  app.post<{ Body: { threadId: string; label: string; status?: string } }>(
-    "/objectives",
-    { preHandler: [requireAuth] },
-    async (request, reply) => {
-      const userId = request.user!.id;
-      const { threadId, label, status } = request.body;
+  app.post<{
+    Body: {
+      threadId: string;
+      label: string;
+      status?: string;
+      target?: string;
+      sortOrder?: number;
+    };
+  }>("/objectives", { preHandler: [requireAuth] }, async (request, reply) => {
+    const userId = request.user!.id;
+    const { threadId, label, status, target, sortOrder } = request.body;
 
-      if (!threadId) {
-        return reply.status(400).send(badRequest("threadId is required."));
-      }
-      const labelResult = validateObjectiveLabel(label ?? "");
-      if (!labelResult.ok) {
-        return reply.status(400).send(badRequest(labelResult.error));
-      }
+    if (!threadId) {
+      return reply.status(400).send(badRequest("threadId is required."));
+    }
+    const labelResult = validateObjectiveLabel(label ?? "");
+    if (!labelResult.ok) {
+      return reply.status(400).send(badRequest(labelResult.error));
+    }
+    const targetResult = validateObjectiveTarget(target);
+    if (!targetResult.ok) {
+      return reply.status(400).send(badRequest(targetResult.error));
+    }
 
-      const validStatuses: ObjectiveStatus[] = ["open", "completed", "archived"];
-      const effectiveStatus = status ?? "open";
-      if (!validStatuses.includes(effectiveStatus as ObjectiveStatus)) {
-        return reply.status(400).send(badRequest(`Invalid status: ${effectiveStatus}`));
-      }
+    const validStatuses: ObjectiveStatus[] = ["open", "completed", "archived"];
+    const effectiveStatus = status ?? "open";
+    if (!validStatuses.includes(effectiveStatus as ObjectiveStatus)) {
+      return reply.status(400).send(badRequest(`Invalid status: ${effectiveStatus}`));
+    }
 
-      const insertData: Record<string, unknown> = {
-        thread_id: threadId,
-        user_id: userId,
-        label: labelResult.value,
-        status: effectiveStatus,
-      };
+    const insertData: Record<string, unknown> = {
+      thread_id: threadId,
+      user_id: userId,
+      label: labelResult.value,
+      status: effectiveStatus,
+    };
+    if (targetResult.value !== "") insertData.target = targetResult.value;
+    if (sortOrder !== undefined && sortOrder !== null) insertData.sort_order = sortOrder;
 
-      // Set timestamp fields for non-open initial status
-      if (effectiveStatus === "completed") {
-        insertData.completed_at = new Date().toISOString();
-      } else if (effectiveStatus === "archived") {
-        insertData.archived_at = new Date().toISOString();
-      }
+    // Set timestamp fields for non-open initial status
+    if (effectiveStatus === "completed") {
+      insertData.completed_at = new Date().toISOString();
+    } else if (effectiveStatus === "archived") {
+      insertData.archived_at = new Date().toISOString();
+    }
 
-      const { data, error } = await supabaseAdmin
-        .from("objectives")
-        .insert(insertData)
-        .select()
-        .single();
+    const { data, error } = await supabaseAdmin
+      .from("objectives")
+      .insert(insertData)
+      .select()
+      .single();
 
       if (error) {
         return handleDbError(error, reply);
@@ -125,21 +144,36 @@ export async function objectiveRoutes(app: FastifyInstance): Promise<void> {
   // ── Update objective ─────────────────────
   app.patch<{
     Params: { objectiveId: string };
-    Body: { label?: string; status?: string };
+    Body: { label?: string; status?: string; target?: string; sortOrder?: number };
   }>(
     "/objectives/:objectiveId",
     { preHandler: [requireAuth] },
     async (request, reply) => {
       const userId = request.user!.id;
       const { objectiveId } = request.params;
-      const { label, status } = request.body;
+      const { label, status, target, sortOrder } = request.body;
 
-      if (label === undefined && status === undefined) {
+      if (
+        label === undefined &&
+        status === undefined &&
+        target === undefined &&
+        sortOrder === undefined
+      ) {
         return reply.status(400).send(badRequest("No fields to update."));
       }
 
       let fromStatus: ObjectiveStatus | null = null;
       const updateData: Record<string, unknown> = {};
+      if (target !== undefined) {
+        const targetResult = validateObjectiveTarget(target);
+        if (!targetResult.ok) {
+          return reply.status(400).send(badRequest(targetResult.error));
+        }
+        updateData.target = targetResult.value === "" ? null : targetResult.value;
+      }
+      if (sortOrder !== undefined) {
+        updateData.sort_order = sortOrder;
+      }
       if (label !== undefined) {
         const labelResult = validateObjectiveLabel(label);
         if (!labelResult.ok) {

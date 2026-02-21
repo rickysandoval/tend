@@ -549,3 +549,82 @@ Current: header "Friends · 1w ago" + pill "Friends" = redundant.
 
 ---
 
+## Phase 20 — P20-T01 done (Remove life-area list from Overview)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T01 — done
+- **Summary:** Removed the life-area collapsible list from the Overview. Overview now shows header, This Week, What's Next, activity circle viz, then either "See All Threads" link (when threads exist) or empty state. Removed state/handlers only used by the list: expandedAreas, dismissedIds, handleToggleArea, handleQuickTouchFromPrompt, handleDismiss, handleNavigateToLifeArea. LifeAreaSection and QuietThreadPromptCard were not deleted (cleanup in P20-T07). PRODUCT_STATE.md Overview section updated.
+- **Files changed:** `apps/mobile/app/(tabs)/index.tsx`, `PRODUCT_STATE.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass.
+- **Contract/schema:** No OpenAPI or DB changes.
+- **Next:** P20-T02 (All Threads: edit button, default Active filter, reconnect rhythm on card).
+
+---
+
+## Phase 20 — P20-T02 done (All Threads: edit, default Active, rhythm on card)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T02 — done
+- **Summary:** All Threads: (1) Edit button (pencil) below status chip on each card opens EditThreadSheet; (2) default status filter set to "Active" instead of "All"; (3) card layout: name/recency left, status chip + reconnect rhythm + edit right.
+- **Files changed:** `apps/mobile/app/all-threads.tsx`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass.
+- **Next:** P20-T03 (GET /objectives optional status=open — contract + API).
+
+---
+
+## Phase 20 — P20-T03 done (GET /objectives status=open)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T03 — done
+- **Summary:** OpenAPI GET /objectives now has optional query param `status` (open | completed | archived). API filters by status when present; omitted = all statuses. Integration test added for status=open.
+- **Files changed:** `packages/contracts/openapi.yaml`, `apps/api/src/routes/objectives.ts`, `apps/api/src/routes/objectives.integration.test.ts`
+- **Validation:** `pnpm --filter @tldr/contracts validate`, `pnpm --filter @tldr/api typecheck`, `pnpm --filter @tldr/api test`, objectives integration tests — pass.
+- **Next:** P20-T04 (Objective target + sortOrder: contract, domain, DB, API).
+
+---
+
+## Phase 20 — P20-T04 done (Objective target + sortOrder)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T04 — done
+- **Summary:** Optional `target` (free text, max 500) and `sortOrder` (integer) on objectives. Contract, domain (types + validateObjectiveTarget), DB migration (objectives.target, objectives.sort_order), API POST/PATCH and list; list ordered by sort_order asc nulls last, created_at desc. Reorder via PATCH sortOrder.
+- **Files changed:** `packages/domain/src/types.ts`, `validation.ts`, `validation.test.ts`, `packages/contracts/openapi.yaml`, `apps/api/supabase/migrations/20260220100000_objectives_target_sort_order.sql`, `apps/api/src/lib/mappers.ts`, `apps/api/src/routes/objectives.ts`, `objectives.integration.test.ts`
+- **Validation:** Domain typecheck/test, contracts validate, API typecheck/test, db:migrate, objectives integration (16 tests) — pass.
+- **Migration:** Forward-only; existing rows get null target/sort_order.
+- **Next:** P20-T05 (Mobile: useOpenObjectives, Objectives screen, Overview link).
+
+---
+
+## Phase 20 — P20-T05 done (Mobile: useOpenObjectives, Objectives screen, Overview link)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T05 — done
+- **Summary:** useOpenObjectives() fetches GET /objectives?status=open&limit=100; Objectives screen at /objectives shows open objectives grouped by thread (label, thread name, optional target), tap → thread detail; empty state; Overview shows "N open objective(s)" link when count > 0, navigates to Objectives. Mutations invalidate open objectives key.
+- **Files changed:** `apps/mobile/lib/api/objectives.ts`, `apps/mobile/hooks/use-objectives.ts`, `apps/mobile/app/objectives.tsx` (new), `apps/mobile/app/_layout.tsx`, `apps/mobile/app/(tabs)/index.tsx`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass.
+- **Next:** P20-T06 (Mobile: thread detail — objective target edit and reorder).
+
+---
+
+## Phase 20 — P20-T06 done (Thread detail: objective target + reorder)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T06 — done
+- **Summary:** Thread detail: (1) Objective target editable in ObjectiveActionSheet (optional target field, save via PATCH); FocusItem shows target below label; (2) Open objectives reorderable via up/down buttons; swap sortOrder with prev/next and PATCH both; (3) New objectives get sortOrder at end of list. useUpdateObjective optimistic update includes target and sortOrder.
+- **Files changed:** `apps/mobile/lib/api/types.ts`, `apps/mobile/hooks/use-objectives.ts`, `apps/mobile/components/ObjectiveActionSheet.tsx`, `FocusItem.tsx`, `FocusList.tsx`, `apps/mobile/app/thread/[id].tsx`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass.
+- **Next:** P20-T07 (Cleanup unused Overview list components).
+
+---
+
+## Phase 20 — P20-T07 done (Cleanup unused Overview list components)
+
+- **Date:** 2026-02-20
+- **Ticket:** P20-T07 — done
+- **Summary:** Removed `LifeAreaSection.tsx` and `QuietThreadPromptCard.tsx` (no remaining imports). Updated PRODUCT_STATE.md UI components table: removed LifeAreaSection and QuietThreadPromptCard; corrected ThreadCard, ShelfThreadCard, CreateThreadSheet. All-threads comment updated.
+- **Files changed:** Deleted `apps/mobile/components/LifeAreaSection.tsx`, `QuietThreadPromptCard.tsx`; updated `PRODUCT_STATE.md`, `apps/mobile/app/all-threads.tsx`.
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; grep finds no imports of removed components.
+- **Next:** Phase 20 complete. All tickets P20-T01 through P20-T07 done.
+
+---
+

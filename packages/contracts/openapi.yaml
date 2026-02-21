@@ -190,6 +190,12 @@ paths:
           schema:
             type: string
           description: Filter by thread ID
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [open, completed, archived]
+          description: When omitted, all statuses are returned. When status=open, only open objectives are returned.
       responses:
         '200':
           description: Objective list
@@ -957,6 +963,13 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/ObjectiveStatus'
+        target:
+          type: string
+          description: Optional user-defined target (e.g. "by end of month")
+          maxLength: 500
+        sortOrder:
+          type: integer
+          description: Manual reorder within a thread; lower = higher in list
         createdAt:
           type: string
           format: date-time
@@ -1091,6 +1104,13 @@ components:
           maxLength: 500
         status:
           $ref: '#/components/schemas/ObjectiveStatus'
+        target:
+          type: string
+          description: Optional user-defined target (e.g. "by end of month")
+          maxLength: 500
+        sortOrder:
+          type: integer
+          description: Manual reorder within a thread
 
     UpdateObjectiveRequest:
       type: object
@@ -1101,6 +1121,12 @@ components:
           maxLength: 500
         status:
           $ref: '#/components/schemas/ObjectiveStatus'
+        target:
+          type: string
+          maxLength: 500
+        sortOrder:
+          type: integer
+          description: Manual reorder within a thread
 
     CreateTouchpointRequest:
       type: object

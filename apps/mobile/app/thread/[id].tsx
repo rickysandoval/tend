@@ -23,7 +23,9 @@ import {
   useCreateObjective,
   useUpdateObjective,
   useDeleteObjective,
+  objectiveKeys,
 } from "@/hooks/use-objectives";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCreateTouchpoint, useUpdateTouchpoint, useDeleteTouchpoint } from "@/hooks/use-touchpoints";
 import { LoadingView, ErrorView } from "@/components/StateViews";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
@@ -58,6 +60,7 @@ export default function ThreadDetailScreen() {
   const threadId = id ?? "";
   const vm = useThreadDetail(threadId);
 
+  const queryClient = useQueryClient();
   const createObjective = useCreateObjective();
   const updateObjective = useUpdateObjective();
   const deleteObjectiveMutation = useDeleteObjective();
@@ -125,14 +128,57 @@ export default function ThreadDetailScreen() {
   };
 
   const handleAddObjective = (label: string) => {
+    const open = vm.objectives?.open ?? [];
+    const nextSortOrder =
+      open.length === 0
+        ? 0
+        : Math.max(0, ...open.map((o) => o.sortOrder ?? -1)) + 1;
     createObjective.mutate(
       {
         threadId,
         label,
+        sortOrder: nextSortOrder,
       },
       { onSuccess: () => setShowObjectiveAddForm(false) }
     );
   };
+
+  const handleUpdateObjectiveTarget = useCallback(
+    (objectiveId: string, newTarget: string) => {
+      updateObjective.mutate({
+        id: objectiveId,
+        threadId,
+        body: { target: newTarget.trim() || "" },
+      });
+    },
+    [threadId, updateObjective]
+  );
+
+  const handleReorderObjectives = useCallback(
+    (newOrder: Objective[]) => {
+      const { objectives } = vm;
+      const completed = objectives.completed;
+      const archived = objectives.archived;
+      const reorderedWithSort = newOrder.map((o, i) => ({ ...o, sortOrder: i }));
+      const newRawData = [...reorderedWithSort, ...completed, ...archived];
+
+      queryClient.setQueryData(objectiveKeys.listByThread(threadId), {
+        data: newRawData,
+      });
+
+      newOrder.forEach((obj, index) => {
+        const current = obj.sortOrder ?? -1;
+        if (current !== index) {
+          updateObjective.mutate({
+            id: obj.id,
+            threadId,
+            body: { sortOrder: index },
+          });
+        }
+      });
+    },
+    [threadId, queryClient, updateObjective, vm.objectives]
+  );
 
   const handleUpdateObjectiveLabel = useCallback(
     (objectiveId: string, label: string) => {
@@ -445,6 +491,8 @@ export default function ThreadDetailScreen() {
               onBatchArchiveCompleted={handleBatchArchiveCompleted}
               onOpenArchived={handleOpenArchived}
               onUpdateLabel={handleUpdateObjectiveLabel}
+              onUpdateTarget={handleUpdateObjectiveTarget}
+              onReorder={handleReorderObjectives}
               isMutating={isMutating}
               showAddForm={showObjectiveAddForm}
             />

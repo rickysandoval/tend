@@ -25,6 +25,12 @@ interface FocusItemProps {
   onDelete: (objective: Objective) => void;
   /** When provided, objective sheet shows inline label edit (thread-detail-style); no separate Edit flow */
   onUpdateLabel?: (objectiveId: string, newLabel: string) => void;
+  /** When provided, objective sheet shows optional target field and save via PATCH */
+  onUpdateTarget?: (objectiveId: string, newTarget: string) => void;
+  /** When provided, show drag handle and call on press in/out for reorder. */
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
+  isDragging?: boolean;
   disabled?: boolean;
 }
 
@@ -35,6 +41,10 @@ export function FocusItem({
   onArchive,
   onDelete,
   onUpdateLabel,
+  onUpdateTarget,
+  onDragStart,
+  onDragEnd,
+  isDragging,
   disabled,
 }: FocusItemProps) {
   const isOpen = focus.status === "open";
@@ -79,10 +89,33 @@ export function FocusItem({
   return (
     <>
       <View
-        style={[styles.card, isCompleted && styles.cardCompleted]}
+        style={[
+          styles.card,
+          isCompleted && styles.cardCompleted,
+          isDragging && styles.cardDragging,
+        ]}
         dataSet={{ component: "FocusItem", objective: focus.label }}
         {...webHoverProps}
       >
+        {onDragStart != null && onDragEnd != null ? (
+          <Pressable
+            style={styles.dragHandle}
+            onPressIn={(e) => {
+              e.stopPropagation();
+              onDragStart();
+            }}
+            onPressOut={(e) => {
+              e.stopPropagation();
+              onDragEnd();
+            }}
+            disabled={disabled}
+            hitSlop={{ left: 4, right: 12, top: 14, bottom: 14 }}
+            accessibilityLabel="Drag to reorder"
+            accessibilityRole="button"
+          >
+            <FontAwesome name="bars" size={14} color={Colors.light.textMuted} />
+          </Pressable>
+        ) : null}
         <Pressable
           style={({ pressed }) => [
             styles.contentRow,
@@ -116,6 +149,11 @@ export function FocusItem({
             >
               {focus.label}
             </Text>
+            {focus.target && focus.target.trim() ? (
+              <Text style={styles.target} numberOfLines={1}>
+                {focus.target.trim()}
+              </Text>
+            ) : null}
           </View>
         </Pressable>
 
@@ -161,6 +199,7 @@ export function FocusItem({
           onDelete(focus);
         }}
         onUpdateLabel={onUpdateLabel ? (newLabel) => onUpdateLabel(focus.id, newLabel) : undefined}
+        onUpdateTarget={onUpdateTarget ? (newTarget) => onUpdateTarget(focus.id, newTarget) : undefined}
       />
     </>
   );
@@ -183,6 +222,17 @@ const styles = StyleSheet.create({
   cardCompleted: {
     backgroundColor: Colors.light.surfaceRaised,
     borderColor: Colors.light.borderLight,
+  },
+  cardDragging: {
+    opacity: 0.85,
+  },
+  dragHandle: {
+    minWidth: 44,
+    paddingVertical: Spacing.sm,
+    paddingRight: Spacing.xs,
+    paddingLeft: 0,
+    justifyContent: "center",
+    alignItems: "center",
   },
   cardPressed: {
     opacity: 0.7,
@@ -214,6 +264,11 @@ const styles = StyleSheet.create({
   labelCompleted: {
     color: Colors.light.textSecondary,
     textDecorationLine: "line-through",
+  },
+  target: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    marginTop: 2,
   },
   webEditButton: {
     padding: Spacing.xs,
