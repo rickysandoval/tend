@@ -1,29 +1,34 @@
 /**
  * Persist objectives screen filter (excluded thread IDs) across app restarts.
  * Same pattern as chart filter: excluded list stored; included = not in list.
+ * Web: localStorage. Native (Android/iOS): AsyncStorage (SecureStore on Android
+ * was unreliable for this use case and is not needed for non-sensitive prefs).
  */
 
 import { Platform } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const STORAGE_KEY = "tldr:objectivesFilterExcluded";
+
+function parseStored(raw: string | null): string[] {
+  if (raw == null) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) && parsed.every((x) => typeof x === "string")
+      ? parsed
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export async function getObjectivesFilterExcluded(): Promise<string[]> {
   try {
     if (Platform.OS === "web" && typeof localStorage !== "undefined") {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw == null) return [];
-      const parsed = JSON.parse(raw) as unknown;
-      return Array.isArray(parsed) && parsed.every((x) => typeof x === "string")
-        ? parsed
-        : [];
+      return parseStored(localStorage.getItem(STORAGE_KEY));
     }
-    const value = await SecureStore.getItemAsync(STORAGE_KEY);
-    if (value == null) return [];
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed) && parsed.every((x) => typeof x === "string")
-      ? parsed
-      : [];
+    const value = await AsyncStorage.getItem(STORAGE_KEY);
+    return parseStored(value);
   } catch {
     return [];
   }
@@ -36,7 +41,7 @@ export async function setObjectivesFilterExcluded(threadIds: string[]): Promise<
       localStorage.setItem(STORAGE_KEY, value);
       return;
     }
-    await SecureStore.setItemAsync(STORAGE_KEY, value);
+    await AsyncStorage.setItem(STORAGE_KEY, value);
   } catch {
     // Ignore persistence errors
   }
