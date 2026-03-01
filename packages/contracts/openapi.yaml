@@ -5,20 +5,32 @@ info:
   description: |
     MVP contract scaffold for threads, objectives, touchpoints, and lifecycle transitions.
 servers:
+  - url: /
+    description: API base (use env or gateway to resolve)
   - url: http://localhost:3001
     description: Local development server
 tags:
   - name: Threads
+    description: Thread (project/area of focus) CRUD and state transitions
   - name: Objectives
+    description: Objectives within threads
   - name: Touchpoints
+    description: Touch / activity log entries
   - name: Calendar
+    description: Google Calendar integration
   - name: LifeAreas
+    description: Life area taxonomy
   - name: Feedback
+    description: User feedback submission
   - name: Fitbit
+    description: Fitbit OAuth and workout sync
+security:
+  - bearerAuth: []
 
 paths:
   /threads:
     get:
+      operationId: listThreads
       tags: [Threads]
       summary: List threads for current user
       parameters:
@@ -70,6 +82,7 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
     post:
+      operationId: createThread
       tags: [Threads]
       summary: Create thread
       requestBody:
@@ -94,6 +107,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ThreadId'
     get:
+      operationId: getThread
       tags: [Threads]
       summary: Get thread by id
       responses:
@@ -108,6 +122,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     patch:
+      operationId: updateThread
       tags: [Threads]
       summary: Update thread fields
       requestBody:
@@ -130,6 +145,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     delete:
+      operationId: deleteThread
       tags: [Threads]
       summary: Delete thread
       responses:
@@ -144,6 +160,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ThreadId'
     post:
+      operationId: transitionThread
       tags: [Threads]
       summary: Transition thread state
       requestBody:
@@ -182,6 +199,7 @@ paths:
 
   /objectives:
     get:
+      operationId: listObjectives
       tags: [Objectives]
       summary: List objectives for current user
       parameters:
@@ -220,6 +238,7 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
     post:
+      operationId: createObjective
       tags: [Objectives]
       summary: Create objective
       requestBody:
@@ -244,6 +263,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/ObjectiveId'
     get:
+      operationId: getObjective
       tags: [Objectives]
       summary: Get objective by id
       responses:
@@ -258,6 +278,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     patch:
+      operationId: updateObjective
       tags: [Objectives]
       summary: Update objective fields
       requestBody:
@@ -280,6 +301,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     delete:
+      operationId: deleteObjective
       tags: [Objectives]
       summary: Delete objective
       responses:
@@ -292,6 +314,7 @@ paths:
 
   /touchpoints:
     get:
+      operationId: listTouchpoints
       tags: [Touchpoints]
       summary: List touchpoints for current user
       parameters:
@@ -343,6 +366,7 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
     post:
+      operationId: createTouchpoint
       tags: [Touchpoints]
       summary: Create touchpoint
       requestBody:
@@ -365,6 +389,7 @@ paths:
 
   /calendar/consent-url:
     get:
+      operationId: getCalendarConsentUrl
       tags: [Calendar]
       summary: Get Google OAuth consent URL for calendar access
       description: |
@@ -388,6 +413,7 @@ paths:
 
   /calendar/callback:
     post:
+      operationId: postCalendarCallback
       tags: [Calendar]
       summary: Exchange Google OAuth authorization code for tokens
       requestBody:
@@ -410,6 +436,7 @@ paths:
 
   /calendar/status:
     get:
+      operationId: getCalendarStatus
       tags: [Calendar]
       summary: Get calendar connection status for current user
       responses:
@@ -424,6 +451,7 @@ paths:
 
   /calendar/disconnect:
     post:
+      operationId: postCalendarDisconnect
       tags: [Calendar]
       summary: Disconnect Google Calendar integration
       responses:
@@ -438,6 +466,7 @@ paths:
 
   /calendar/events:
     get:
+      operationId: getCalendarEvents
       tags: [Calendar]
       summary: Get upcoming calendar events (next 7 days)
       description: |
@@ -469,6 +498,7 @@ paths:
 
   /life-areas:
     get:
+      operationId: listLifeAreas
       tags: [LifeAreas]
       summary: List life areas for current user
       parameters:
@@ -510,6 +540,7 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
     post:
+      operationId: createLifeArea
       tags: [LifeAreas]
       summary: Create life area (idempotent by name)
       description: |
@@ -544,6 +575,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/LifeAreaId'
     get:
+      operationId: getLifeArea
       tags: [LifeAreas]
       summary: Get life area by id
       responses:
@@ -558,6 +590,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     patch:
+      operationId: updateLifeArea
       tags: [LifeAreas]
       summary: Update life area (name and/or color)
       description: Updates only the provided fields. Same validation as create for name and color.
@@ -580,11 +613,24 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+    delete:
+      operationId: deleteLifeArea
+      tags: [LifeAreas]
+      summary: Delete life area
+      description: Deletes the life area. Threads that referenced it will have lifeAreaId set to null (uncategorized). Dev-only use e.g. reset for onboarding.
+      responses:
+        '204':
+          description: Life area deleted
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
   /touchpoints/{touchpointId}:
     parameters:
       - $ref: '#/components/parameters/TouchpointId'
     get:
+      operationId: getTouchpoint
       tags: [Touchpoints]
       summary: Get touchpoint by id
       responses:
@@ -599,6 +645,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     patch:
+      operationId: updateTouchpoint
       tags: [Touchpoints]
       summary: Update touchpoint (note and/or timestamp only)
       requestBody:
@@ -621,6 +668,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
     delete:
+      operationId: deleteTouchpoint
       tags: [Touchpoints]
       summary: Delete touchpoint
       description: Removes the touchpoint. The parent thread's lastTouchedAt is recomputed from remaining touchpoints (or cleared if none).
@@ -634,6 +682,7 @@ paths:
 
   /feedback:
     post:
+      operationId: submitFeedback
       tags: [Feedback]
       summary: Submit user feedback
       description: |
@@ -659,6 +708,7 @@ paths:
 
   /fitbit/consent-url:
     get:
+      operationId: getFitbitConsentUrl
       tags: [Fitbit]
       summary: Get Fitbit OAuth consent URL
       description: Returns the URL to redirect the user to for Fitbit authorization.
@@ -683,6 +733,7 @@ paths:
 
   /fitbit/callback:
     post:
+      operationId: postFitbitCallback
       tags: [Fitbit]
       summary: Exchange Fitbit auth code for tokens
       description: Mobile app sends the authorization code received from the Fitbit OAuth redirect.
@@ -718,6 +769,7 @@ paths:
 
   /fitbit/status:
     get:
+      operationId: getFitbitStatus
       tags: [Fitbit]
       summary: Get Fitbit connection status
       responses:
@@ -732,6 +784,7 @@ paths:
 
   /fitbit/disconnect:
     post:
+      operationId: postFitbitDisconnect
       tags: [Fitbit]
       summary: Disconnect Fitbit
       description: Removes Fitbit tokens and integration config. Existing touchpoints are preserved.
@@ -750,6 +803,7 @@ paths:
 
   /fitbit/integration:
     get:
+      operationId: getFitbitIntegration
       tags: [Fitbit]
       summary: Get Fitbit integration config
       description: Returns the current target thread and last sync time.
@@ -765,6 +819,7 @@ paths:
         '404':
           description: Fitbit not connected
     put:
+      operationId: putFitbitIntegration
       tags: [Fitbit]
       summary: Set Fitbit integration target thread
       requestBody:
@@ -793,6 +848,7 @@ paths:
 
   /fitbit/sync:
     post:
+      operationId: postFitbitSync
       tags: [Fitbit]
       summary: Trigger Fitbit workout sync
       description: Fetches recent workouts from Fitbit and imports as touchpoints.
@@ -813,6 +869,12 @@ paths:
           description: Fitbit API unreachable
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase JWT (Authorization Bearer token)
   parameters:
     ThreadId:
       in: path
