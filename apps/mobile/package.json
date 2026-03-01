@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "main": "./index.js",
   "scripts": {
+    "icon:generate": "node scripts/generate-icons.mjs",
     "dev": "expo start",
     "dev:auth": "EXPO_PUBLIC_USE_SUPABASE_AUTH=true expo start --clear",
     "dev:android": "expo start --android",
@@ -41,6 +42,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
+    "sharp": "^0.33.5",
     "typescript": "~5.9.3",
     "vitest": "^4.0.18"
   }
