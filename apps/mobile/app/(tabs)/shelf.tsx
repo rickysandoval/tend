@@ -7,6 +7,7 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useShelfThreadsByLifeArea } from "@/hooks/use-life-areas";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
+import { setFirstTouchRecorded } from "@/lib/onboarding-storage";
 import { ShelfLifeAreaSection } from "@/components/ShelfLifeAreaSection";
 import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
@@ -44,7 +45,12 @@ export default function ShelfScreen() {
           note: payload.note,
           source: "manual",
         },
-        { onSuccess: () => setLogSheetThreadId(null) }
+        {
+          onSuccess: () => {
+            setLogSheetThreadId(null);
+            setFirstTouchRecorded();
+          },
+        }
       );
     },
     [createTouchpoint]

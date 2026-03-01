@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Platform,
   Alert,
 } from "react-native";
-import { useLocalSearchParams, Stack } from "expo-router";
+import { useLocalSearchParams, Stack, useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
@@ -35,6 +35,13 @@ import { ArchivedObjectivesSheet } from "@/components/ArchivedObjectivesSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
 import type { ThreadState, ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
+import {
+  getFirstRunThreadHintDismissed,
+  setFirstRunThreadHintDismissed,
+  getFirstTouchRecorded,
+  setFirstTouchRecorded,
+  setFirstRunTourDismissed,
+} from "@/lib/onboarding-storage";
 
 const STATE_BADGE_COLORS: Record<ThreadState, string> = {
   active: Colors.light.statusActive,
@@ -55,9 +62,11 @@ const STATE_BADGE_COLORS: Record<ThreadState, string> = {
  * button in the header, which opens a bottom sheet.
  */
 export default function ThreadDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, firstRun } = useLocalSearchParams<{ id: string; firstRun?: string }>();
   const threadId = id ?? "";
   const vm = useThreadDetail(threadId);
+  const router = useRouter();
+  const showFirstRunOverlay = firstRun === "1";
 
   const queryClient = useQueryClient();
   const createObjective = useCreateObjective();
@@ -79,6 +88,22 @@ export default function ThreadDetailScreen() {
   // Edit touchpoint sheet state; Log touch sheet uses same component with touchpoint=null
   const [editingTouchpoint, setEditingTouchpoint] = useState<Touchpoint | null>(null);
   const [logSheetVisible, setLogSheetVisible] = useState(false);
+
+  // First-run thread hint (P24-T02): show once until dismissed or first touch recorded
+  const [threadHintDismissed, setThreadHintDismissed] = useState<boolean | null>(null);
+  const [firstTouchRecorded, setFirstTouchRecordedState] = useState<boolean>(false);
+  useEffect(() => {
+    Promise.all([getFirstRunThreadHintDismissed(), getFirstTouchRecorded()]).then(
+      ([dismissed, recorded]) => {
+        setThreadHintDismissed(dismissed);
+        setFirstTouchRecordedState(recorded);
+      }
+    );
+  }, []);
+  const handleDismissThreadHint = useCallback(() => {
+    setFirstRunThreadHintDismissed();
+    setThreadHintDismissed(true);
+  }, []);
 
   // Objectives: add form hidden by default; archived sheet
   const [showObjectiveAddForm, setShowObjectiveAddForm] = useState(false);
@@ -236,13 +261,35 @@ export default function ThreadDetailScreen() {
     setShowArchivedSheet(true);
   }, []);
 
+  const handleFirstRunComplete = useCallback(() => {
+    setFirstTouchRecorded();
+    setFirstTouchRecordedState(true);
+    setFirstRunTourDismissed();
+    router.replace("/(tabs)");
+  }, [router]);
+
+  const handleFirstRunSkip = useCallback(async () => {
+    await setFirstRunThreadHintDismissed();
+    await setFirstRunTourDismissed();
+    router.replace("/(tabs)");
+  }, [router]);
+
   const handleQuickTouch = useCallback(() => {
-    createTouchpoint.mutate({
-      threadId,
-      timestamp: new Date().toISOString(),
-      source: "mva",
-    });
-  }, [threadId, createTouchpoint]);
+    createTouchpoint.mutate(
+      {
+        threadId,
+        timestamp: new Date().toISOString(),
+        source: "mva",
+      },
+      {
+        onSuccess: () => {
+          setFirstTouchRecorded();
+          setFirstTouchRecordedState(true);
+          if (showFirstRunOverlay) handleFirstRunComplete();
+        },
+      }
+    );
+  }, [threadId, createTouchpoint, showFirstRunOverlay, handleFirstRunComplete]);
 
   const handleLogTouchCreate = useCallback(
     (payload: { timestamp: string; note?: string }) => {
@@ -253,10 +300,17 @@ export default function ThreadDetailScreen() {
           note: payload.note,
           source: "manual",
         },
-        { onSuccess: () => setLogSheetVisible(false) }
+        {
+          onSuccess: () => {
+            setLogSheetVisible(false);
+            setFirstTouchRecorded();
+            setFirstTouchRecordedState(true);
+            if (showFirstRunOverlay) handleFirstRunComplete();
+          },
+        }
       );
     },
-    [threadId, createTouchpoint]
+    [threadId, createTouchpoint, showFirstRunOverlay, handleFirstRunComplete]
   );
 
   if (vm.isLoading) {
@@ -381,7 +435,10 @@ export default function ThreadDetailScreen() {
       >
         <ScrollView
           style={styles.container}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            showFirstRunOverlay && styles.contentWithFirstRunOverlay,
+          ]}
           keyboardShouldPersistTaps="handled"
         >
         {/* Mutation error banner */}
@@ -477,7 +534,7 @@ export default function ThreadDetailScreen() {
             LAYER 2: PRIMARY ZONE
             Quick touch (one tap) + Log (opens sheet with date/time/note)
             ════════════════════════════════════════════ */}
-        <View style={styles.primaryZone}>
+        <View style={[styles.primaryZone, showFirstRunOverlay && styles.primaryZoneHighlight]}>
           <View style={styles.primaryActions}>
             <Pressable
               style={[styles.logBtn, isTouchpointMutating && styles.primaryBtnDisabled]}
@@ -498,6 +555,32 @@ export default function ThreadDetailScreen() {
               <Text style={styles.quickTouchBtnText}>Quick touch</Text>
             </Pressable>
           </View>
+          {!showFirstRunOverlay && threadHintDismissed === false && !firstTouchRecorded ? (
+            <View style={styles.threadHint}>
+              <Text style={styles.threadHintText}>
+                Quick touch = right now. Log = add a note. Either one counts.
+              </Text>
+              <View style={styles.threadHintRow}>
+                <Pressable
+                  onPress={handleDismissThreadHint}
+                  style={styles.threadHintGotIt}
+                  accessibilityRole="button"
+                  accessibilityLabel="Got it"
+                >
+                  <Text style={styles.threadHintGotItText}>Got it</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleDismissThreadHint}
+                  style={styles.threadHintClose}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss"
+                >
+                  <FontAwesome name="times" size={14} color={Colors.light.textSecondary} />
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
         </View>
 
         {/* ════════════════════════════════════════════
@@ -553,6 +636,27 @@ export default function ThreadDetailScreen() {
 
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* First-run tutorial overlay — dims screen, banner reads as walkthrough, primary zone highlighted */}
+      {showFirstRunOverlay ? (
+        <View style={styles.firstRunOverlay} pointerEvents="box-none">
+          <View style={styles.firstRunOverlayBackdrop} pointerEvents="none" />
+          <View style={styles.firstRunOverlayBanner} pointerEvents="auto">
+            <Text style={styles.firstRunOverlayLabel}>Tutorial</Text>
+            <Text style={styles.firstRunOverlayText}>
+              Add your first touch — tap Quick touch or Log below. Then you'll see it on your homepage.
+            </Text>
+            <Pressable
+              onPress={handleFirstRunSkip}
+              style={styles.firstRunOverlaySkip}
+              accessibilityRole="button"
+              accessibilityLabel="Skip"
+            >
+              <Text style={styles.firstRunOverlaySkipText}>Skip</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </>
   );
 }
@@ -578,6 +682,73 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: Spacing.screenBottomPadding,
+  },
+  contentWithFirstRunOverlay: {
+    paddingTop: 140,
+  },
+
+  // ─── First-run overlay (tutorial on top of page) ─────
+  firstRunOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+  },
+  firstRunOverlayBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  firstRunOverlayBanner: {
+    backgroundColor: Colors.light.surface,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.light.tint,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+    paddingHorizontal: Spacing.screenPadding,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.md,
+    marginHorizontal: Spacing.screenPadding,
+    marginTop: Spacing.md,
+    borderRadius: Spacing.cardRadius,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  firstRunOverlayLabel: {
+    ...Typography.metadata,
+    color: Colors.light.tint,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    marginBottom: Spacing.xs,
+  },
+  firstRunOverlayText: {
+    ...Typography.body,
+    color: Colors.light.textSecondary,
+    marginBottom: Spacing.sm,
+  },
+  firstRunOverlaySkip: {
+    alignSelf: "flex-start",
+    paddingVertical: Spacing.xs,
+  },
+  firstRunOverlaySkipText: {
+    ...Typography.bodyEmphasis,
+    color: Colors.light.tint,
+  },
+
+  // Highlight around Log / Quick touch when first-run overlay is shown
+  primaryZoneHighlight: {
+    borderWidth: 2,
+    borderColor: Colors.light.tint,
+    borderRadius: Spacing.cardRadius,
+    shadowColor: Colors.light.tint,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 6,
   },
 
   // ─── Hero Zone ──────────────────────────────────────
@@ -665,6 +836,34 @@ const styles = StyleSheet.create({
   },
   primaryBtnDisabled: {
     opacity: 0.5,
+  },
+  threadHint: {
+    marginTop: Spacing.md,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.light.borderLight,
+  },
+  threadHintText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    marginBottom: Spacing.sm,
+  },
+  threadHintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  threadHintGotIt: {
+    paddingVertical: Spacing.xs,
+    paddingRight: Spacing.sm,
+  },
+  threadHintGotItText: {
+    ...Typography.bodyEmphasis,
+    color: Colors.light.tint,
+    fontSize: 14,
+  },
+  threadHintClose: {
+    padding: Spacing.xs,
   },
 
   // ─── Depth Zone ────────────────────────────────────

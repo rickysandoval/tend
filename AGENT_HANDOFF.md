@@ -160,3 +160,33 @@ Resume work on ticket <TICKET_ID> using `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.
 
 ---
 
+## Handoff — 2026-03-01 (Light) — Phase 23 complete
+
+- **Tickets:** P23-T01 — done
+- **Summary:** First-run onboarding wizard (mobile only, no API/contract/DB changes). Trigger: Overview redirects to `/onboarding` when `allThreads.length === 0` after data loads. Three-step wizard: (1) Welcome — "No streaks. No guilt. Just pick up where you left off." + Get started + Skip setup; (2) Life Areas — 9 suggestion chips with palette colors (Work/ocean, Health/sage, Hobbies/amber, Learning/lavender, Creative/rose, Home/terra, Social/teal, Finance/forest, Self Care/plum) + custom area input; (3) Threads — suggestion chips per selected area + custom thread input per area. "Start tending" creates life areas then threads sequentially via `mutateAsync()` then navigates to `/(tabs)`. "Skip setup" link on steps 2 and 3. Also updated `.expo/types/router.d.ts` to include `/onboarding` typed route (auto-generated file; will be regenerated on next dev-server start).
+- **Files changed:** `apps/mobile/app/onboarding.tsx` (new), `apps/mobile/app/(tabs)/index.tsx` (onboarding redirect useEffect), `apps/mobile/app/_layout.tsx` (Stack.Screen for onboarding), `apps/mobile/.expo/types/router.d.ts` (typed route added), `TASKS.md`, `AGENT_HANDOFF.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
+- **Next:** Phase 23 complete. No further tickets; next work item when added to TASKS.md.
+
+---
+
+
+## Handoff — 2026-03-01 (Light) — Onboarding dev reset
+
+- **Ticket:** (untracked, dev-tooling follow-up to P23-T01)
+- **Summary:** Added "Reset for onboarding test" row to Settings > Development section. Tapping it shows a destructive confirmation alert; on confirm, fetches all threads (limit 200, all states) and deletes each via the existing DELETE /threads/:id API, invalidates the thread list query cache, then navigates to Overview — which fires the zero-threads redirect to /onboarding.
+- **Files changed:** `apps/mobile/app/settings.tsx`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
+- **Next:** No pending tickets. Test the full onboarding flow: Settings → Development → "Reset for onboarding test" → Overview → onboarding wizard.
+
+---
+
+## Handoff — 2026-03-01 (Light) — Phase 24 complete
+
+- **Tickets:** P24-T01 — done; P24-T02 — done
+- **Summary:** First-run tour (mobile only): (1) Overview nudge: after onboarding, when first-run tour not dismissed, show a compact card below "Your Continuity" with copy "Your threads are here. Tap one to add your first touch — that's how you pick up where you left off." Dismiss via "I'll explore" or X; persisted in onboarding-storage. (2) Thread Detail hint: when user has not dismissed the hint and has not recorded any touch, show hint near Quick touch/Log: "Quick touch = right now. Log = add a note. Either one counts." Dismiss via "Got it" or X. Once user adds any touch (Thread Detail or Shelf) or dismisses, hint never shows again. Storage: firstRunTourDismissed, firstRunThreadHintDismissed, firstTouchRecorded; setFirstTouchRecorded() called on successful create from Thread Detail (Quick/Log) and Shelf (Quick/Log). Reset for onboarding test now clears first-run tour state so testers see the nudge again.
+- **Files changed:** `apps/mobile/lib/onboarding-storage.ts`, `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/app/thread/[id].tsx`, `apps/mobile/app/settings.tsx`, `apps/mobile/app/(tabs)/shelf.tsx`, `apps/mobile/components/ShelfThreadCard.tsx`, `TASKS.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck`, `pnpm --filter @tldr/mobile test` — pass
+- **Next:** Phase 24 complete. No further tickets in phase.
+
+---

@@ -210,4 +210,37 @@ export async function lifeAreaRoutes(app: FastifyInstance): Promise<void> {
 
     return reply.status(200).send({ data: mapLifeArea(updated as LifeAreaRow) });
   });
+
+  // ── Delete life area ───────────────────────
+  app.delete<{ Params: { lifeAreaId: string } }>(
+    "/life-areas/:lifeAreaId",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { lifeAreaId } = request.params;
+
+      const { data: existing, error: fetchError } = await supabaseAdmin
+        .from("life_areas")
+        .select("id")
+        .eq("id", lifeAreaId)
+        .eq("user_id", userId)
+        .single();
+
+      if (fetchError || !existing) {
+        return reply.status(404).send(notFound("Life area"));
+      }
+
+      const { error: deleteError } = await supabaseAdmin
+        .from("life_areas")
+        .delete()
+        .eq("id", lifeAreaId)
+        .eq("user_id", userId);
+
+      if (deleteError) {
+        return handleDbError(deleteError, reply);
+      }
+
+      return reply.status(204).send();
+    }
+  );
 }

@@ -315,6 +315,51 @@ describe("life-areas endpoints", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  it("rejects unauthenticated DELETE /life-areas/:id", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "ToDelete" },
+    });
+    const id = createRes.json().data.id;
+    const res = await app.inject({ method: "DELETE", url: `/life-areas/${id}` });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("DELETE returns 204 and removes life area", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/life-areas",
+      headers: authHeader,
+      payload: { name: "ToDelete" },
+    });
+    const id = createRes.json().data.id;
+
+    const delRes = await app.inject({
+      method: "DELETE",
+      url: `/life-areas/${id}`,
+      headers: authHeader,
+    });
+    expect(delRes.statusCode).toBe(204);
+
+    const getRes = await app.inject({
+      method: "GET",
+      url: `/life-areas/${id}`,
+      headers: authHeader,
+    });
+    expect(getRes.statusCode).toBe(404);
+  });
+
+  it("DELETE returns 404 for non-existent id", async () => {
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/life-areas/00000000-0000-0000-0000-000000000000",
+      headers: authHeader,
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
   // ── THREAD INTEGRATION ─────────────────
   it("creates a thread with lifeAreaId", async () => {
     // Create area

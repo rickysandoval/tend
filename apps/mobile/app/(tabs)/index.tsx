@@ -32,6 +32,7 @@ import {
   getChartFilterExcluded,
   setChartFilterExcluded,
 } from "@/lib/chart-filter-storage";
+import { getOnboardingCompleted } from "@/lib/onboarding-storage";
 
 /**
  * Overview screen — active threads at a glance.
@@ -55,6 +56,20 @@ export default function OverviewScreen() {
   const { config: vizConfig } = useActivityConfig();
   const recentTouchpointsQuery = useRecentTouchpoints(vizConfig.cutoffDays);
   const calendarQuery = useCalendarEvents();
+
+  // Has the user completed or skipped onboarding? (null = not yet loaded from storage)
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
+  useEffect(() => {
+    getOnboardingCompleted().then(setOnboardingCompleted);
+  }, []);
+
+  // First-run: redirect to onboarding only when zero threads and onboarding not yet completed
+  useEffect(() => {
+    if (onboardingCompleted === null) return; // wait for storage
+    if (!isLoading && !isError && allThreads.length === 0 && !onboardingCompleted) {
+      router.replace("/onboarding");
+    }
+  }, [isLoading, isError, allThreads.length, onboardingCompleted, router]);
 
   // Chart filter: excluded life area keys (id ?? name). Persisted; only keys for current areas are applied.
   const [excludedFromChartIds, setExcludedFromChartIds] = useState<Set<string>>(new Set());

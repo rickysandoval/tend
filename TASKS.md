@@ -458,6 +458,61 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 - P22-T01 (tab, route, range, empty) → P22-T02 (timeline, data, tap, notes) → P22-T03 (objectives block). T01 and T02 deliver the core "what did I do" experience; T03 is optional enhancement.
 
+## Phase 23 - First-Run Onboarding Wizard
+
+**Scope:** Guided setup wizard shown on first launch (zero threads). Welcome screen sets philosophy tone; life-area + thread selection wizard lets users populate the app with suggestions in one flow. Mobile-only, no API/contract/DB changes.
+
+### P23-T01 - Onboarding wizard: welcome, life areas, threads
+
+- Status: `done`
+- Tags: `apps/mobile`, `onboarding`, `ui`
+- Depends on: none
+- Deliverables:
+  - **Trigger:** Overview screen redirects to `/onboarding` when `allThreads.length === 0` after data loads (zero-threads check, no AsyncStorage flag needed). Existing users with threads are unaffected.
+  - **Welcome step:** Full-screen. App name ("Tend"), philosophy tagline ("No streaks. No guilt. Just pick up where you left off."), "Get started" button, "Skip setup" link.
+  - **Life areas step:** Multi-select chips for 9 curated suggestions (Work/ocean, Health/sage, Hobbies/amber, Learning/lavender, Creative/rose, Home/terra, Social/teal, Finance/forest, Self Care/plum); custom area text input; "Next" button; "Skip setup" link.
+  - **Threads step:** For each selected area, suggestion chips + custom thread input per area. "Start tending" creates all life areas + threads sequentially via `mutateAsync()`, then navigates to tabs. "Skip setup" link.
+  - **Route:** `app/onboarding.tsx` registered in `_layout.tsx` Stack with `headerShown: false`.
+  - **.expo/types/router.d.ts** updated to include `/onboarding` route (auto-generated file; updated manually so typecheck passes before next dev-server start).
+- Acceptance criteria:
+  - Zero-thread user: Overview redirects to `/onboarding`; wizard completes and creates selected content; landing on Overview shows populated data.
+  - Existing user with threads: no redirect; Overview loads normally.
+  - "Skip setup" on any step (2 or 3) navigates directly to tabs with nothing created.
+  - `pnpm --filter @tldr/mobile typecheck` and `pnpm --filter @tldr/mobile test` pass.
+
+## Phase 24 - First-Run Tour (See Your Space + One Touch)
+
+**Scope:** Optional post-onboarding flow: one-time nudge on Overview ("tap a thread to add your first touch") and one-time hint on Thread Detail (Quick touch vs Log). Both skippable; no mandatory steps. Mobile-only; reuse existing onboarding/first-run storage pattern.
+
+### P24-T01 - First-run Overview nudge (one-time, skippable)
+
+- Status: `done`
+- Tags: `apps/mobile`, `onboarding`, `ui`
+- Depends on: P23-T01
+- Deliverables:
+  - After wizard completion (or "Skip setup"), user lands on Overview. If "first-run tour" not yet completed/dismissed, show a compact card or banner above or below "Your Continuity" with copy such as: "Your threads are here. Tap one to add your first touch — that's how you pick up where you left off." Include a dismiss control ("I'll explore" or X); one tap dismisses and never shows again.
+  - Persist "first-run tour dismissed" (or equivalent) in the same storage layer as onboarding (e.g. `onboarding-storage` or a dedicated first-run key). Nudge must not show again after dismiss.
+  - No forced navigation; tapping a thread is the user's choice (e.g. they tap a What's Next chip or See All Threads and then a thread). Nudge is informational + invitation only.
+- Acceptance criteria:
+  - First time on Overview after onboarding, the nudge is visible. After dismiss, it never reappears. User can still use Overview normally (tap threads, FAB, etc.).
+  - Storage key is persisted and read on Overview mount; nudge visibility depends on it. Reset-for-onboarding (or equivalent) may clear this flag so testers see the nudge again (optional; document in handoff if implemented).
+
+### P24-T02 - First-run Thread Detail hint (Quick touch / Log, one-time)
+
+- Status: `done`
+- Tags: `apps/mobile`, `onboarding`, `ui`
+- Depends on: P24-T01
+- Deliverables:
+  - When user opens Thread Detail, if they have not yet dismissed the hint and have not yet added any touch (anywhere), show a short one-time hint near the Quick touch / Log controls: e.g. "Quick touch = right now. Log = add a note. Either one counts." Dismissible (X or "Got it"); once dismissed or once the user adds any touch (any thread), never show again.
+  - Reuse or extend first-run storage: e.g. "firstRunThreadHintDismissed" and/or "firstTouchRecorded" so the hint shows only once per user/device.
+- Acceptance criteria:
+  - First time on Thread Detail (and no touch recorded yet), hint is visible. After user adds a touch anywhere, or dismisses the hint, it never reappears on any Thread Detail.
+  - Copy is calm and minimal; no progress or "step 2 of 2" language. `pnpm --filter @tldr/mobile typecheck` passes.
+
+**Phase 24 – Execution order**
+
+- P24-T01 (Overview nudge + storage) then P24-T02 (Thread Detail hint + storage). T01 delivers the "see your space" moment; T02 delivers the "one touch" explanation in context.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

@@ -1254,3 +1254,47 @@ Users want a place that answers "What did I do this week/month?" or "What have I
 ### Open Questions
 
 - **Objectives in range:** If GET /objectives does not support filtering by `completedAt` in a range, either (1) fetch all objectives and filter client-side for the period, or (2) ship the tab without the objectives block and add it in a follow-up when API or client logic is ready.
+
+---
+
+## First-Run Tour: See Your Space + One Touch
+
+> Added: 2026-03-01
+
+After the onboarding wizard (life areas + threads), users land on Overview with content but no habit yet. This addendum defines a short, optional post-wizard flow that orients them and introduces the core action — adding a touch — without a mandatory tutorial.
+
+### Problem
+
+- The wizard creates life areas and threads, then drops the user on Overview. They may not know that "touching" a thread is the primary way to reconnect.
+- Thread Detail (Quick touch, Log) is the main interaction surface; new users have never seen it in context.
+- A full product tour would conflict with the app's calm, low-pressure philosophy. We need a single, skippable moment that teaches the one thing that matters: tap a thread, add a touch.
+
+### Solution
+
+- **Overview (first time after wizard):** Show a one-time nudge — a compact card or banner — that says, in effect: "Your threads are here. Tap one to add your first touch; that's how you pick up where you left off." Include a clear way to dismiss ("I'll explore" or X). No forced navigation.
+- **Thread Detail (first time only):** When a user opens Thread Detail and has not yet added a touch (or dismissed the hint), show a short hint near Quick touch / Log: "Quick touch = right now. Log = add a note. Either one counts." Dismissible; never shown again after first touch or dismiss.
+- **Persistence:** Use a "first-run tour" flag (e.g. stored alongside onboarding completion) so the Overview nudge and Thread Detail hint each show at most once per user/device. No progress bars, no "Complete to continue."
+
+### User Stories
+
+- As a new user, I want to see where my threads live and be gently invited to add one touch so I understand the main way to reconnect.
+- As a new user, I want to skip the nudge and explore on my own without being prompted again.
+- As a new user, when I open a thread for the first time, I want a brief explanation of Quick touch vs Log so I know what to tap.
+
+### UX Requirements
+
+- **Calm language only.** No "Complete this step," no progress indicators, no guilt if they skip.
+- **Overview nudge:** Single, skippable card or banner. Copy must emphasize "tap a thread" and "add a touch" / "pick up where you left off." Dismissal must be one tap (no multi-step "Are you sure?").
+- **Thread Detail hint:** One-time only. Visible only when the user has not yet added any touch (or has not dismissed the hint). Place near Quick touch / Log. Dismissible; also cleared when the user adds their first touch (any thread or this thread — product choice; recommend "this thread" or "any touch" for simplicity).
+- **Persistence:** Both nudge and hint are one-time. Store "first-run tour seen" / "first touch added" (or equivalent) so we never show them again after dismiss or first touch.
+
+### Non-Requirements
+
+- No multi-step mandatory tutorial.
+- No coach marks on every screen.
+- No "Complete to continue" or blocking UI.
+- No new routes; reuse Overview and Thread Detail.
+
+### Open Questions
+
+- **Scope of "first touch":** Does clearing the Thread Detail hint depend on "first touch on this thread" or "first touch anywhere"? Recommending "first touch anywhere" for simplicity so one touch anywhere dismisses the hint globally.

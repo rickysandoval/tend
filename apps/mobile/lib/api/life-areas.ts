@@ -43,3 +43,10 @@ export function updateLifeArea(
     body,
   });
 }
+
+/** DELETE /life-areas/:id — delete life area (threads that referenced it become uncategorized) */
+export function deleteLifeArea(id: string): Promise<void> {
+  return apiFetch<void>(`/life-areas/${id}`, {
+    method: "DELETE",
+  });
+}

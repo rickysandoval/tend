@@ -20,6 +20,7 @@ import { Spacing } from "@/constants/Spacing";
 import { formatLastTouched } from "@/lib/thread-helpers";
 import { useTransitionThread } from "@/hooks/use-threads";
 import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
+import { setFirstTouchRecorded } from "@/lib/onboarding-storage";
 import type { ResolvedLifeAreaColor } from "@/lib/life-areas";
 
 interface ShelfThreadCardProps {
@@ -60,6 +61,7 @@ export function ShelfThreadCard({
         source: "mva",
       },
       {
+        onSuccess: () => setFirstTouchRecorded(),
         onError: (error) => {
           onMutationError?.(error.message);
         },
