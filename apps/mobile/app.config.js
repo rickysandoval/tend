@@ -19,15 +19,21 @@ const config = {
   version: "1.0.0",
   orientation: "portrait",
   scheme: "tend",
+  icon: "./assets/icon.png",
   newArchEnabled: true,
   android: {
     edgeToEdgeEnabled: true,
     package: "com.rickysan.tend",
     softwareKeyboardLayoutMode: "resize",
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#ede3d4",
+    },
   },
   ios: {
     bundleIdentifier: "com.rickysan.tend",
     supportsTablet: true,
+    icon: "./assets/icon.png",
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
     },

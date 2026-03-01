@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Background: warm cream -->
+  <rect width="1024" height="1024" fill="#ede3d4"/>
+
+  <!--
+    T shape — 4 colors, proper T proportions.
+
+    Crossbar: x 162–862, y 170–310  (700 wide × 140 tall)
+    Stem:     x 437–587, y 310–854  (150 wide × 544 tall)
+
+    The center column (x 437–587) runs the full T height (y 170–854 = 684 tall),
+    split evenly between rose (top half) and teal (bottom half) at y=512.
+    The arms sit only at crossbar height — rose and teal both extend well below them.
+
+    Colors:
+      Left arm  → amber  #B08248  (LifeAreaColors[1])
+      Right arm → ocean  #4E7BA5  (LifeAreaColors[4])
+      Top column → rose  #B86B7A  (LifeAreaColors[3])
+      Bot column → teal  #3E8B8B  (LifeAreaColors[6])
+  -->
+
+  <!-- Left arm (amber) -->
+  <rect x="162" y="170" width="275" height="140" fill="#B08248"/>
+
+  <!-- Right arm (ocean) -->
+  <rect x="587" y="170" width="275" height="140" fill="#4E7BA5"/>
+
+  <!-- Top column: center crossbar + upper stem (rose) -->
+  <rect x="437" y="170" width="150" height="342" fill="#B86B7A"/>
+
+  <!-- Bottom column: lower stem (teal) -->
+  <rect x="437" y="512" width="150" height="342" fill="#3E8B8B"/>
+</svg>

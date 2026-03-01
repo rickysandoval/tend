@@ -211,6 +211,41 @@ export default function ReviewScreen() {
         <EmptyView title={emptyTitle} hint={emptyHint} />
       ) : null}
 
+      {hasTouchpoints && objectivesCompletedInRange.length > 0 ? (
+        <View style={styles.objectivesSection}>
+          <Text style={styles.objectivesSectionTitle}>
+            {range === "week"
+              ? "Objectives completed this week"
+              : "Objectives completed this month"}
+          </Text>
+          <View style={styles.objectiveList}>
+            {objectivesCompletedInRange.map((obj) => {
+              const info = threadMap.get(obj.threadId);
+              return (
+                <Pressable
+                  key={obj.id}
+                  style={({ pressed }) => [
+                    styles.objectiveRow,
+                    info && { borderLeftColor: info.color.accent },
+                    pressed && styles.threadRowPressed,
+                  ]}
+                  onPress={() => router.push(`/thread/${obj.threadId}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${obj.label}${info ? `, ${info.name}` : ""}`}
+                >
+                  <Text style={styles.objectiveLabel} numberOfLines={1}>
+                    {obj.label}
+                  </Text>
+                  <Text style={styles.objectiveThread} numberOfLines={1}>
+                    {info?.name ?? "Unknown thread"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
       {hasTouchpoints ? (
         <View style={styles.timeline}>
           {dayGroups.map((group) => {
@@ -289,42 +324,6 @@ export default function ReviewScreen() {
         </View>
       ) : null}
 
-      <View style={styles.objectivesSection}>
-        <Text style={styles.objectivesSectionTitle}>
-          {range === "week"
-            ? "Objectives completed this week"
-            : "Objectives completed this month"}
-        </Text>
-        {objectivesCompletedInRange.length === 0 ? (
-          <Text style={styles.objectivesEmpty}>
-            No objectives completed this {range}.
-          </Text>
-        ) : (
-          objectivesCompletedInRange.map((obj) => {
-            const info = threadMap.get(obj.threadId);
-            return (
-              <Pressable
-                key={obj.id}
-                style={({ pressed }) => [
-                  styles.objectiveRow,
-                  info && { borderLeftColor: info.color.accent },
-                  pressed && styles.threadRowPressed,
-                ]}
-                onPress={() => router.push(`/thread/${obj.threadId}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${obj.label}${info ? `, ${info.name}` : ""}`}
-              >
-                <Text style={styles.objectiveLabel} numberOfLines={1}>
-                  {obj.label}
-                </Text>
-                <Text style={styles.objectiveThread} numberOfLines={1}>
-                  {info?.name ?? "Unknown thread"}
-                </Text>
-              </Pressable>
-            );
-          })
-        )}
-      </View>
     </ScrollView>
     </View>
   );
@@ -382,29 +381,37 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   dayBlock: {
-    marginBottom: Spacing.lg,
+    backgroundColor: Colors.light.surface,
+    borderRadius: Spacing.cardRadius,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    marginBottom: Spacing.md,
+    overflow: "hidden",
   },
   dayHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: 0,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.borderLight,
   },
   dayLabel: {
-    ...Typography.sectionHeader,
+    ...Typography.bodyEmphasis,
     color: Colors.light.text,
   },
   threadList: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
     gap: Spacing.xs,
   },
   threadRow: {
     paddingVertical: Spacing.sm,
     paddingLeft: Spacing.sm,
-    paddingRight: Spacing.md,
+    paddingRight: 0,
     borderLeftWidth: 3,
     borderLeftColor: Colors.light.border,
-    marginBottom: Spacing.xs,
   },
   threadRowPressed: {
     opacity: 0.7,
@@ -419,14 +426,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   notesBlock: {
-    marginTop: Spacing.sm,
-    marginLeft: Spacing.sm,
-    paddingLeft: Spacing.sm,
-    borderLeftWidth: 1,
-    borderLeftColor: Colors.light.border,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.borderLight,
+    gap: Spacing.sm,
   },
   noteRow: {
-    marginBottom: Spacing.sm,
+    paddingTop: Spacing.sm,
   },
   noteThreadLabel: {
     ...Typography.caption,
@@ -439,27 +446,32 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
   },
   objectivesSection: {
-    marginTop: Spacing.xl,
-    paddingTop: Spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    backgroundColor: Colors.light.surface,
+    borderRadius: Spacing.cardRadius,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    marginBottom: Spacing.lg,
+    overflow: "hidden",
   },
   objectivesSectionTitle: {
-    ...Typography.sectionHeader,
+    ...Typography.bodyEmphasis,
     color: Colors.light.text,
-    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.borderLight,
   },
-  objectivesEmpty: {
-    ...Typography.body,
-    color: Colors.light.textSecondary,
+  objectiveList: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.xs,
   },
   objectiveRow: {
     paddingVertical: Spacing.sm,
     paddingLeft: Spacing.sm,
-    paddingRight: Spacing.md,
+    paddingRight: 0,
     borderLeftWidth: 3,
     borderLeftColor: Colors.light.border,
-    marginBottom: Spacing.xs,
   },
   objectiveLabel: {
     ...Typography.body,
