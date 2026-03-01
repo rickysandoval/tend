@@ -112,31 +112,32 @@ Group tasks into a new phase (Phase 7+) or add to an existing phase if it's a re
 
 Refer to `PRODUCT_STATE.md` for the full current state. Key highlights:
 
-- **Overview screen**: Shows active activities split into "Recently Active" and "Ready to Reconnect" sections, plus upcoming Google Calendar events
-- **Shelf screen**: Shows idea/shelved activities with promote-to-active and quick-touch actions
-- **Thread Detail**: Full view with objectives (add/complete/archive), touchpoint timeline, and quick-add form
-- **MVA prompts**: Gentle, dismissable prompts on the overview for gently inactive activities
-- **Optimistic updates**: Mutations update UI immediately with rollback on failure
+- **Tab bar (3 tabs)**: Overview, Shelf, Review
+- **Overview screen**: "This Week" life-area reflection card, "What's Next?" quiet-thread chips (by gentle interval), activity circle visualization (filterable by life area), "See All Threads" link. No life-area list.
+- **Shelf screen**: Idea threads with Quick touch (one tap, now) and Log (sheet with date/time/note) actions
+- **Review tab**: Week/Month in Review — day-by-day touchpoint timeline, tap to thread detail, expand for notes, objectives-completed block below
+- **Thread Detail**: Quick touch + Log sheet (date/time/note), objectives card (add/complete/archive/reorder/set target), touchpoint timeline with edit and delete. Admin menu (⋯) for name, life area, reconnect rhythm, state transitions, and delete.
+- **All Threads screen**: All threads grouped by life area, state filter chips (default: Active), edit button per card opens full EditThreadSheet
+- **Life Area Detail**: Hero zone, recent touchpoints, activity circle viz, threads by state. Gear icon → name + color edit sheet.
+- **Objectives screen**: All open objectives grouped by thread; linked from Overview with count. Tap row → thread detail.
+- **Settings screen**: Integrations (Fitbit OAuth + sync), Development (viz tuning sliders), Account, About
+- **Life area color system**: 10-color palette + custom hex; "next available" palette color on create; color picker in Life Area settings with contrast and collision warnings
+- **Optimistic updates**: All mutations update UI immediately with rollback on failure
 - **Calm UX**: All copy audited for neutral, non-punitive language
 
 ## What the App Does NOT Have Yet
 
-These are known gaps from the PRD that haven't been built:
+These are known gaps that haven't been built:
 
-- **Create Thread flow** — No UI for creating new threads (only API exists)
-- **Edit Thread** — No UI for editing thread name/category/interval
-- **Delete Thread** — No UI for deleting threads
-- **Thread state transitions from Detail** — Can't archive/complete/shelve from detail screen
-- **Search or filter** — No way to find activities by name or category
-- **Settings screen** — No user preferences or configuration
-- **Dark mode** — Color tokens exist but only light mode is implemented
-- **Notifications** — Not implemented (and should be very carefully considered)
-- **Offline support** — Architecture supports it but not implemented
-- **Multi-device sync** — Designed for but not implemented
-- **Onboarding** — No first-run experience beyond the empty state
-- **Google Calendar** — Not in current product plan; deferred to ROADMAP as a maybe
-- **Data export** — No way to export thread history
-- **Thread categories** — Categories exist in data but no UI for managing them
+- **Search** — No text search by thread name. All Threads has state filter chips only.
+- **Life area management** — Name and color are editable per area. No delete life area, no reorder, no standalone management screen.
+- **Dark mode** — Color tokens defined; not wired to UI.
+- **Notifications** — Not implemented. Requires very careful calm-test design before adding.
+- **Onboarding** — No first-run experience beyond empty state.
+- **Offline support** — Architecture designed for it; not implemented.
+- **Multi-device sync** — Architecture designed for it; not implemented.
+- **Google Calendar** — Not in current product plan; deferred to ROADMAP as a maybe.
+- **Data export** — No way to export thread history.
 
 ## Conversation Style
 

@@ -42,6 +42,9 @@ export const touchpointKeys = {
   /** Last N days of touchpoints (for life-area viz weight). */
   recent: (sinceDays: number) =>
     [...touchpointKeys.all, "recent", sinceDays] as const,
+  /** Touchpoints in a date range (for Review tab). since = ISO date-time. */
+  listByRange: (since: string) =>
+    [...touchpointKeys.lists(), { range: since }] as const,
 };
 
 // --- Query hooks ---
@@ -71,6 +74,17 @@ export function useRecentTouchpoints(sinceDays: number) {
       d.setUTCDate(d.getUTCDate() - sinceDays);
       return listTouchpoints({ since: d.toISOString(), limit: 300 });
     },
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Fetch touchpoints in a date range (for Review tab). since = start of range (ISO). */
+export function useTouchpointsInRange(since: string | null) {
+  return useQuery<TouchpointListResponse, Error>({
+    queryKey: touchpointKeys.listByRange(since ?? ""),
+    queryFn: () =>
+      listTouchpoints({ since: since!, limit: 500 }),
+    enabled: !!since,
     staleTime: 60 * 1000,
   });
 }

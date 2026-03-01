@@ -119,7 +119,6 @@ Use this when coming back after a break:
 
 1. Read, in order:
    - `ARCHITECTURE.md`
-   - `IMPLEMENTATION_PLAN.md`
    - `TASKS.md`
    - latest entry format from `AGENT_HANDOFF.md`
 2. Confirm active ticket and status.
@@ -215,9 +214,9 @@ CI runs typecheck and tests only; it does not run the native app. Android/iOS-on
    ```
    Install the resulting APK on a device or emulator and open the main screens (Overview, Shelf, a thread, life area). This exercises the native stack and would have caught issues like the react-native-screens 4.17+ Android crash.
 
-2. **When upgrading native deps:** After changing `apps/mobile/package.json` (especially react-native, expo, react-native-screens, react-navigation), run the Android build and smoke test again. See DECISIONS.md ADR-0020 for the react-native-screens 4.16.0 pin and rationale.
+2. **When upgrading native deps:** After changing `apps/mobile/package.json` (especially react-native, expo, react-native-screens, react-navigation), run the Android build and smoke test again. See DECISIONS.md ADR-0021 for the react-native-screens 4.16.0 pin and rationale.
 
-3. **Optional CI:** You can add a workflow that runs `eas build --platform android --profile preview --non-interactive` when `apps/mobile/**` or lockfile changes (requires `EXPO_TOKEN` secret). See ADR-0020.
+3. **Optional CI:** You can add a workflow that runs `eas build --platform android --profile preview --non-interactive` when `apps/mobile/**` or lockfile changes (requires `EXPO_TOKEN` secret). See ADR-0021.
 
 ### Release with DB Migrations
 

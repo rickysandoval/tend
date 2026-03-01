@@ -1,6 +1,6 @@
 # Product State — Personal Continuity App (tldr)
 
-> Last updated: 2026-02-20
+> Last updated: 2026-03-01
 
 This document describes what the app can do today — screens, interactions, data model, and known gaps. It's the single reference for product ideation so conversations stay grounded in reality.
 
@@ -18,11 +18,12 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 
 ## Screens and Navigation
 
-### Tab Bar (2 tabs)
+### Tab Bar (3 tabs)
 | Tab | Icon | Screen |
 |-----|------|--------|
 | Overview | home | Active threads at a glance (header: "Tend" + settings gear) |
 | Shelf | lightbulb | Shelved/idea threads |
+| Review | calendar | Week/Month in Review |
 
 ### Additional Screens
 | Screen | Route | Access |
@@ -93,7 +94,8 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 **Interactions per card:**
 - Tap → navigate to thread detail
 - "Activate" button → transitions thread from `idea` → `active` (optimistic)
-- "Log Touch" button → creates touchpoint without changing state
+- **Quick touch** → creates touchpoint at current time (one tap, no note)
+- **Log** → opens Log touch sheet (date, time, optional note) then creates touchpoint
 
 ---
 
@@ -105,11 +107,31 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - State filter chips: Active, Ideas, Completed, Archived, All
 
 **Interactions:**
-- Tap filter chip → filter threads by state
+- Tap filter chip → filter threads by state (default chip: Active)
 - Tap thread card → navigate to thread detail
+- Edit button (pencil) on each card → opens EditThreadSheet (name, life area, rhythm, state transitions, delete)
 - Life area headers are non-interactive (static grouping display)
 
 **Access:** "See All Threads" link at the bottom of the Overview screen.
+
+---
+
+## Review Screen (`app/(tabs)/review.tsx`)
+
+**What it shows:**
+- **Range selector**: "This week" (last 7 days) / "This month" (last 30 days). Persisted in session state.
+- **Day-by-day timeline**: Reverse-chronological list of days with touchpoints. Each day shows date ("Today", "Yesterday", "Sunday, Mar 1") and the threads touched (name + life area). Days with no touches are omitted.
+- **Expand for notes**: Tap a day to expand/collapse and see touchpoint notes (only days with notes show anything extra).
+- **Objectives block**: Compact section listing objectives completed in the selected period, with thread name + objective label. Omitted when none.
+- **Empty state**: "Nothing this week yet" / "A quiet week. That's okay too." No guilt language.
+
+**Access:** Review tab (3rd tab, calendar icon).
+
+**Interactions:**
+- Tap range selector → switch between week and month views
+- Tap thread row in timeline → navigate to thread detail
+- Tap day header → expand/collapse notes for that day
+- Tap objective row → navigate to thread detail
 
 ---
 
@@ -147,7 +169,7 @@ A calm, anti-guilt continuity hub for solo users. It helps you track what you're
 - Last touched relative time (e.g., "Touched today", "3 days ago", "No touch history yet")
 
 **2. PRIMARY zone:**
-- "What did you do? (optional)" note input with **Quick touch** and **Log** buttons (Log submits with optional note).
+- **Quick touch** button (one tap, creates touchpoint at current time, no note) + **Log** control (opens Log touch sheet with date, time, and optional note; defaults to now; focus on note input). No always-visible note input.
 
 **3. DEPTH zone:**
 - **Current Objectives**: Card-based; "Add" for new objective. Tapping an objective opens an action sheet with:
@@ -343,28 +365,22 @@ Dark mode tokens exist in code but are not used anywhere.
 
 ## Known Gaps (Not Yet Built)
 
-### ~~Phase 7~~ ✅ ~~Phase 8~~ ✅ ~~Phase 9~~ ✅ ~~Phase 10~~ ✅ ~~Phase 11~~ ✅ ~~Phase 12~~ ✅
-All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), life area grouping + visual identity (P8), polish/fixes (P9), local data durability (P10), post-playtest UX fixes (P11), life areas as backend entity (P12).
+All phases through 22 are complete. See ROADMAP.md for future direction.
 
 ### Remaining Gaps (see ROADMAP.md for full details)
-- **Life area management (partial)** — Life area **name and color** are editable via the gear sheet on Life Area detail. No standalone management screen, no reorder, no delete life area.
-- **Drop `threads.category` (DB column)** — API and types use `lifeAreaId` only; DB column can be dropped in a future migration if desired.
-- ~~**`ThisWeekCard` / `WhatsNextSection` migration**~~ — Migrated to `lifeAreaId` + `lifeAreas` for consistent color mapping.
-- **Per-activity MVAs** — Original PRD concept of customizable small actions per activity; deferred to roadmap. Current quiet-activity prompt is a generic quick-touch affordance.
-- **Google Calendar** — Not in current product plan; API exists but calendar and connect UI are deferred to ROADMAP as a maybe.
-- **Settings** — Settings screen exists (Integrations, Development/Viz tuning, Account, About). No user preferences beyond viz tuning and integrations.
-- **Search activities** — All Threads has state filter chips but no text search by name.
-- **Dark mode** — Tokens defined, not wired.
-- **Multi-user authentication** — Architecture supports it, no auth UI exists.
-- **Onboarding / first-run experience** — Shaped direction exists, deferred past Phase 8.
-- **Notifications** — Not implemented. Requires very careful calm-test thinking.
-- **Offline support** — Architecture supports it, not implemented.
-- **Data export** — No way to get data out.
-- **Activity type awareness** — Hobby vs. project distinction; deferred.
-- **Activity reordering** — No manual sort order.
-- **Weekly reflection journal (Tier 3)** — Deeper journaling, deferred pending life-area reflection validation.
-- **Agent/AI integration** — API is designed for it (`source: "agent"` exists), no agent client built.
-- **OAuth token encryption at rest** — Google Calendar and Fitbit tokens are stored as plaintext in Postgres. Acceptable at personal scale (few users, read-only scopes, Supabase RLS + service role isolation). Should be encrypted (application-level AES-256-GCM or `pgcrypto`) before opening to a wider user base or adding write-access scopes.
+- **Search** — All Threads has state filter chips but no text search by thread name.
+- **Life area management (partial)** — Name and color are editable via the gear sheet on Life Area Detail. No delete life area, no reorder, no standalone management screen.
+- **Dark mode** — Tokens defined, not wired to UI.
+- **Notifications** — Not implemented. Requires very careful calm-test design before adding.
+- **Onboarding** — No first-run experience beyond the empty state.
+- **Offline support** — Architecture designed for it; not implemented.
+- **Multi-device sync** — Architecture designed for it; not implemented.
+- **Google Calendar** — Not in current product plan; deferred to ROADMAP as a maybe.
+- **Data export** — No way to export thread history.
+- **Thread reordering** — No manual sort order within a list.
+- **Agent/AI integration** — API is designed for it (`source: "agent"` exists); no agent client built.
+- **OAuth token encryption at rest** — Fitbit tokens are stored as plaintext in Postgres. Acceptable at personal scale (Supabase RLS + service role isolation). Should be encrypted before opening to a wider user base or adding write-access scopes.
+- **Drop `threads.category` (DB column)** — API and types use `lifeAreaId` only; the legacy column can be dropped in a future migration.
 
 ---
 
@@ -379,4 +395,4 @@ All phases through 12 are complete. Key milestones: self-sufficient CRUD (P7), l
 - All data is user-scoped — no sharing, collaboration, or public features.
 - Life areas have per-user, case-insensitive name uniqueness enforced at DB level.
 - `POST /life-areas` is idempotent — same name returns the existing entity rather than creating a duplicate.
-- Life area colors are stored as palette key names in the DB; the mobile app resolves them via `resolveLifeAreaColor` (stored → hash fallback).
+- Life area colors are stored as either a palette key name or a hex string (`#RRGGBB`). The mobile app resolves both via `resolveLifeAreaColor`; custom hex returns a derived tint automatically.

@@ -26,14 +26,15 @@ When in doubt, use **Full**.
    - `TASKS.md` — find the next `todo` ticket and its acceptance criteria
    - **Latest handoff entry** in `AGENT_HANDOFF.md` (last `---` block) for current status
 2. Confirm the ticket ID you're working on.
-3. Do **not** re-read ARCHITECTURE, IMPLEMENTATION_PLAN, DECISIONS, or RUNBOOK unless the task explicitly needs them (e.g. you change API shape or add a migration).
+3. Do **not** re-read ARCHITECTURE, DECISIONS, or RUNBOOK unless the task explicitly needs them (e.g. you change API shape or add a migration).
 
 ### After completing (Light)
 
 1. Update `TASKS.md`: set ticket status to `done`.
-2. Append **one short handoff block** at the bottom of `AGENT_HANDOFF.md` (see template below). Skip the long 9-section template.
-3. If you made an architecture-affecting change, add an ADR to `DECISIONS.md` and note it in the short handoff.
-4. Run quality gates only for the layers you touched (same as now).
+2. **Trim `AGENT_HANDOFF.md` if needed:** Count handoff entries below the `## Minimal Example Entry` section (each entry is separated by `---`). If there are **more than 4**, move the oldest entry/entries to `docs/archive/AGENT_HANDOFF_archive.md` (append-only) until only 4 remain. Then append your new entry.
+3. Append **one short handoff block** at the bottom of `AGENT_HANDOFF.md` (see template below). Skip the long 9-section template.
+4. If you made an architecture-affecting change, add an ADR to `DECISIONS.md` and note it in the short handoff.
+5. Run quality gates only for the layers you touched (same as now).
 
 ### Short handoff template (Light)
 
@@ -64,7 +65,6 @@ Use **focused reads** so large docs don't force loading old content. Read only w
 | **TASKS.md** | **Status legend**; then find the **current phase** (first phase that has a `todo`). Read that phase in full. Read the **next phase** header and first 1–2 tickets for context. Do **not** load `TASKS_ARCHIVE.md` — it holds archived phases (1–17) for history only. |
 | **ARCHITECTURE.md** | **Guiding Principles**, **Monorepo Structure**, and the **sections that apply to your ticket** (e.g. Backend and Data, API and Contracts, Auth, State Management). Skip sections that don't apply. |
 | **DECISIONS.md** | **Skim** ADR titles/IDs; **read full text** only for ADRs that touch your area or when you need to add a new decision. |
-| **IMPLEMENTATION_PLAN.md** | **Execution Mode**, **Delivery Gates**, and the **current phase** block; skim phase headers only for other phases. |
 | **RUNBOOK.md** | **Recommended Package Scripts** and **Local Development Workflow**. Read **Supabase Workflow** and **OpenAPI and Contract Workflow** only if the task touches DB or API contracts. |
 
 2. Confirm the ticket you're working on.
@@ -73,8 +73,9 @@ Use **focused reads** so large docs don't force loading old content. Read only w
 
 1. Update `TASKS.md`: set ticket status to `done`.
 2. Update `DECISIONS.md` if you made an architecture-affecting choice.
-3. Append a **full** handoff entry at the bottom of `AGENT_HANDOFF.md` using the structured template there (sections 1–9, resume prompt, etc.).
-4. Run quality gates for every layer touched.
+3. **Trim `AGENT_HANDOFF.md` if needed:** Count handoff entries below the `## Minimal Example Entry` section (each entry is separated by `---`). If there are **more than 4**, move the oldest entry/entries to `docs/archive/AGENT_HANDOFF_archive.md` (append-only) until only 4 remain. Then append your new entry.
+4. Append a **full** handoff entry at the bottom of `AGENT_HANDOFF.md` using the structured template there (sections 1–9, resume prompt, etc.).
+5. Run quality gates for every layer touched.
 
 ---
 
@@ -100,8 +101,8 @@ If no hint is given, the agent chooses based on the table above.
 
 Docs grow; these habits keep the "full" read from getting heavier.
 
-- **AGENT_HANDOFF.md**  
-  When there are more than **5 handoff entries** below the template, **archive** the oldest entries: move them to `docs/archive/AGENT_HANDOFF_archive.md` (append-only), and leave in the main file only the **template + last 3–5 entries**. That keeps the "last 2–3 entries" rule fast. Do this manually or when you notice the file is slow to load.
+- **AGENT_HANDOFF.md**
+  Archival is embedded in the "After completing" steps above — no separate action needed. The rule: keep at most **4 entries** below `## Minimal Example Entry`; move older ones to `docs/archive/AGENT_HANDOFF_archive.md` (append-only) before each new append.
 
 - **TASKS.md**  
   No need to delete done phases; the focused read (current phase in full, done phases as header + IDs only) avoids loading them. If you ever want to trim: keep phase header + ticket ID + status per done phase and drop long deliverables/acceptance criteria, or move done-phase detail to an archive file.

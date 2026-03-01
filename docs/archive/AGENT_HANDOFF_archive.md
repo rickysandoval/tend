@@ -432,3 +432,102 @@ Both agent tickets for Phase 13 are complete:
 
 ---
 
+## Phase 13 Completion — 2026-02-12
+
+### Summary
+
+Phase 13 (Go Live — Tend Android APK) is **complete**. All 6 tickets are done. The app is live and installable on Android with Google Sign-In auth.
+
+### Infrastructure Deployed
+
+- **API**: Railway at `https://tldrapi-production-715f.up.railway.app`
+- **Database + Auth**: Supabase (remote project `stovvbejdxsxewyprrby`)
+- **Mobile**: EAS Build (preview APK) with `com.rickysan.tend` package
+- **CI**: GitHub Actions workflow (`.github/workflows/ci.yml`) — typecheck + unit tests on push/PR
+
+### Additional Changes Made During Deployment
+
+1. **Domain package build** (`packages/domain`): Switched from `tsc` to `tsup`; added `.js` extensions to internal imports; added `outDir`/`rootDir` to tsconfig.
+2. **Test separation**: Route tests renamed to `*.integration.test.ts`; `test` script excludes integration tests (CI-safe); `test:integration` runs full suite.
+3. **Auth test fix**: Used `vi.hoisted` to pin `SUPABASE_JWT_SECRET` env var before config module loads.
+4. **EAS/Expo monorepo fixes**: `apps/mobile/index.js` explicit entry point; EAS config moved into `apps/mobile`; slug `tldr`; Android package `com.rickysan.tend`.
+5. **Railway build**: `"packageManager": "pnpm@10.22.0"` added to root `package.json`.
+6. **Security hardening**: `.gitignore` additions, PKCE flow, SecureStore chunking, error message sanitization, 401 interceptor.
+
+---
+
+## Phase 14 Handoff — Settings, Feedback & Fitbit Integration
+
+All 13 tickets done (P14-T05 was human-manual, skipped).
+
+**What shipped:**
+1. **Settings screen** — `/settings` with Integrations, Account, About. Gear icon in header.
+2. **In-app feedback** — DB table + `POST /feedback` API + draggable floating button with modal sheet.
+3. **Fitbit integration** — Full vertical slice: DB tables, domain types, 7 OpenAPI endpoints, OAuth flow, integration config CRUD, workout sync with dedup, Settings card, thread detail badge, auto-sync on app open (15-min throttle).
+
+**Quality gates:** `pnpm -r typecheck` + `pnpm -r test` (68 tests) + contracts validate + drift check — all pass.
+
+**Remaining for full Fitbit operation:** Owner must register Fitbit developer app and set `FITBIT_CLIENT_ID` / `FITBIT_CLIENT_SECRET` / `FITBIT_REDIRECT_URI`.
+
+---
+
+## Handoff — 2026-02-15 (Product direction: WhatsNextSection)
+
+- **Scope:** `apps/mobile/components/WhatsNextSection.tsx` — UX refinements.
+- Show a thread only if: (A) has nudges and is past its nudge time, OR (B) hasn't been touched in 30+ days. For single-thread areas, render one chip with name + recency. Recency always on chips, not area header.
+
+---
+
+## Handoff — 2026-02-15 (Phase 15 — Life Area Visualization)
+
+- **Plan:** Circle packing layout (pure JS) + react-native-svg. No chart library. Data from existing hooks.
+- **Complete:** Weight computation (`weight-from-life-areas.ts`), circle packing (`circle-packing.ts`), `LifeAreaVisualization` component, Overview integration. 70 tests pass.
+
+---
+
+## Handoff — 2026-02-17 (Phase 16 — Touchpoint delete + objective-completion touchpoint)
+
+- **Tickets:** P16-T01–P16-T05 — all done.
+- Implemented touchpoint DELETE (ADR-0009 amendment), objective-completion touchpoint (ADR-0020). DB migrations drop delete trigger, add `objective_id` FK + enum value. Mobile: "Remove from timeline" with confirmation.
+
+---
+
+## Handoff — 2026-02-18 (Phase 17 — Life area chart filter)
+
+- Ticket P17-T01 — done.
+- `ChartFilterSheet` with per-life-area toggle. Viz filters areas before weights/pack. "Excluding X" subtitle. Persisted in session state.
+
+---
+
+## Handoff — 2026-02-18 (Phase 18 — Life Area Colors First-Class)
+
+P18-T01–T07 all done.
+
+- **T01:** 10-color palette (terra, amber, sage, teal, ocean, lavender, plum, rose, forest, slate), ordered for distinguishability.
+- **T02:** Migration backfills all life_areas.color; NOT NULL constraint; default 'terra'.
+- **T03:** Domain validates palette name or hex; API assigns "next available" on create.
+- **T04:** PATCH /life-areas/:id (name + color); mobile client + hook.
+- **T05:** LifeAreaSettingsSheet with hex input, palette strip, contrast warning, collision warning.
+- **T06:** `resolveLifeAreaColor` handles hex → derives tint; all consumers use same function.
+- **T07:** Life Area Detail bubbles use stable life area color (not index-based).
+- **T08:** Palette preview screen at `/palette` (no in-app links).
+
+---
+
+## Phase 19 — Activity → Thread migration (P19-T01–T07, all done)
+
+Full rename: DB tables/columns/enum/triggers/RLS, domain types, OpenAPI paths/schemas, API routes, mobile API client/hooks/components. Forward-only migration `20260219000000_activity_to_thread_rename.sql`. No backwards compatibility.
+
+---
+
+## Phase 20 — Overview simplification, All Threads, Objectives (P20-T01–T07, all done)
+
+- **T01:** Removed life-area collapsible list from Overview. "See All Threads" is the only list entry point.
+- **T02:** All Threads: edit button per card, default Active filter, reconnect rhythm on card right.
+- **T03:** GET /objectives optional `status=open` query param (contract + API).
+- **T04:** Objective `target` (free text) + `sortOrder` (DB migration + full stack).
+- **T05:** `useOpenObjectives`, Objectives screen `/objectives`, Overview count link.
+- **T06:** Thread detail: objective target edit + up/down reorder.
+- **T07:** Deleted `LifeAreaSection.tsx`, `QuietThreadPromptCard.tsx`.
+
+---

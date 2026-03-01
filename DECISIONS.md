@@ -115,9 +115,9 @@ Use this file to capture architecture-affecting decisions that may impact implem
 - Status: Amended (was: Accepted)
 - Date: 2026-02-17 (amendment: allow DELETE); 2026-02-11 (original: 2026-02-10)
 - Decision:
-  - Touchpoint UPDATE (PATCH) is allowed for `note` and `timestamp` fields only. `source`, `activityId`, and `objectiveId` (when present) are immutable post-creation.
+  - Touchpoint UPDATE (PATCH) is allowed for `note` and `timestamp` fields only. `source`, `threadId`, and `objectiveId` (when present) are immutable post-creation.
   - **Touchpoint DELETE is now allowed.** A migration drops the DB trigger that blocked deletes. Rationale: users need to remove accidental touchpoints; objective un-complete must remove the auto-created completion touchpoint.
-  - When a touchpoint is deleted, the API recomputes the parent activity's `last_touched_at` (max of remaining touchpoints, or null if none).
+  - When a touchpoint is deleted, the API recomputes the parent thread's `last_touched_at` (max of remaining touchpoints, or null if none).
   - The DB trigger (`prevent_touchpoint_mutation`) was updated in 2026-02-11 to only block UPDATEs on immutable columns; a later migration removes the delete trigger entirely.
 - Rationale (delete amendment):
   - Accidental touchpoints should be removable. Objective-completion touchpoints are tied to objective status; un-completing must remove that touchpoint. Append-only was relaxed to support these cases.
@@ -147,8 +147,8 @@ Use this file to capture architecture-affecting decisions that may impact implem
 - Date: 2026-02-10
 - Decision:
   - Use `expo-router` (file-based routing built on React Navigation) for the mobile app.
-  - Tab navigator for Overview and Shelf/Ideas screens.
-  - Stack navigator for Activity Detail (dynamic route `activity/[id]`).
+  - Tab navigator for Overview, Shelf, and Review screens.
+  - Stack navigator for Thread Detail (dynamic route `thread/[id]`).
 - Rationale:
   - expo-router is the official Expo recommendation for new projects.
   - File-based routing provides clear, convention-driven navigation structure.
@@ -272,8 +272,8 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - **OAuth pattern**: Mirror the Google Calendar integration architecture (ADR-0012). Use raw `fetch` to Fitbit's OAuth2 and API endpoints (no Fitbit SDK). Separate service module (`fitbit.ts`) + route file (`fitbit.ts`). Same endpoint naming convention (`/fitbit/consent-url`, `/fitbit/callback`, `/fitbit/status`, `/fitbit/disconnect`).
   - **Token storage**: Per-user tokens in `fitbit_tokens` table, same structure as `google_calendar_tokens`. Plaintext storage (consistent with existing Calendar tokens). RLS enabled for defense in depth. Token refresh handled transparently before API calls.
   - **Redirect flow**: Mobile app captures the OAuth redirect via deep link (`tend://fitbit-callback`), extracts the auth code, and sends it to `POST /fitbit/callback`. This matches the existing Calendar pattern where the API endpoint receives the code from the client, not from a browser redirect.
-  - **Integration config**: `fitbit_integrations` table with `user_id`, `target_activity_id`, `last_synced_at`. One-to-one mapping: one Fitbit account → one target activity. Multi-activity routing (based on workout type) deferred to future phase.
-  - **Deduplication**: Add nullable `external_id text` column to `touchpoints`. Partial unique index on `(activity_id, external_id) WHERE external_id IS NOT NULL`. Fitbit touchpoints get `external_id = fitbit_log_id`. Existing touchpoints (null external_id) are unaffected.
+  - **Integration config**: `fitbit_integrations` table with `user_id`, `target_thread_id`, `last_synced_at`. One-to-one mapping: one Fitbit account → one target thread. Multi-thread routing (based on workout type) deferred to future phase.
+  - **Deduplication**: Add nullable `external_id text` column to `touchpoints`. Partial unique index on `(thread_id, external_id) WHERE external_id IS NOT NULL`. Fitbit touchpoints get `external_id = fitbit_log_id`. Existing touchpoints (null external_id) are unaffected.
   - **Sync strategy**: Polling on app open (max once per 15 minutes) + manual "Sync now" button. Sync window: `last_synced_at - 1 day` for ongoing syncs (overlap buffer), 7 days for first sync. Silent failures on auto-sync, inline errors on manual sync.
   - **Enum extension**: ALTER TYPE `touchpoint_source` ADD VALUE `'fitbit'` in the same migration that creates the Fitbit tables. This is additive and forward-only.
   - **Domain updates**: `TouchpointSource` union type adds `"fitbit"`. `Touchpoint` interface adds optional `externalId`. Both the domain type and the API route's `validSources` array must be updated.
@@ -288,7 +288,7 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - The `touchpoint_source` enum now has 4 values. Adding more external sources in the future requires another ALTER TYPE migration.
   - Deduplication is scoped to `(activity_id, external_id)`. If a user changes their target activity, previously-imported workouts on the old activity won't prevent re-import to the new activity. This is acceptable for MVP (infrequent operation, touchpoints are history).
   - Token storage debt applies to both Google and Fitbit tokens. If the app scales beyond personal use, encrypted storage should be prioritized.
-  - `externalId` is immutable post-creation on touchpoints (same as `source` and `activityId`). The PATCH endpoint enforces this at the application layer.
+  - `externalId` is immutable post-creation on touchpoints (same as `source` and `threadId`). The PATCH endpoint enforces this at the application layer.
 
 ## ADR-0017: User-Facing Terminology — "Thread" for the Activity Entity
 
@@ -359,7 +359,7 @@ Use this file to capture architecture-affecting decisions that may impact implem
   - One new dependency: react-native-svg (standard in RN ecosystem, works on all targets).
   - Layout logic is testable in isolation. Organic blobs can be added later by replacing circle drawing with SVG paths while reusing the same layout positions if desired.
 
-## ADR-0020: Catching Mobile-Only Issues Before Release
+## ADR-0021: Catching Mobile-Only Issues Before Release
 
 - Status: Accepted
 - Date: 2026-02-19

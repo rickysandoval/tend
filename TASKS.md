@@ -406,6 +406,58 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 - P21-T01 then P21-T02. No API or contract changes required; POST /touchpoints already accepts timestamp.
 
+## Phase 22 - Week/Month in Review (Review Tab)
+
+**Scope:** Add a third tab "Review" that answers "What did I do this week/month?" with a day-by-day timeline of touchpoints. Range selector (week / month), reverse-chrono days, optional expand for notes, optional objectives-completed block. Calm, look-back only; no metrics or guilt.
+
+**Reference:** PRD addendum "Week/Month in Review (Review Tab)" in prd.md.
+
+### P22-T01 - Review tab, route, range selector, empty state
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `navigation`
+- Depends on: none
+- Deliverables:
+  - Add a third tab **Review** to the tab bar (e.g. icon: calendar or clock/history; label "Review" or "Look back"). New route/screen for the Review tab content.
+  - **Range selector:** Segmented control or dropdown for "This week" (last 7 days) and "This month" (last 30 days). Range is always up to today ("so far"). Persist selection in session or local state (implementer choice).
+  - **Empty state:** When there are no touchpoints in the selected range, show calm copy: e.g. "Nothing this week yet" or "A quiet week. That's okay too." (and equivalent for month). No guilt language.
+  - Screen title/header consistent with app (e.g. "Tend" in header if other tabs use it). No FAB on Review tab unless product specifies one.
+- Acceptance criteria:
+  - Tab bar has three tabs: Overview, Shelf, Review. Tapping Review shows the new screen.
+  - Range selector switches between week and month; selected range is used for data (see P22-T02). Empty state shows when no touchpoints in range. PRODUCT_STATE.md updated with Review tab and screen description.
+
+### P22-T02 - Day-by-day timeline (touchpoints by day, tap to thread, optional expand for notes)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `touchpoints`
+- Depends on: P22-T01
+- Deliverables:
+  - **Data:** Fetch touchpoints for the selected range via GET /touchpoints with `since` set to start of week or month (no `threadId`). Use sufficient `limit` (e.g. 500) to cover the period. Group results by calendar day (user local time or UTC; document choice).
+  - **Timeline UI:** Reverse-chronological list of days that have at least one touch. Each day shows: date (e.g. "Today", "Yesterday", "Sunday, Mar 1") and the list of threads touched that day (thread name + life area). Omit days with no touches.
+  - **Tap thread:** Tapping a thread row navigates to thread detail (`/thread/[id]`).
+  - **Expand for notes (optional):** Per day, allow expand/collapse to show touchpoint notes for that day. If a touch has a note, show it in context (e.g. under the thread line or in a small note block). No "No notes" placeholder.
+  - **Loading and error:** Loading state while fetching; error state with retry or calm message if the request fails.
+- Acceptance criteria:
+  - Review screen shows days with touches in reverse order; each day lists threads touched; tap opens thread detail. If expand-for-notes is implemented, expanding a day shows notes where present. Empty state from P22-T01 still shows when no data in range. No new API endpoint required (use existing GET /touchpoints?since=&limit=).
+
+### P22-T03 - Objectives completed this period (optional block)
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `objectives`
+- Depends on: P22-T02
+- Deliverables:
+  - **Data:** For the selected range (week or month), determine objectives completed in that period. If GET /objectives supports filtering by `completedAt` in range, use it; otherwise fetch objectives (e.g. by thread or all) and filter client-side by `completedAt` within the range.
+  - **UI:** A compact section on the Review screen (e.g. below the timeline or at top, product choice), e.g. "Objectives completed this week" / "Objectives completed this month". List each with thread name + objective label. No big completion count as headline.
+  - **Empty:** If no objectives completed in the period, omit the section or show a single calm line (e.g. "No objectives completed this week"); avoid making it feel like a goal.
+- Acceptance criteria:
+  - When there are objectives completed in the selected range, they appear in the objectives block with thread name and label. Tapping can optionally open the thread (recommended). When none, section is omitted or shows calm empty copy. Calm language throughout.
+
+---
+
+**Phase 22 – Execution order**
+
+- P22-T01 (tab, route, range, empty) → P22-T02 (timeline, data, tap, notes) → P22-T03 (objectives block). T01 and T02 deliver the core "what did I do" experience; T03 is optional enhancement.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

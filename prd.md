@@ -4,6 +4,18 @@ A calm, anti-guilt continuity hub for solo users, blending gentle activity track
 
 ---
 
+## How to read this document
+
+This file has two distinct sections with different reading purposes:
+
+1. **Philosophy and core design** (everything up to the Phase 7 Addendum) — the permanent product vision: goals, anti-patterns, UX principles, data model philosophy, and feature intent. **Always read this section when doing product or UX work.** It defines the "why" and the design constraints that don't expire.
+
+2. **Implemented-spec addendums** (Phase 7 Addendum and everything below) — narrate what was built in each phase and why design decisions were made at the time. This is historical context for understanding how the product evolved; it is **not the current source of truth** for what the app does today. For current state, read `PRODUCT_STATE.md`. For future direction, read `ROADMAP.md`.
+
+**Agent shortcut:** For ideation or UX work, read sections 1 through "Phase 7 Addendum" and then read `PRODUCT_STATE.md`. Skip the addendum sections unless you need historical context.
+
+---
+
 ## Goals
 
 ### Business Goals
@@ -1189,3 +1201,56 @@ Users often log touches later than when the activity actually happened. Today th
 ### Open Questions
 
 - None. API already accepts `timestamp` on POST /touchpoints; mobile will send the value from the sheet.
+
+---
+
+## Week/Month in Review (Review Tab)
+
+> Added: 2026-03-01
+
+Users want a place that answers "What did I do this week/month?" or "What have I done so far?" with more granularity than the Overview bubble viz (which shows relative weights) or the single-sentence "This Week" card. Goal: show where they showed up — a calm look-back that highlights presence, not productivity.
+
+### Problem
+
+- The Overview "This Week" card is one sentence at life-area level; it doesn't show which days or what happened when.
+- The activity circle viz shows relative emphasis, not a time-bound record of presence.
+- There is no dedicated screen for "what did I do this week/month" with a day-by-day or thread-by-thread view.
+
+### Solution
+
+- **Third tab: Review** (or "Look back"). Tab bar: Overview | Shelf | Review.
+- **Range selector:** "This week" (last 7 days) / "This month" (last 30 days). "So far" is implicit (range is always up to today).
+- **Day-by-day timeline:** Reverse-chronological list of days that have at least one touch. Each day shows:
+  - Date (e.g. "Today", "Sunday, Mar 1", "Saturday, Feb 29").
+  - Threads touched that day (name + life area). Tapping a thread opens thread detail.
+  - Optional: expand/collapse that day to show touchpoint notes (the "what did I do" in the user's words).
+- **Optional: Objectives completed this period.** A compact section listing objectives completed in the selected range (thread name + objective label). No big number; the list is the content.
+- **Empty state:** "Nothing this week yet" / "A quiet week. That's okay too." (or equivalent for month). No guilt language.
+- **Data:** Use existing GET /touchpoints with `since` (start of week or month) and no `threadId` to fetch all touchpoints in range. Group by calendar day (user local or UTC per product choice). Objectives completed in range may require client-side filter of objectives by `completedAt` or a future API filter; if API does not support it, derive from threads + objectives list or defer objectives block to a follow-up.
+
+### User Stories
+
+- As a user, I want to see what I did this week or month in one place so I can reflect on where I showed up without feeling judged.
+- As a user, I want to see which days I touched which threads so the picture is more granular than the overview summary.
+- As a user, I want to optionally expand a day to see my notes so I can recall what I actually did.
+- As a user, I want to tap a thread from the review to open its detail.
+
+### UX Requirements
+
+- **Calm language only.** No counts as hero (e.g. avoid "12 touchpoints this week" as the main message). No comparisons to previous weeks/months. No streaks, goals, or shame words.
+- **Range control:** Clear labels for "This week" and "This month"; selection persists for the session or is remembered (product choice).
+- **Timeline:** Days with no touches are omitted. Most recent day at top. Date formatting consistent with rest of app (e.g. "Today", "Yesterday", then weekday + date).
+- **Expand for notes:** If we show touchpoint notes, they appear in context under the day (e.g. under each thread for that day, or a single expandable section per day). Notes are optional — no empty "No notes" clutter.
+- **Objectives block (if included):** Small section, e.g. "Objectives completed this week" with list of thread name + objective label. No completion count as headline.
+- **Empty state:** Welcoming and neutral. "Nothing this week yet" / "A quiet week. That's okay too." — never "You haven't done anything."
+
+### Non-Requirements
+
+- No weekly/monthly metrics or charts (e.g. bar chart of touches per day).
+- No comparison to previous periods.
+- No notification or prompt to "fill in" the review.
+- No mandatory reflection or journal entry for the period.
+
+### Open Questions
+
+- **Objectives in range:** If GET /objectives does not support filtering by `completedAt` in a range, either (1) fetch all objectives and filter client-side for the period, or (2) ship the tab without the objectives block and add it in a follow-up when API or client logic is ready.

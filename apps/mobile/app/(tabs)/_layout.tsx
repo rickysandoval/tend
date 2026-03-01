@@ -75,6 +75,17 @@ export default function TabLayout() {
           tabBarLabel: "Shelf",
         }}
       />
+      <Tabs.Screen
+        name="review"
+        options={{
+          title: "Review",
+          headerTitle: () => <TendTitle />,
+          tabBarIcon: ({ color }) => (
+            <TabBarIcon name="calendar" color={color} />
+          ),
+          tabBarLabel: "Review",
+        }}
+      />
     </Tabs>
   );
 }
