@@ -17,7 +17,7 @@ import Colors, { LifeAreaColors } from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
-import { isGentlyInactive } from "@/lib/thread-helpers";
+import { getCalendarDaysAgo, isGentlyInactive } from "@/lib/thread-helpers";
 import type { Thread, LifeArea } from "@/lib/api/types";
 
 interface WhatsNextSectionProps {
@@ -35,8 +35,7 @@ interface QuietArea {
 
 function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): string {
   const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
-  const diffMs = now.getTime() - d.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const diffDays = getCalendarDaysAgo(d, now);
 
   if (diffDays <= 0) return "today";
   if (diffDays < 7) return `${diffDays}d ago`;

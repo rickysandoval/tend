@@ -368,6 +368,44 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 - **Suggested order:** P20-T01 → P20-T02 (Overview and All Threads can be same or back-to-back). P20-T03 and P20-T04 can be done in parallel (status param vs target+sortOrder). Then P20-T05 (depends on T03), P20-T06 (depends on T04), then P20-T07 (depends on T01).
 
+## Phase 21 - Log Touch with Date/Time (Primary Zone Redesign)
+
+**Scope:** Replace the always-visible touch form on Thread Detail with Quick touch + Log (sheet). Log opens a sheet with date, time, and note (same UX as Edit Touchpoint), default now, focus on note. Shelf "Log Touch" opens the same sheet. Users can set when a touch happened at log time without logging then editing.
+
+**Reference:** PRD addendum "Log Touch with Date/Time (Thread Detail + Shelf)" in prd.md.
+
+### P21-T01 - Thread Detail: Quick touch + Log sheet (replace AddTouchpointForm)
+
+- Status: `done`
+- Tags: `apps/mobile`, `touchpoints`, `ui`
+- Depends on: none
+- Deliverables:
+  - Remove the inline AddTouchpointForm from Thread Detail primary zone. Replace with a prominent **Quick touch** button (one tap creates touchpoint with current time, no note) and a **Log** control (e.g. secondary button or text link) that opens a "Log touch" bottom sheet.
+  - **Log touch sheet:** Same fields as EditTouchpointSheet — date, time, note. Default date and time to now. Focus (or initial focus) on the note input. Note is optional; allow save with empty note. Save creates a touchpoint via POST /touchpoints with the chosen timestamp and note (API already accepts timestamp per contract). Cancel closes without creating.
+  - Reuse EditTouchpointSheet layout and date/time picker behavior, either by extending it for "create" mode (no existing touchpoint) or by introducing a shared LogTouchpointSheet that shares the same form UI. Create mode has no "Remove from timeline"; only Save and Cancel.
+  - Ensure primary zone clearly emphasizes Quick touch; Log is secondary. Optimistic update and rollback on create failure.
+- Acceptance criteria:
+  - Thread Detail shows Quick touch (primary) and Log (secondary). No always-visible note input.
+  - Tapping Log opens a sheet with date, time, note; default now; focus on note; empty note allowed; save creates touchpoint with chosen timestamp.
+  - Quick touch still creates a touchpoint with current time and no note in one tap. Typecheck and tests pass.
+
+### P21-T02 - Shelf: Log Touch opens same Log touch sheet
+
+- Status: `done`
+- Tags: `apps/mobile`, `touchpoints`, `shelf`
+- Depends on: P21-T01
+- Deliverables:
+  - On Shelf thread cards, change "Log Touch" so it opens the same Log touch sheet (for that thread) instead of immediately creating a touchpoint. User can set date/time and optional note; save creates the touchpoint. Quick touch from Shelf (if present) remains one-tap; if there is only "Log Touch", it opens the sheet.
+  - Reuse the same sheet component as Thread Detail; pass thread id and default timestamp (now).
+- Acceptance criteria:
+  - Tapping "Log Touch" on a Shelf card opens the Log touch sheet. Saving creates a touchpoint for that thread with chosen date/time and note. Behavior matches Thread Detail Log flow. PRODUCT_STATE.md updated for Shelf interaction.
+
+---
+
+**Phase 21 – Execution order**
+
+- P21-T01 then P21-T02. No API or contract changes required; POST /touchpoints already accepts timestamp.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

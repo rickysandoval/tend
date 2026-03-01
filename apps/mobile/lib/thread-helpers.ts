@@ -64,6 +64,18 @@ export function isGentlyInactive(
 }
 
 /**
+ * Number of calendar days between two dates (midnight-to-midnight).
+ * Used so "yesterday" / "2 days ago" match user expectation, not raw 24h periods.
+ */
+export function getCalendarDaysAgo(date: Date, now: Date = new Date()): number {
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dateStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round(
+    (todayStart.getTime() - dateStart.getTime()) / (24 * 60 * 60 * 1000)
+  );
+}
+
+/**
  * Format a relative time description for when a thread was last touched.
  * Returns a calm, non-punitive description.
  */
@@ -76,14 +88,7 @@ export function formatLastTouched(
 
   const now = new Date();
   const last = new Date(lastTouchedAt);
-
-  // Compare by calendar date, not elapsed milliseconds.
-  // This avoids "11pm yesterday" showing as "Today" because it's < 24h ago.
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const lastDateStart = new Date(last.getFullYear(), last.getMonth(), last.getDate());
-  const diffDays = Math.round(
-    (todayStart.getTime() - lastDateStart.getTime()) / (24 * 60 * 60 * 1000)
-  );
+  const diffDays = getCalendarDaysAgo(last, now);
 
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";

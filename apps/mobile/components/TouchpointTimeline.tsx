@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import type { Touchpoint } from "@/lib/api/types";
+import { getCalendarDaysAgo } from "@/lib/thread-helpers";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
@@ -38,8 +39,7 @@ const SOURCE_LABELS: Record<string, string> = {
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const diffDays = getCalendarDaysAgo(date, now);
 
   if (diffDays === 0) {
     return `Today at ${date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;

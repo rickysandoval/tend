@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { useThread } from "./use-threads";
 import { useObjectives } from "./use-objectives";
 import { useTouchpoints } from "./use-touchpoints";
+import { getCalendarDaysAgo } from "@/lib/thread-helpers";
 import type { Thread, Objective, Touchpoint, ObjectiveStatus } from "@/lib/api/types";
 
 // --- View-model types ---
@@ -75,8 +76,7 @@ function computeDaysSinceLastTouch(lastTouchedAt: string | undefined): number | 
   if (!lastTouchedAt) return undefined;
   const lastDate = new Date(lastTouchedAt);
   const now = new Date();
-  const diffMs = now.getTime() - lastDate.getTime();
-  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  return getCalendarDaysAgo(lastDate, now);
 }
 
 function computeIsOverdue(

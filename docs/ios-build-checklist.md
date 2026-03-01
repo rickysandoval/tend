@@ -28,7 +28,7 @@ Everything that needs to be done so the app can be **built for iOS** and distrib
 
 ### 2.1 Apple Developer account
 
-- [ ] **Enroll in Apple Developer Program** — [developer.apple.com](https://developer.apple.com/programs/)
+- [x] **Enroll in Apple Developer Program** — [developer.apple.com](https://developer.apple.com/programs/)
   - **Cost:** $99/year.
   - Required for: real-device builds, TestFlight, App Store.
   - Without it you can only run in the iOS Simulator.
@@ -42,7 +42,7 @@ Everything that needs to be done so the app can be **built for iOS** and distrib
 
 ### 2.3 Google OAuth (for Sign-In on iOS)
 
-- [ ] **Supabase Auth redirect URLs**
+- [x] **Supabase Auth redirect URLs**
   - In Supabase: **Authentication → URL Configuration**
   - Add redirect URL: `tend://**` (or the exact path Supabase uses, e.g. `tend://auth/callback` if you use a path).
   - This allows the browser OAuth flow to return to the app on iOS (and Android) via the `tend://` scheme.
@@ -56,13 +56,13 @@ Everything that needs to be done so the app can be **built for iOS** and distrib
 
 ## 3. Verification
 
-- [ ] **Simulator (no Apple account required)**  
+- [x] **Simulator (no Apple account required)**  
   `pnpm --filter @tldr/mobile dev:ios` (or `npx expo run:ios`) and confirm app runs.
 
-- [ ] **Device build**  
+- [x] **Device build**  
   `eas build --platform ios --profile preview` → install the built `.ipa` on a device (via EAS link or internal distribution).
 
-- [ ] **Sign-in on iOS**  
+- [x] **Sign-in on iOS**  
   On a real device, open the app → Sign in with Google → complete flow and confirm you see the main app with your data.
 
 ---

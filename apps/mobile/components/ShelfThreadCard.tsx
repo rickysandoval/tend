@@ -27,12 +27,15 @@ interface ShelfThreadCardProps {
   /** Life area color for left accent strip (when grouped) */
   accentColor?: ResolvedLifeAreaColor;
   onMutationError?: (message: string) => void;
+  /** Opens the Log touch sheet for this thread (date/time/note). */
+  onOpenLogSheet?: () => void;
 }
 
 export function ShelfThreadCard({
   thread,
   accentColor,
   onMutationError,
+  onOpenLogSheet,
 }: ShelfThreadCardProps) {
   const router = useRouter();
   const transitionMutation = useTransitionThread();
@@ -115,13 +118,28 @@ export function ShelfThreadCard({
           onPress={handleQuickTouch}
           disabled={isTouching}
           accessibilityRole="button"
-          accessibilityLabel={`Log touch for ${thread.name}`}
+          accessibilityLabel={`Quick touch for ${thread.name}`}
         >
           <FontAwesome name="hand-o-up" size={12} color={Colors.light.success} />
           <Text style={styles.touchText}>
-            {isTouching ? "Logging…" : "Log Touch"}
+            {isTouching ? "Logging…" : "Quick touch"}
           </Text>
         </Pressable>
+
+        {onOpenLogSheet ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.logButton,
+              pressed && styles.actionPressed,
+            ]}
+            onPress={onOpenLogSheet}
+            accessibilityRole="button"
+            accessibilityLabel={`Log touch with date and note for ${thread.name}`}
+          >
+            <Text style={styles.logText}>Log</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -188,5 +206,13 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     fontWeight: "500",
     color: Colors.light.success,
+  },
+  logButton: {
+    paddingHorizontal: Spacing.sm,
+  },
+  logText: {
+    ...Typography.caption,
+    fontWeight: "500",
+    color: Colors.light.tint,
   },
 });

@@ -34,7 +34,6 @@ import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
 import { ArchivedObjectivesSheet } from "@/components/ArchivedObjectivesSheet";
 import { FocusList } from "@/components/FocusList";
 import { TouchpointTimeline } from "@/components/TouchpointTimeline";
-import { AddTouchpointForm } from "@/components/AddTouchpointForm";
 import type { ThreadState, ObjectiveStatus, Touchpoint, Objective } from "@/lib/api/types";
 
 const STATE_BADGE_COLORS: Record<ThreadState, string> = {
@@ -77,8 +76,9 @@ export default function ThreadDetailScreen() {
   const openAdminSheet = useCallback(() => setShowAdminSheet(true), []);
   const closeAdminSheet = useCallback(() => setShowAdminSheet(false), []);
 
-  // Edit touchpoint sheet state
+  // Edit touchpoint sheet state; Log touch sheet uses same component with touchpoint=null
   const [editingTouchpoint, setEditingTouchpoint] = useState<Touchpoint | null>(null);
+  const [logSheetVisible, setLogSheetVisible] = useState(false);
 
   // Objectives: add form hidden by default; archived sheet
   const [showObjectiveAddForm, setShowObjectiveAddForm] = useState(false);
@@ -236,14 +236,28 @@ export default function ThreadDetailScreen() {
     setShowArchivedSheet(true);
   }, []);
 
-  const handleAddTouchpoint = (note: string | undefined) => {
+  const handleQuickTouch = useCallback(() => {
     createTouchpoint.mutate({
       threadId,
       timestamp: new Date().toISOString(),
-      note,
-      source: note === undefined ? "mva" : "manual",
+      source: "mva",
     });
-  };
+  }, [threadId, createTouchpoint]);
+
+  const handleLogTouchCreate = useCallback(
+    (payload: { timestamp: string; note?: string }) => {
+      createTouchpoint.mutate(
+        {
+          threadId,
+          timestamp: payload.timestamp,
+          note: payload.note,
+          source: "manual",
+        },
+        { onSuccess: () => setLogSheetVisible(false) }
+      );
+    },
+    [threadId, createTouchpoint]
+  );
 
   if (vm.isLoading) {
     return (
@@ -325,14 +339,23 @@ export default function ThreadDetailScreen() {
         onClose={closeAdminSheet}
       />
 
-      {/* Edit touchpoint bottom sheet */}
+      {/* Edit touchpoint / Log touch bottom sheet */}
       <EditTouchpointSheet
         touchpoint={editingTouchpoint}
-        visible={editingTouchpoint !== null}
-        onClose={() => setEditingTouchpoint(null)}
+        visible={editingTouchpoint !== null || logSheetVisible}
+        onClose={() => {
+          setEditingTouchpoint(null);
+          setLogSheetVisible(false);
+        }}
+        threadId={threadId}
         onSave={handleTouchpointSave}
+        onCreate={handleLogTouchCreate}
         onDelete={handleTouchpointDelete}
-        isSaving={updateTouchpointMutation.isPending}
+        isSaving={
+          editingTouchpoint
+            ? updateTouchpointMutation.isPending
+            : createTouchpoint.isPending
+        }
         isDeleting={deleteTouchpointMutation.isPending}
       />
 
@@ -452,13 +475,29 @@ export default function ThreadDetailScreen() {
 
         {/* ════════════════════════════════════════════
             LAYER 2: PRIMARY ZONE
-            Quick Touch + Note — most prominent interaction
+            Quick touch (one tap) + Log (opens sheet with date/time/note)
             ════════════════════════════════════════════ */}
         <View style={styles.primaryZone}>
-          <AddTouchpointForm
-            onAdd={handleAddTouchpoint}
-            disabled={isTouchpointMutating}
-          />
+          <View style={styles.primaryActions}>
+            <Pressable
+              style={[styles.logBtn, isTouchpointMutating && styles.primaryBtnDisabled]}
+              onPress={() => setLogSheetVisible(true)}
+              disabled={isTouchpointMutating}
+              accessibilityLabel="Log touch — set date, time, and note"
+              accessibilityRole="button"
+            >
+              <Text style={styles.logBtnText}>Log</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.quickTouchBtn, isTouchpointMutating && styles.primaryBtnDisabled]}
+              onPress={handleQuickTouch}
+              disabled={isTouchpointMutating}
+              accessibilityLabel="Quick touch — log now with no note"
+              accessibilityRole="button"
+            >
+              <Text style={styles.quickTouchBtnText}>Quick touch</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* ════════════════════════════════════════════
@@ -599,6 +638,33 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: Colors.light.borderLight,
+  },
+  primaryActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  logBtn: {
+    backgroundColor: Colors.light.tint,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: Spacing.cardRadius,
+  },
+  logBtnText: {
+    color: "#fff",
+    ...Typography.bodyEmphasis,
+  },
+  quickTouchBtn: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+  },
+  quickTouchBtnText: {
+    ...Typography.body,
+    color: Colors.light.tint,
+    fontWeight: "500",
+  },
+  primaryBtnDisabled: {
+    opacity: 0.5,
   },
 
   // ─── Depth Zone ────────────────────────────────────

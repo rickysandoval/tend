@@ -5,7 +5,7 @@
  * Only `note` and `timestamp` are editable — `source` is display-only.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -26,11 +26,21 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import type { Touchpoint } from "@/lib/api/types";
 
+/** Payload for creating a new touchpoint (Log touch sheet). */
+export interface LogTouchpointPayload {
+  timestamp: string;
+  note?: string;
+}
+
 interface EditTouchpointSheetProps {
   touchpoint: Touchpoint | null;
   visible: boolean;
   onClose: () => void;
+  /** When touchpoint is null, threadId is used for create mode (Log touch). */
+  threadId?: string;
   onSave: (body: { timestamp?: string; note?: string }) => void;
+  /** Called when user saves in create mode (touchpoint is null). */
+  onCreate?: (payload: LogTouchpointPayload) => void;
   onDelete?: (touchpointId: string) => void;
   isSaving?: boolean;
   isDeleting?: boolean;
@@ -59,11 +69,28 @@ const webInputStyle: any = {
   outlineStyle: "none",
 };
 
+function nowDateStr(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function nowTimeStr(): string {
+  const d = new Date();
+  const hours = String(d.getHours()).padStart(2, "0");
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
 export function EditTouchpointSheet({
   touchpoint,
   visible,
   onClose,
+  threadId,
   onSave,
+  onCreate,
   onDelete,
   isSaving,
   isDeleting,
@@ -74,28 +101,45 @@ export function EditTouchpointSheet({
   const [showIosDatePicker, setShowIosDatePicker] = useState(false);
   const [showIosTimePicker, setShowIosTimePicker] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const noteInputRef = useRef<TextInput>(null);
 
-  // Sync state when touchpoint changes
+  const isCreateMode = visible && !touchpoint && !!threadId && !!onCreate;
+
+  // Sync state when touchpoint changes (edit mode) or when opening in create mode
   useEffect(() => {
     if (touchpoint) {
       setNote(touchpoint.note ?? "");
       setValidationError(null);
 
       const d = new Date(touchpoint.timestamp);
-      // Format as YYYY-MM-DD for the date input
       const year = d.getFullYear();
       const month = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
       setDateStr(`${year}-${month}-${day}`);
-
-      // Format as HH:MM for the time input
       const hours = String(d.getHours()).padStart(2, "0");
       const minutes = String(d.getMinutes()).padStart(2, "0");
       setTimeStr(`${hours}:${minutes}`);
       setShowIosDatePicker(false);
       setShowIosTimePicker(false);
+    } else if (isCreateMode) {
+      setNote("");
+      setValidationError(null);
+      setDateStr(nowDateStr());
+      setTimeStr(nowTimeStr());
+      setShowIosDatePicker(false);
+      setShowIosTimePicker(false);
     }
-  }, [touchpoint]);
+  }, [touchpoint, isCreateMode]);
+
+  // Focus note input when opening in create mode
+  useEffect(() => {
+    if (isCreateMode && visible) {
+      const t = setTimeout(() => {
+        noteInputRef.current?.focus();
+      }, 300);
+      return () => clearTimeout(t);
+    }
+  }, [isCreateMode, visible]);
 
   const currentDateTime = getDateFromParts(dateStr, timeStr) ?? new Date();
 
@@ -149,21 +193,27 @@ export function EditTouchpointSheet({
   };
 
   const handleSave = () => {
-    if (!touchpoint) return;
-
-    const updates: { timestamp?: string; note?: string } = {};
-
-    // Build timestamp from date + time
     const newTimestamp = buildTimestamp(dateStr, timeStr);
     if (!newTimestamp) {
       setValidationError("Use format YYYY-MM-DD and HH:MM");
       return;
     }
-    if (newTimestamp && newTimestamp !== touchpoint.timestamp) {
-      updates.timestamp = newTimestamp;
+
+    if (isCreateMode && onCreate) {
+      onCreate({
+        timestamp: newTimestamp,
+        note: note.trim() || undefined,
+      });
+      onClose();
+      return;
     }
 
-    // Note change
+    if (!touchpoint) return;
+
+    const updates: { timestamp?: string; note?: string } = {};
+    if (newTimestamp !== touchpoint.timestamp) {
+      updates.timestamp = newTimestamp;
+    }
     const trimmedNote = note.trim();
     const originalNote = touchpoint.note ?? "";
     if (trimmedNote !== originalNote) {
@@ -177,7 +227,7 @@ export function EditTouchpointSheet({
     }
   };
 
-  if (!touchpoint) return null;
+  if (!touchpoint && !isCreateMode) return null;
 
   const actions = (
     <>
@@ -206,13 +256,15 @@ export function EditTouchpointSheet({
         bounces={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Source (read-only) */}
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Source</Text>
-          <Text style={styles.fieldReadOnly}>
-            {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
-          </Text>
-        </View>
+        {/* Source (read-only) — edit mode only */}
+        {touchpoint ? (
+          <View style={styles.field}>
+            <Text style={styles.fieldLabel}>Source</Text>
+            <Text style={styles.fieldReadOnly}>
+              {SOURCE_LABELS[touchpoint.source] ?? touchpoint.source}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Date input */}
         <View style={styles.field}>
@@ -318,6 +370,7 @@ export function EditTouchpointSheet({
         <View style={styles.field}>
           <Text style={styles.fieldLabel}>Note</Text>
           <TextInput
+            ref={noteInputRef}
             style={[styles.input, styles.noteInput]}
             value={note}
             onChangeText={setNote}
@@ -330,8 +383,8 @@ export function EditTouchpointSheet({
         </View>
       </ScrollView>
       <SheetActionsRow noDivider>{actions}</SheetActionsRow>
-      {/* Danger zone (§5): below Cancel/Save — no confirmation for touchpoints */}
-      {onDelete ? (
+      {/* Danger zone: edit mode only */}
+      {touchpoint && onDelete ? (
         <View style={styles.dangerZone}>
           <Pressable
             style={[styles.deleteButton, (isSaving || isDeleting) && styles.deleteButtonDisabled]}

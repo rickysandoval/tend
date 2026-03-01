@@ -1146,3 +1146,46 @@ Passes. The control is optional and unobtrusive. No guilt, no prompts. User choo
 ### Open Questions
 
 - None. Implementation can use a small filter icon; if the team prefers "Adjust chart" text link for discoverability, that is acceptable.
+
+---
+
+## Log Touch with Date/Time (Thread Detail + Shelf)
+
+> Added: 2026-03-01
+
+Users often log touches later than when the activity actually happened. Today they must log (with "now") then long-press the new touchpoint to edit the date. That's two steps and feels like fixing a mistake. The primary zone on Thread Detail also keeps a large form always visible, which can feel heavy.
+
+### Problem
+
+- Users cannot set the date/time when logging a touch; they have to log and then edit the touchpoint.
+- The always-visible "What did you do? (optional)" form plus Quick touch / Log takes up space and can feel like an empty box waiting to be filled.
+
+### Solution
+
+- **Thread Detail primary zone:** Remove the inline AddTouchpointForm. Replace with:
+  - **Quick touch** — primary control (one tap logs with "now", no note). Same behavior as today's quick touch.
+  - **Log** — opens a bottom sheet with the same fields as Edit Touchpoint: date, time, and note. Default date/time = now; focus on the note input. Note is optional. Saving creates a touchpoint with the chosen timestamp and note so users can backdate in one step.
+- **Shelf:** "Log Touch" opens the same Log touch sheet (instead of immediately creating a touchpoint), so the experience is consistent and Shelf users can also set date/time and note when they want.
+
+### User Stories
+
+- As a user, I want to set when a touch happened when I log it, so I don't have to log and then edit.
+- As a user, I want a one-tap way to log "I did this just now" without opening a form.
+- As a user, I want the option to add a note and/or change the date when I log from Thread Detail or from the Shelf.
+
+### UX Requirements
+
+- **Thread Detail:** Quick touch is the most prominent control (primary button); Log is secondary (e.g. text or outline). Tapping Log opens a bottom sheet titled e.g. "Log a touch" or "When did you do this?" with date, time, and note fields. Date and time default to now; keyboard focus (or initial focus on mobile) on the note field. Empty note is allowed. Save creates the touchpoint with the chosen timestamp and note; Cancel dismisses without creating.
+- **Sheet behavior:** Same layout and interaction as EditTouchpointSheet (date row, time row, note field, Save/Cancel). No "Remove from timeline" in create mode. Validation: only require valid date/time; note is optional.
+- **Shelf:** "Log Touch" on a thread card opens the same Log touch sheet (for that thread), not an immediate quick touch. Quick touch from Shelf can remain as a separate one-tap action if desired, or Shelf can have a single "Log touch" that always opens the sheet; product choice is "Log Touch opens sheet" for consistency.
+- **Calm language:** No change to existing copy; avoid any wording that implies obligation.
+
+### Non-Requirements
+
+- No change to Edit Touchpoint flow (long-press on timeline entry still opens edit sheet).
+- No persistence of "last used" date/time for the Log sheet; always default to now.
+- No mandatory note when using the Log sheet.
+
+### Open Questions
+
+- None. API already accepts `timestamp` on POST /touchpoints; mobile will send the value from the sheet.

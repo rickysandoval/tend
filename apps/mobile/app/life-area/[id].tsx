@@ -23,7 +23,9 @@ import { resolveLifeAreaColor } from "@/lib/life-areas";
 import { formatLastTouched } from "@/lib/thread-helpers";
 import { useLifeArea, useLifeAreas, useUpdateLifeArea } from "@/hooks/use-life-areas";
 import { useThreads } from "@/hooks/use-threads";
+import { useUpdateTouchpoint, useDeleteTouchpoint } from "@/hooks/use-touchpoints";
 import { LifeAreaSettingsSheet } from "@/components/LifeAreaSettingsSheet";
+import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
 import { listTouchpoints } from "@/lib/api/touchpoints";
 import { ThreadCard } from "@/components/ThreadCard";
 import { ActivityCircleViz, type ActivityCircleItem } from "@/components/ActivityCircleViz";
@@ -73,6 +75,13 @@ export default function LifeAreaDetailScreen() {
   const lifeAreaId = id ?? "";
   const router = useRouter();
   const [settingsSheetVisible, setSettingsSheetVisible] = useState(false);
+  const [editingTouchpoint, setEditingTouchpoint] = useState<{
+    touchpoint: Touchpoint;
+    threadId: string;
+  } | null>(null);
+
+  const updateTouchpointMutation = useUpdateTouchpoint();
+  const deleteTouchpointMutation = useDeleteTouchpoint();
 
   const { config: vizConfig } = useActivityConfig();
   const lifeAreaQuery = useLifeArea(lifeAreaId);
@@ -196,6 +205,33 @@ export default function LifeAreaDetailScreen() {
 
   const openSettings = useCallback(() => setSettingsSheetVisible(true), []);
   const closeSettings = useCallback(() => setSettingsSheetVisible(false), []);
+
+  const handleTouchpointLongPress = useCallback((tp: Touchpoint, threadId: string) => {
+    setEditingTouchpoint({ touchpoint: tp, threadId });
+  }, []);
+
+  const handleTouchpointSave = useCallback(
+    (body: { timestamp?: string; note?: string }) => {
+      if (!editingTouchpoint) return;
+      updateTouchpointMutation.mutate(
+        { id: editingTouchpoint.touchpoint.id, threadId: editingTouchpoint.threadId, body },
+        { onSuccess: () => setEditingTouchpoint(null) }
+      );
+    },
+    [editingTouchpoint, updateTouchpointMutation]
+  );
+
+  const handleTouchpointDelete = useCallback(
+    (touchpointId: string) => {
+      if (!editingTouchpoint) return;
+      deleteTouchpointMutation.mutate(
+        { id: touchpointId, threadId: editingTouchpoint.threadId },
+        { onSuccess: () => setEditingTouchpoint(null) }
+      );
+    },
+    [editingTouchpoint, deleteTouchpointMutation]
+  );
+
   const handleSettingsSave = useCallback(
     (name: string, color: string) => {
       if (!lifeArea) return;
@@ -289,8 +325,10 @@ export default function LifeAreaDetailScreen() {
                   key={tp.id}
                   style={styles.timelineEntry}
                   onPress={() => router.push(`/thread/${aId}`)}
+                  onLongPress={() => handleTouchpointLongPress(tp, aId)}
                   accessibilityRole="button"
                   accessibilityLabel={`View ${threadName}`}
+                  accessibilityHint="Long press to edit touchpoint"
                 >
                   <View style={styles.dotColumn}>
                     <View
@@ -400,6 +438,15 @@ export default function LifeAreaDetailScreen() {
         allLifeAreas={lifeAreas}
         onSave={handleSettingsSave}
         isSaving={updateLifeArea.isPending}
+      />
+      <EditTouchpointSheet
+        touchpoint={editingTouchpoint?.touchpoint ?? null}
+        visible={editingTouchpoint !== null}
+        onClose={() => setEditingTouchpoint(null)}
+        onSave={handleTouchpointSave}
+        onDelete={handleTouchpointDelete}
+        isSaving={updateTouchpointMutation.isPending}
+        isDeleting={deleteTouchpointMutation.isPending}
       />
     </>
   );

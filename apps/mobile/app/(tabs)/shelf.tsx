@@ -6,7 +6,9 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useShelfThreadsByLifeArea } from "@/hooks/use-life-areas";
+import { useCreateTouchpoint } from "@/hooks/use-touchpoints";
 import { ShelfLifeAreaSection } from "@/components/ShelfLifeAreaSection";
+import { EditTouchpointSheet } from "@/components/EditTouchpointSheet";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { CreateThreadFAB } from "@/components/CreateThreadFAB";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
@@ -24,12 +26,29 @@ export default function ShelfScreen() {
   const router = useRouter();
   const { areas, isLoading, isError, error, refetch } =
     useShelfThreadsByLifeArea();
+  const createTouchpoint = useCreateTouchpoint();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
+  const [logSheetThreadId, setLogSheetThreadId] = useState<string | null>(null);
 
   const handleMutationError = useCallback((message: string) => {
     setMutationError(message);
   }, []);
+
+  const handleLogTouchCreate = useCallback(
+    (threadId: string) => (payload: { timestamp: string; note?: string }) => {
+      createTouchpoint.mutate(
+        {
+          threadId,
+          timestamp: payload.timestamp,
+          note: payload.note,
+          source: "manual",
+        },
+        { onSuccess: () => setLogSheetThreadId(null) }
+      );
+    },
+    [createTouchpoint]
+  );
 
   const handleToggleArea = useCallback((areaKey: string) => {
     setExpandedAreas((prev) => {
@@ -97,6 +116,7 @@ export default function ShelfScreen() {
                 onToggle={() => handleToggleArea(area.id ?? area.name)}
                 onMutationError={handleMutationError}
                 onNavigate={handleNavigateToLifeArea}
+                onOpenLogSheet={setLogSheetThreadId}
               />
             ))
           ) : (
@@ -109,6 +129,19 @@ export default function ShelfScreen() {
       </ScrollView>
 
       <CreateThreadFAB />
+
+      {/* Log touch sheet — same as Thread Detail */}
+      {logSheetThreadId ? (
+        <EditTouchpointSheet
+          touchpoint={null}
+          visible={true}
+          onClose={() => setLogSheetThreadId(null)}
+          threadId={logSheetThreadId}
+          onSave={() => {}}
+          onCreate={handleLogTouchCreate(logSheetThreadId)}
+          isSaving={createTouchpoint.isPending}
+        />
+      ) : null}
     </View>
   );
 }

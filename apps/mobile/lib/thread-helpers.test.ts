@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import type { Thread } from "@/lib/api/types";
 import {
   formatLastTouched,
+  getCalendarDaysAgo,
   isGentlyInactive,
   categorizeActiveThreads,
 } from "./thread-helpers";
@@ -20,6 +21,29 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     ...overrides,
   };
 }
+
+// ─── getCalendarDaysAgo ───────────────────────────
+
+describe("getCalendarDaysAgo", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns 2 for an event two calendar days ago even if under 48h elapsed", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 1, 11, 10, 0, 0)); // Mar 11 10:00
+
+    const eventDate = new Date("2026-02-09T23:00:00"); // Feb 9 23:00 — ~35h ago
+    expect(getCalendarDaysAgo(eventDate)).toBe(2);
+  });
+
+  it("returns 1 for an event yesterday", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 1, 11, 10, 0, 0));
+
+    expect(getCalendarDaysAgo(new Date("2026-02-10T23:00:00"))).toBe(1);
+  });
+});
 
 // ─── formatLastTouched ────────────────────────────
 
@@ -58,6 +82,13 @@ describe("formatLastTouched", () => {
     vi.setSystemTime(new Date(2026, 1, 11, 1, 0, 0));
 
     expect(formatLastTouched("2026-02-10T23:30:00")).toBe("Yesterday");
+  });
+
+  it("returns '2 days ago' not 'Yesterday' when event was two calendar days ago (e.g. 35h ago)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 1, 11, 10, 0, 0)); // Feb 11 10:00
+
+    expect(formatLastTouched("2026-02-09T23:00:00")).toBe("2 days ago");
   });
 
   it("returns '3 days ago' for 3 days", () => {

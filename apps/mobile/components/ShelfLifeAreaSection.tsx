@@ -20,6 +20,8 @@ interface ShelfLifeAreaSectionProps {
   onToggle: () => void;
   onMutationError?: (message: string) => void;
   onNavigate?: (lifeAreaId: string) => void;
+  /** Opens the Log touch sheet for the given thread (by id). */
+  onOpenLogSheet?: (threadId: string) => void;
 }
 
 export function ShelfLifeAreaSection({
@@ -28,6 +30,7 @@ export function ShelfLifeAreaSection({
   onToggle,
   onMutationError,
   onNavigate,
+  onOpenLogSheet,
 }: ShelfLifeAreaSectionProps) {
   const mostRecentTouch = area.threads.reduce<string | undefined>(
 (latest, t) => {
@@ -105,6 +108,7 @@ export function ShelfLifeAreaSection({
               thread={thread}
               accentColor={area.color}
               onMutationError={onMutationError}
+              onOpenLogSheet={onOpenLogSheet ? () => onOpenLogSheet(thread.id) : undefined}
             />
           ))}
         </View>

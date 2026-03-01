@@ -3,15 +3,6 @@
 Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 feature groups.
 
 ---
-
-
-## Objectives (7)
-
-- Place to see open objectives
-- Sortable objectives
-- Marking objective should count as touchpoint
-
-
 ## Nudges / Quiet thread prompts (3)
 - Feature: reset button if things get away and everything is nudging you
 - Way to silence nudge for a time?
@@ -19,10 +10,6 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 ## Life areas (4)
 
 - Log touch directly to life area
-- Custom colors and icons for activities and or areas?
-- Ability to move thread to another life area
-
-## Touchpoint / thread detail UX (4)
 
 ## Create / new idea flow (1)
 

@@ -321,7 +321,8 @@ Touchpoints can be **deleted** (e.g. accidental add, or undoing an objective-com
 | `ChartFilterSheet` | Overview | Include/exclude life areas from circle viz (persisted) |
 | `FocusList` | Thread Detail | Card-based objectives; add, complete, archive, reopen, delete |
 | `TouchpointTimeline` | Thread Detail | Reverse-chrono touch history; long-press/hover → edit sheet |
-| `AddTouchpointForm` | Thread Detail | "What did you do? (optional)" + Quick touch / Log |
+| Thread Detail primary zone | Thread Detail | Quick touch (one tap) + Log (opens sheet with date, time, note) |
+| `EditTouchpointSheet` | Thread Detail, Life Area Detail, Shelf | Edit touchpoint or create (Log touch): date, time, note; create mode defaults to now, focus on note |
 | `MutationErrorBanner` | All screens | Inline error with dismiss |
 | `StateViews` | All screens | `LoadingView`, `EmptyView`, `ErrorView` |
 

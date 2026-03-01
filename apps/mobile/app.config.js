@@ -28,6 +28,9 @@ const config = {
   ios: {
     bundleIdentifier: "com.rickysan.tend",
     supportsTablet: true,
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
   web: {
     bundler: "metro",
