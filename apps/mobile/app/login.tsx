@@ -24,9 +24,10 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 
 export default function LoginScreen() {
-  const { signIn, signInWithPassword, session, isLoading } =
+  const { signIn, signInWithPassword, signUp, session, isLoading } =
     useAuth();
   const router = useRouter();
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [loadingAction, setLoadingAction] = useState<
     "google" | "password" | null
   >(null);
@@ -84,6 +85,42 @@ export default function LoginScreen() {
     } finally {
       setLoadingAction(null);
     }
+  }
+
+  async function handleSignUp() {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+    if (!normalizedEmail || !normalizedPassword) {
+      setError("Enter both email and password.");
+      return;
+    }
+    if (normalizedPassword.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setLoadingAction("password");
+    setError(null);
+    setInfo(null);
+    try {
+      await signUp(normalizedEmail, normalizedPassword);
+      setInfo("Check your email to confirm your account, then sign in.");
+      setMode("signin");
+      setPassword("");
+    } catch (err) {
+      if (__DEV__) {
+        console.error("[login] Sign-up error:", err);
+      }
+      setError("Couldn't create account. The email may already be in use.");
+    } finally {
+      setLoadingAction(null);
+    }
+  }
+
+  function handleModeToggle() {
+    setMode((m) => (m === "signin" ? "signup" : "signin"));
+    setError(null);
+    setInfo(null);
   }
 
   return (
@@ -163,16 +200,28 @@ export default function LoginScreen() {
                   pressed && styles.signInButtonPressed,
                   loadingAction !== null && styles.signInButtonDisabled,
                 ]}
-                onPress={handlePasswordSignIn}
+                onPress={mode === "signin" ? handlePasswordSignIn : handleSignUp}
                 disabled={loadingAction !== null}
               >
                 {loadingAction === "password" ? (
                   <ActivityIndicator size="small" color={Colors.light.tint} />
                 ) : (
                   <Text style={styles.secondaryButtonText}>
-                    Sign in with email
+                    {mode === "signin" ? "Sign in with email" : "Create account"}
                   </Text>
                 )}
+              </Pressable>
+
+              <Pressable
+                style={styles.modeSwitchBtn}
+                onPress={handleModeToggle}
+                disabled={loadingAction !== null}
+              >
+                <Text style={styles.modeSwitchText}>
+                  {mode === "signin"
+                    ? "Don't have an account? Sign up"
+                    : "Already have an account? Sign in"}
+                </Text>
               </Pressable>
             </View>
 
@@ -298,6 +347,14 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     ...Typography.bodyEmphasis,
     color: Colors.light.tint,
+  },
+  modeSwitchBtn: {
+    alignItems: "center",
+    paddingVertical: Spacing.xs,
+  },
+  modeSwitchText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
   },
   resendBtn: {
     alignItems: "center",

@@ -40,6 +40,8 @@ interface AuthContextValue {
   signIn: () => Promise<void>;
   /** Email/password sign-in fallback */
   signInWithPassword: (email: string, password: string) => Promise<void>;
+  /** Email/password registration — throws on error, resolves when confirmation email is sent */
+  signUp: (email: string, password: string) => Promise<void>;
   /** Sign out and clear session */
   signOut: () => Promise<void>;
 }
@@ -50,6 +52,7 @@ const AuthContext = createContext<AuthContextValue>({
   isLoading: true,
   signIn: async () => {},
   signInWithPassword: async () => {},
+  signUp: async () => {},
   signOut: async () => {},
 });
 
@@ -227,6 +230,27 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
+  // ---- Sign up with email/password ----
+  const signUp = useCallback(async (email: string, password: string) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+
+    if (!normalizedEmail || !normalizedPassword) {
+      throw new Error("Email and password are required");
+    }
+
+    const { error } = await supabase.auth.signUp({
+      email: normalizedEmail,
+      password: normalizedPassword,
+    });
+
+    if (error) {
+      console.error("[auth] Sign-up failed:", error);
+      throw error;
+    }
+    // Email confirmation is enabled — no session yet. Caller handles the UI.
+  }, []);
+
   // ---- Sign out ----
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
@@ -244,9 +268,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isLoading,
       signIn,
       signInWithPassword,
+      signUp,
       signOut,
     }),
-    [session, isLoading, signIn, signInWithPassword, signOut]
+    [session, isLoading, signIn, signInWithPassword, signUp, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
