@@ -63,8 +63,8 @@ Use **focused reads** so large docs don't force loading old content. Read only w
 |-----|------------------------|
 | **AGENT_HANDOFF.md** | The **template** (from top through "Minimal Example") + only the **last 2–3 handoff entries** (from the bottom, blocks separated by `---`). Treat everything above that as history; do not load. |
 | **TASKS.md** | **Status legend**; then find the **current phase** (first phase that has a `todo`). Read that phase in full. Read the **next phase** header and first 1–2 tickets for context. Do **not** load `TASKS_ARCHIVE.md` — it holds archived phases (1–17) for history only. |
-| **ARCHITECTURE.md** | **Guiding Principles**, **Monorepo Structure**, and the **sections that apply to your ticket** (e.g. Backend and Data, API and Contracts, Auth, State Management). Skip sections that don't apply. |
-| **DECISIONS.md** | **Skim** ADR titles/IDs; **read full text** only for ADRs that touch your area or when you need to add a new decision. |
+| **ARCHITECTURE.md** | Read the **Quick reference** at the top first, then **Guiding Principles**, **Monorepo Structure**, and the **sections that apply to your ticket** (e.g. Backend and Data, API and Contracts). Skip sections that don't apply. |
+| **DECISIONS.md** | Read the **summary at top** (if present), then **skim** ADR titles/IDs; **read full text** only for ADRs that touch your area or when you need to add a new decision. |
 | **RUNBOOK.md** | **Recommended Package Scripts** and **Local Development Workflow**. Read **Supabase Workflow** and **OpenAPI and Contract Workflow** only if the task touches DB or API contracts. |
 
 2. Confirm the ticket you're working on.

@@ -7,10 +7,12 @@
     "dev": "pnpm -r --parallel --if-present run dev",
     "lint": "pnpm -r --if-present run lint",
     "check:ascii": "node scripts/check-ascii-punctuation.mjs",
+    "check:docs": "node scripts/check-docs-index.mjs",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "test:e2e": "pnpm -r --if-present run test:e2e",
-    "verify": "pnpm run lint && pnpm run typecheck && pnpm run test"
+    "verify": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run check:docs",
+    "dependabot:update": "node scripts/dependabot-update.mjs"
   },
   "devDependencies": {
     "playwright": "^1.58.2"
@@ -20,7 +22,9 @@
       "ajv": "8.18.0",
       "minimatch": "10.2.3",
       "rollup": "4.59.0",
-      "tar": "7.5.8"
+      "tar": "7.5.10",
+      "dompurify": "3.3.2",
+      "fast-xml-parser": "5.3.8"
     }
   }
 }

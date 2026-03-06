@@ -46,7 +46,9 @@ These are the expected root scripts to standardize agent workflows.
 - `pnpm typecheck` - run type checks
 - `pnpm test` - run unit/integration tests
 - `pnpm test:e2e` - run smoke e2e tests (MVP minimal)
-- `pnpm verify` - lint + typecheck + test (pre-handoff gate)
+- `pnpm check:ascii` - fail on curly quotes/apostrophes (see .cursorrules)
+- `pnpm check:docs` - ensure `docs/README.md` index lists all .md files in `docs/`
+- `pnpm verify` - lint + typecheck + test + check:docs (pre-handoff gate)
 
 If scripts are missing, create them as part of setup tickets (starting with `P1-T01`).
 
@@ -148,6 +150,21 @@ If blocked for external input, set ticket to `blocked` and document required dec
 - Use least-privilege keys/scopes.
 - Keep authentication and user scoping enforced server-side.
 - Log only non-sensitive operational information.
+
+### Dependency security (Dependabot)
+
+To list GitHub Dependabot alerts and update dependencies:
+
+1. **Prerequisite:** [GitHub CLI](https://cli.github.com/) installed and authenticated:
+   ```sh
+   gh auth login
+   ```
+2. From repo root, run:
+   ```sh
+   pnpm run dependabot:update
+   ```
+   This fetches open Dependabot alerts via `gh api`, prints them, then runs `pnpm audit` and `pnpm update -r`. If vulnerabilities remain, add or adjust overrides in the root `package.json` (see existing `pnpm.overrides`) and run `pnpm install`.
+3. **One-off:** List alerts only: `gh api repos/:owner/:repo/dependabot/alerts` (replace with your repo, e.g. `rickysandoval/tend`).
 
 ---
 

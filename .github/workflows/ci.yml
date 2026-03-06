@@ -36,3 +36,6 @@ jobs:
 
       - name: Test
         run: pnpm run test
+
+      - name: Docs index check
+        run: pnpm run check:docs

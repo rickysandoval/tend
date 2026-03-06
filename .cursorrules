@@ -2,6 +2,18 @@
 
 You are an autonomous coding agent working on a Personal Continuity app MVP. Follow these rules strictly.
 
+## Agent context map (entry point only)
+
+This file is the **map**, not the manual. Do not grow it into an encyclopedia. For deeper context, go to:
+
+- **What to do:** `TASKS.md` (current phase + ticket acceptance criteria)
+- **Current state:** `AGENT_HANDOFF.md` (latest entry only; see tier rules)
+- **Constraints:** `ARCHITECTURE.md`, `DECISIONS.md` (focused read by ticket; see `AGENT_WORKFLOW_TIERS.md`)
+- **How to run / ops:** `RUNBOOK.md`
+- **Detailed specs / plans:** `docs/` (see `docs/README.md` for where to look)
+
+**Repository as system of record.** If a decision or constraint is not in this repo (DECISIONS.md, ARCHITECTURE.md, handoff, or task), treat it as unknown—ask or document it; do not assume from prior chat.
+
 ## Fresh Session (New Chat)
 
 When the user says they are starting a **new chat** or gives you a **resume prompt** (e.g. "Pick up from handoff and run Phase X to completion"):
@@ -13,10 +25,10 @@ When the user says they are starting a **new chat** or gives you a **resume prom
 ## Before Starting Any Work
 
 1. **Choose workflow tier** (see `AGENT_WORKFLOW_TIERS.md`). Use **Light** for single-package, no-DB/no-contract, clearly scoped tasks; use **Full** for multi-package, DB/OpenAPI, phase boundaries, or when unsure.
-2. **Load context by tier:**
+2. **Load context progressively:** Start with TASKS + latest handoff; pull in ARCHITECTURE, DECISIONS, RUNBOOK only when the task needs them (see tier rules). Do not load full docs up front.
    - **Light:** Read only `TASKS.md` and the latest handoff entry in `AGENT_HANDOFF.md`. Skip ARCHITECTURE, IMPLEMENTATION_PLAN, DECISIONS, RUNBOOK unless the task needs them (e.g. API/schema change).
    - **Full:** Read `TASKS.md`, `AGENT_HANDOFF.md`, `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md`, `DECISIONS.md`, `RUNBOOK.md`.
-3. Confirm which ticket you're working on before writing any code.
+4. Confirm which ticket you're working on before writing any code.
 
 ## Execution Rules
 
@@ -125,6 +137,14 @@ pnpm --filter @tldr/api db:stop       # stop local Supabase
 - **Use only straight double quotes** `"` (U+0022) in code and config. Avoid Unicode curly/smart quotes `"` `"` (U+201C, U+201D).
 - When writing or editing prose (docs, comments, commit messages), prefer ASCII apostrophe and straight quotes so edits and grep work reliably.
 - To verify the repo is clean: `pnpm run check:ascii` (fails on curly apostrophes/quotes). Optionally add to CI or pre-commit.
+
+## Lint and error messages (for agent legibility)
+
+When adding or changing a lint, script, or validation: **write the error message so it tells the agent how to fix.** Example: "Use ASCII apostrophe (U+0027). Run `pnpm run check:ascii`." This injects remediation into context and reduces guesswork.
+
+## Golden principles (encode once, enforce everywhere)
+
+The rules below are non-negotiable. They are enforced by typecheck, tests, contracts, and convention. When in doubt, prefer updating a rule or adding a lint over one-off exceptions.
 
 ## Anti-Patterns (Do Not Ship)
 
