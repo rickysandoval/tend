@@ -6,17 +6,21 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
 } from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useActiveThreadsByLifeArea } from "@/hooks/use-life-areas";
-import { useOpenObjectives } from "@/hooks/use-objectives";
+import { useOpenObjectives, openObjectivesKey } from "@/hooks/use-objectives";
 import { useCreateTouchpoint, useRecentTouchpoints } from "@/hooks/use-touchpoints";
+import { threadKeys } from "@/hooks/use-threads";
+import { touchpointKeys } from "@/hooks/use-touchpoints";
 import { useCalendarEvents } from "@/hooks/use-calendar";
 import { MutationErrorBanner } from "@/components/MutationErrorBanner";
 import { UpcomingEvents } from "@/components/UpcomingEvents";
@@ -49,13 +53,32 @@ import { getOnboardingCompleted } from "@/lib/onboarding-storage";
  */
 export default function OverviewScreen() {
   const router = useRouter();
-  const { areas, allThreads, lifeAreas, isLoading, isError, error, refetch } =
+  const queryClient = useQueryClient();
+  const { areas, allThreads, lifeAreas, isLoading, isRefetching, isError, error, refetch } =
     useActiveThreadsByLifeArea();
   const openObjectivesQuery = useOpenObjectives();
   const createTouchpoint = useCreateTouchpoint();
   const { config: vizConfig } = useActivityConfig();
   const recentTouchpointsQuery = useRecentTouchpoints(vizConfig.cutoffDays);
   const calendarQuery = useCalendarEvents();
+
+  const refreshing = isRefetching || openObjectivesQuery.isRefetching || recentTouchpointsQuery.isRefetching;
+  const onRefresh = useCallback(() => {
+    refetch();
+    openObjectivesQuery.refetch();
+    recentTouchpointsQuery.refetch();
+    calendarQuery.refetch();
+  }, [refetch, openObjectivesQuery, recentTouchpointsQuery, calendarQuery]);
+
+  // Invalidate key queries when the overview tab comes into focus so navigating
+  // back from a thread or other screen always shows fresh data.
+  useFocusEffect(
+    useCallback(() => {
+      queryClient.invalidateQueries({ queryKey: threadKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: openObjectivesKey });
+      queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
+    }, [queryClient])
+  );
 
   // Has the user completed or skipped onboarding? (null = not yet loaded from storage)
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
@@ -176,6 +199,9 @@ export default function OverviewScreen() {
           style={styles.container}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
         >
           {createTouchpoint.error ? (
             <MutationErrorBanner

@@ -155,6 +155,7 @@ export function useActiveThreadsByLifeArea() {
     allThreads: threads,
     lifeAreas,
     isLoading: threadQuery.isLoading || lifeAreaQuery.isLoading,
+    isRefetching: threadQuery.isRefetching || lifeAreaQuery.isRefetching,
     isError: threadQuery.isError || lifeAreaQuery.isError,
     error: threadQuery.error || lifeAreaQuery.error,
     refetch: () => {

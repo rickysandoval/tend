@@ -4,6 +4,7 @@ This directory holds detailed specs, plans, and references. **Start from the roo
 
 | Area | File | When to read |
 |------|------|----------------|
+| **Data layer** | `data-layer.md` | Query keys, mutation->invalidation map, new mutation checklist |
 | **UI / components** | `SlideUpSheet-ideal-pattern.md` | Bottom sheets, slide-up UX reference |
 | | `BottomSheet-component-plan.md` | BottomSheet API, migration notes |
 | | `ui-patterns.md` | Shared UI patterns |

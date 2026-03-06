@@ -280,6 +280,10 @@ export function useDeleteThread() {
     mutationFn: deleteThread,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: threadKeys.lists() });
+      // Deleting a thread removes its touchpoints and objectives server-side.
+      // Use root keys to avoid circular imports with use-touchpoints / use-objectives.
+      queryClient.invalidateQueries({ queryKey: ["touchpoints"] });
+      queryClient.invalidateQueries({ queryKey: ["objectives"] });
     },
   });
 }

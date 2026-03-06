@@ -1,6 +1,6 @@
 # Feedback Grouped by Feature
 
-Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 feature groups.
+Parsed from production feedback (2026-02-13 to 2026-02-15). 6 items across 6 feature groups.
 
 ---
 ## Nudges / Quiet thread prompts (3)
@@ -19,14 +19,6 @@ Parsed from production feedback (2026-02-13 to 2026-02-15). 31 items across 15 f
 
 - Data export
 
-
-## Documentation (1)
-
-- Need a readme
-
-## General overwhelm / philosophy (1)
-
-- There's a point at which I start to feel like oh no is this overwhelming to track this many things. I think the more general grouping thing showing relative weights will help and also more emphasis on what you've done
 
 ## Future / roadmap (1)
 

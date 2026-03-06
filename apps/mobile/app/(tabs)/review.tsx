@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useState, useCallback } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
+import { View, Text, ScrollView, Pressable, StyleSheet, RefreshControl } from "react-native";
 import { useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useQuery } from "@tanstack/react-query";
@@ -92,12 +92,41 @@ function groupTouchpointsByDay(touchpoints: Touchpoint[]): DayGroup[] {
   return groups;
 }
 
+/** Fill in days with no touchpoints between the earliest data day and today. */
+function fillEmptyDays(groups: DayGroup[]): DayGroup[] {
+  if (groups.length === 0) return [];
+
+  const groupMap = new Map(groups.map((g) => [g.dayKey, g]));
+  // groups is sorted desc, so last entry is the earliest
+  const earliestKey = groups[groups.length - 1].dayKey;
+  const todayKey = getDayKey(new Date().toISOString());
+
+  const result: DayGroup[] = [];
+  const [ey, em, ed] = earliestKey.split("-").map(Number);
+  const current = new Date(ey, em - 1, ed);
+  const [ty, tm, td] = todayKey.split("-").map(Number);
+  const today = new Date(ty, tm - 1, td);
+
+  while (current <= today) {
+    const y = current.getFullYear();
+    const m = String(current.getMonth() + 1).padStart(2, "0");
+    const d = String(current.getDate()).padStart(2, "0");
+    const key = `${y}-${m}-${d}`;
+    result.push(groupMap.get(key) ?? { dayKey: key, touchpoints: [], threadIds: [] });
+    current.setDate(current.getDate() + 1);
+  }
+
+  return result.sort((a, b) => b.dayKey.localeCompare(a.dayKey));
+}
+
 export default function ReviewScreen() {
   const router = useRouter();
   const [range, setRange] = useState<ReviewRange>("week");
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
+  const [showAllObjectives, setShowAllObjectives] = useState(false);
+  const OBJECTIVES_INITIAL_LIMIT = 5;
   const since = useMemo(() => getSinceForRange(range), [range]);
-  const { data, isLoading, isError, error, refetch } =
+  const { data, isLoading, isRefetching, isError, error, refetch } =
     useTouchpointsInRange(since);
   const threadsQuery = useThreads({ limit: 200 });
   const lifeAreasQuery = useLifeAreas();
@@ -117,23 +146,39 @@ export default function ReviewScreen() {
     return map;
   }, [threads, lifeAreas]);
   const touchpoints = data?.data ?? [];
-  const dayGroups = useMemo(() => groupTouchpointsByDay(touchpoints), [touchpoints]);
+  const dayGroups = useMemo(() => fillEmptyDays(groupTouchpointsByDay(touchpoints)), [touchpoints]);
   const hasTouchpoints = touchpoints.length > 0;
 
   const completedObjectivesQuery = useQuery({
     queryKey: ["objectives", "completed"],
     queryFn: () => listObjectives({ status: "completed", limit: 200 }),
   });
+  const archivedObjectivesQuery = useQuery({
+    queryKey: ["objectives", "archived"],
+    queryFn: () => listObjectives({ status: "archived", limit: 200 }),
+  });
   const objectivesCompletedInRange = useMemo(() => {
-    const list = completedObjectivesQuery.data?.data ?? [];
+    const completed = completedObjectivesQuery.data?.data ?? [];
+    const archived = archivedObjectivesQuery.data?.data ?? [];
     const rangeEnd = new Date().toISOString();
-    return list.filter(
-      (obj: Objective) =>
-        obj.completedAt &&
-        obj.completedAt >= since &&
-        obj.completedAt <= rangeEnd
-    );
-  }, [completedObjectivesQuery.data?.data, since]);
+    return [...completed, ...archived]
+      .filter(
+        (obj: Objective) =>
+          obj.completedAt &&
+          obj.completedAt >= since &&
+          obj.completedAt <= rangeEnd
+      )
+      .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
+  }, [completedObjectivesQuery.data?.data, archivedObjectivesQuery.data?.data, since]);
+
+  const refreshing = isRefetching || threadsQuery.isRefetching || completedObjectivesQuery.isRefetching || archivedObjectivesQuery.isRefetching;
+  const onRefresh = useCallback(() => {
+    refetch();
+    threadsQuery.refetch();
+    lifeAreasQuery.refetch();
+    completedObjectivesQuery.refetch();
+    archivedObjectivesQuery.refetch();
+  }, [refetch, threadsQuery, lifeAreasQuery, completedObjectivesQuery, archivedObjectivesQuery]);
 
   const toggleDay = useCallback((dayKey: string) => {
     setExpandedDays((prev) => {
@@ -178,6 +223,9 @@ export default function ReviewScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
     >
       <Text style={styles.heading}>Review</Text>
       <Text style={styles.subtext}>What you've been up to</Text>
@@ -219,7 +267,10 @@ export default function ReviewScreen() {
               : "Objectives completed this month"}
           </Text>
           <View style={styles.objectiveList}>
-            {objectivesCompletedInRange.map((obj) => {
+            {(showAllObjectives
+              ? objectivesCompletedInRange
+              : objectivesCompletedInRange.slice(0, OBJECTIVES_INITIAL_LIMIT)
+            ).map((obj) => {
               const info = threadMap.get(obj.threadId);
               return (
                 <Pressable
@@ -242,6 +293,20 @@ export default function ReviewScreen() {
                 </Pressable>
               );
             })}
+            {objectivesCompletedInRange.length > OBJECTIVES_INITIAL_LIMIT && (
+              <Pressable
+                onPress={() => setShowAllObjectives((v) => !v)}
+                style={styles.showMoreButton}
+                accessibilityRole="button"
+                accessibilityLabel={showAllObjectives ? "Show fewer objectives" : `Show ${objectivesCompletedInRange.length - OBJECTIVES_INITIAL_LIMIT} more objectives`}
+              >
+                <Text style={styles.showMoreText}>
+                  {showAllObjectives
+                    ? "Show less"
+                    : `Show ${objectivesCompletedInRange.length - OBJECTIVES_INITIAL_LIMIT} more`}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
       ) : null}
@@ -271,6 +336,9 @@ export default function ReviewScreen() {
                   )}
                 </Pressable>
                 <View style={styles.threadList}>
+                  {group.threadIds.length === 0 && (
+                    <Text style={styles.emptyDayText}>No activity</Text>
+                  )}
                   {group.threadIds.map((threadId) => {
                     const info = threadMap.get(threadId);
                     const name = info?.name ?? "Unknown thread";
@@ -364,6 +432,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.background,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    flexShrink: 0,
   },
   rangeChipActive: {
     backgroundColor: Colors.light.tint,
@@ -415,6 +484,12 @@ const styles = StyleSheet.create({
   },
   threadRowPressed: {
     opacity: 0.7,
+  },
+  emptyDayText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    paddingVertical: Spacing.xs,
+    fontStyle: "italic",
   },
   threadName: {
     ...Typography.body,
@@ -481,5 +556,14 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Colors.light.textSecondary,
     marginTop: 2,
+  },
+  showMoreButton: {
+    paddingVertical: Spacing.sm,
+    paddingLeft: Spacing.sm,
+  },
+  showMoreText: {
+    ...Typography.caption,
+    color: Colors.light.tint,
+    fontWeight: "600",
   },
 });

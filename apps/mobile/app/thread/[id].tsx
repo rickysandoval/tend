@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  RefreshControl,
 } from "react-native";
 import { useLocalSearchParams, Stack, useRouter } from "expo-router";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -440,6 +441,9 @@ export default function ThreadDetailScreen() {
             showFirstRunOverlay && styles.contentWithFirstRunOverlay,
           ]}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl refreshing={vm.isRefetching} onRefresh={vm.refetch} />
+          }
         >
         {/* Mutation error banner */}
         {mutationError ? (

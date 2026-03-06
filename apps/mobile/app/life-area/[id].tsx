@@ -11,7 +11,7 @@
  */
 
 import { useMemo, useState, useCallback } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView, RefreshControl } from "react-native";
 import { useLocalSearchParams, Stack, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -202,6 +202,13 @@ export default function LifeAreaDetailScreen() {
   const isLoading = lifeAreaQuery.isLoading || activitiesQuery.isLoading;
   const isError = lifeAreaQuery.isError || activitiesQuery.isError;
   const error = lifeAreaQuery.error || activitiesQuery.error;
+  const refreshing = lifeAreaQuery.isRefetching || activitiesQuery.isRefetching || touchpointsQuery.isRefetching;
+  const onRefresh = useCallback(() => {
+    lifeAreaQuery.refetch();
+    lifeAreasQuery.refetch();
+    activitiesQuery.refetch();
+    touchpointsQuery.refetch();
+  }, [lifeAreaQuery, lifeAreasQuery, activitiesQuery, touchpointsQuery]);
 
   const openSettings = useCallback(() => setSettingsSheetVisible(true), []);
   const closeSettings = useCallback(() => setSettingsSheetVisible(false), []);
@@ -274,6 +281,9 @@ export default function LifeAreaDetailScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         {/* ════════════════════════════════════════════
             HERO ZONE

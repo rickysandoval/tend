@@ -52,8 +52,10 @@ export interface ThreadDetailViewModel {
 
   // --- Query states ---
   isLoading: boolean;
+  isRefetching: boolean;
   isError: boolean;
   error: Error | null;
+  refetch: () => void;
 
   /** Individual query states for granular UI control. */
   queries: {
@@ -146,17 +148,27 @@ export function useThreadDetail(threadId: string): ThreadDetailViewModel {
 
   const isLoading =
     threadQuery.isLoading || objectivesQuery.isLoading || touchpointsQuery.isLoading;
+  const isRefetching =
+    threadQuery.isRefetching || objectivesQuery.isRefetching || touchpointsQuery.isRefetching;
   const isError =
     threadQuery.isError || objectivesQuery.isError || touchpointsQuery.isError;
   const error =
     threadQuery.error ?? objectivesQuery.error ?? touchpointsQuery.error ?? null;
 
+  const refetch = () => {
+    threadQuery.refetch();
+    objectivesQuery.refetch();
+    touchpointsQuery.refetch();
+  };
+
   return {
     thread,
     ...derived,
     isLoading,
+    isRefetching,
     isError,
     error,
+    refetch,
     queries: {
       thread: {
         isLoading: threadQuery.isLoading,

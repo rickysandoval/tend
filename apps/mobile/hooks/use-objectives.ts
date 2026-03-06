@@ -183,11 +183,10 @@ export function useUpdateObjective() {
       queryClient.invalidateQueries({
         queryKey: threadKeys.detail(variables.threadId),
       });
-      // Completing or un-completing an objective creates/removes a touchpoint — refetch timeline
+      // Completing or un-completing an objective creates/removes a touchpoint server-side.
+      // Invalidate all touchpoint queries (covers listByThread, recent viz, and review timeline).
       if (variables.body.status !== undefined) {
-        queryClient.invalidateQueries({
-          queryKey: touchpointKeys.listByThread(variables.threadId),
-        });
+        queryClient.invalidateQueries({ queryKey: touchpointKeys.all });
       }
     },
   });

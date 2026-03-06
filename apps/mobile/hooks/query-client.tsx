@@ -5,10 +5,18 @@
  *  - staleTime: 30s (threads don't change super frequently)
  *  - retry: 1 (one retry on failure, avoid hammering API)
  *  - refetchOnWindowFocus: true (keep data fresh when app regains focus)
+ *
+ * focusManager is wired to React Native AppState so that refetchOnWindowFocus
+ * actually fires when the app comes back to the foreground on native.
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AppState } from "react-native";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+
+AppState.addEventListener("change", (status) => {
+  focusManager.setFocused(status === "active");
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
