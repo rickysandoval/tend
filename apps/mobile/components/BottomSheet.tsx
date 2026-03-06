@@ -18,7 +18,6 @@ import {
   Pressable,
   Modal,
   StyleSheet,
-  Platform,
   KeyboardAvoidingView,
 } from "react-native";
 import Colors from "@/constants/Colors";
@@ -67,8 +66,9 @@ export function BottomSheet({
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
           style={styles.keyboardAvoid}
+          keyboardVerticalOffset={0}
         >
           {sheetContent}
         </KeyboardAvoidingView>

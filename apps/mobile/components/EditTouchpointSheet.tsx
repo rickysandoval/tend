@@ -102,6 +102,7 @@ export function EditTouchpointSheet({
   const [showIosTimePicker, setShowIosTimePicker] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const noteInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
 
   const isCreateMode = visible && !touchpoint && !!threadId && !!onCreate;
 
@@ -248,9 +249,16 @@ export function EditTouchpointSheet({
 
   const scrollMaxHeight = Dimensions.get("window").height * 0.85;
 
+  const scrollNoteIntoView = () => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 100);
+  };
+
   return (
     <BottomSheet visible={visible} onClose={onClose}>
       <ScrollView
+        ref={scrollViewRef}
         style={[styles.sheetScroll, { maxHeight: scrollMaxHeight }]}
         contentContainerStyle={styles.sheetContent}
         bounces={false}
@@ -379,6 +387,7 @@ export function EditTouchpointSheet({
             multiline
             numberOfLines={3}
             editable={!isSaving}
+            onFocus={scrollNoteIntoView}
           />
         </View>
       </ScrollView>

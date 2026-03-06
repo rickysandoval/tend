@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- Foreground only: T shape. No background - use backgroundColor in app.config.js. -->
-  <g transform="translate(512,512) scale(0.92) translate(-512,-512)">
+  <!-- Foreground only: T shape. Scaled to fit Android adaptive icon safe zone (inner ~66%). -->
+  <g transform="translate(512,512) scale(0.85) translate(-512,-512)">
     <rect x="162" y="170" width="275" height="140" fill="#B08248"/>
     <rect x="587" y="170" width="275" height="140" fill="#4E7BA5"/>
     <rect x="437" y="170" width="150" height="342" fill="#B86B7A"/>
