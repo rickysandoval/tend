@@ -65,17 +65,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="shelf"
-        options={{
-          title: "Shelf / Ideas",
-          headerTitle: () => <TendTitle />,
-          tabBarIcon: ({ color }) => (
-            <TabBarIcon name="lightbulb-o" color={color} />
-          ),
-          tabBarLabel: "Shelf",
-        }}
-      />
-      <Tabs.Screen
         name="review"
         options={{
           title: "Review",
@@ -84,6 +73,17 @@ export default function TabLayout() {
             <TabBarIcon name="calendar" color={color} />
           ),
           tabBarLabel: "Review",
+        }}
+      />
+      <Tabs.Screen
+        name="shelf"
+        options={{
+          title: "Shelf / Ideas",
+          headerTitle: () => <TendTitle />,
+          tabBarIcon: ({ color }) => (
+            <TabBarIcon name="lightbulb-o" color={color} />
+          ),
+          tabBarLabel: "Shelf",
         }}
       />
     </Tabs>
