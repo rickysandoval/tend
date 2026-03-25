@@ -23,7 +23,7 @@
     "@supabase/supabase-js": "^2.97.0",
     "@tldr/domain": "workspace:*",
     "dotenv": "^17.3.1",
-    "fastify": "^5.8.1",
+    "fastify": "^5.8.3",
     "jsonwebtoken": "^9.0.3",
     "jwks-rsa": "^3.2.2"
   },
