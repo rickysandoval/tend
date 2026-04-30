@@ -50,8 +50,11 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 /** Show if (A) has nudges and is past nudge time, or (B) untouched 30+ days. Respects reset date. */
 function isQuietForWhatsNext(thread: Thread, now: Date, resetDate?: string | null): boolean {
   const effLast = effectiveLastTouched(thread.lastTouchedAt, resetDate);
-  if (isGentlyInactive(thread, now, effLast)) return true;
-  const baseline = effLast ?? thread.createdAt;
+  // When a reset date exists and the thread has no effective touch since it,
+  // treat the reset date as the new baseline so the 30-day clock starts there.
+  const effectiveBaseline = effLast ?? (resetDate || undefined);
+  if (isGentlyInactive(thread, now, effectiveBaseline)) return true;
+  const baseline = effectiveBaseline ?? thread.createdAt;
   return now.getTime() - new Date(baseline).getTime() > THIRTY_DAYS_MS;
 }
 

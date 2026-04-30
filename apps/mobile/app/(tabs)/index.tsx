@@ -168,7 +168,7 @@ export default function OverviewScreen() {
       name: includedAreas[i].name,
       color: includedAreas[i].color,
     }));
-  }, [includedAreas, recentTouchpointsQuery.data?.data, vizConfig]);
+  }, [includedAreas, recentTouchpointsQuery.data?.data, vizConfig, resetDate]);
 
   if (isLoading) {
     return (
