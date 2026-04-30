@@ -9,6 +9,6 @@
     "validate": "redocly lint --extends=minimal openapi.yaml"
   },
   "devDependencies": {
-    "@redocly/cli": "^2.19.0"
+    "@redocly/cli": "^2.30.3"
   }
 }
