@@ -1,6 +1,7 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useState, useCallback } from "react";
 import { useRouter } from "expo-router";
+import { useResetDate } from "@/hooks/use-reset-date";
 
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
@@ -27,6 +28,7 @@ export default function ShelfScreen() {
   const router = useRouter();
   const { areas, isLoading, isError, error, refetch } =
     useShelfThreadsByLifeArea();
+  const resetDate = useResetDate();
   const createTouchpoint = useCreateTouchpoint();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [expandedAreas, setExpandedAreas] = useState<Set<string>>(new Set());
@@ -123,6 +125,7 @@ export default function ShelfScreen() {
                 onMutationError={handleMutationError}
                 onNavigate={handleNavigateToLifeArea}
                 onOpenLogSheet={setLogSheetThreadId}
+                resetDate={resetDate}
               />
             ))
           ) : (

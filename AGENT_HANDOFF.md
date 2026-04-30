@@ -136,48 +136,27 @@ Resume work on ticket <TICKET_ID> using `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.
 - Next action:
   - Finalize error schema and add examples for each core resource.
 
-> Older entries (Phases 13–20) archived in `docs/archive/AGENT_HANDOFF_archive.md`.
+> Older entries (Phases 13–24) archived in `docs/archive/AGENT_HANDOFF_archive.md`.
 
 ---
 
-## Handoff — 2026-03-01 (Light) — Phase 21 complete
+## Handoff — 2026-04-30 (Light) — Phase 26 complete
 
-- **Tickets:** P21-T01 — done; P21-T02 — done
-- **Summary:** Log Touch with date/time: (1) Thread Detail primary zone now has Quick touch (one tap, current time, no note) and Log (opens bottom sheet with date, time, note; default now, focus on note; save creates touchpoint). EditTouchpointSheet extended for create mode (touchpoint=null, threadId, onCreate). (2) Shelf cards: Quick touch (one tap) + Log (opens same Log touch sheet for that thread). No API/contract changes; POST /touchpoints already accepts timestamp.
-- **Files changed:** `apps/mobile/components/EditTouchpointSheet.tsx`, `apps/mobile/app/thread/[id].tsx`, `apps/mobile/app/(tabs)/shelf.tsx`, `apps/mobile/components/ShelfLifeAreaSection.tsx`, `apps/mobile/components/ShelfThreadCard.tsx`, `TASKS.md`, `PRODUCT_STATE.md`
-- **Validation:** `pnpm --filter @tldr/mobile typecheck`, `pnpm --filter @tldr/mobile test` — pass
-- **Next:** Phase 21 complete. No further tickets in phase; next phase in TASKS.md when added.
-
----
-
-## Handoff — 2026-03-01 (Light) — Phase 22 complete
-
-- **Tickets:** P22-T01 — done; P22-T02 — done; P22-T03 — done
-- **Summary:** Week/Month in Review (Review tab): (1) Third tab "Review" with calendar icon; route `(tabs)/review.tsx`. Range selector "This week" / "This month" (session state). Empty state when no touchpoints in range ("Nothing this week yet" / "A quiet week. That's okay too."). (2) Day-by-day timeline: touchpoints fetched via GET /touchpoints?since=&limit=500 (no threadId); grouped by calendar day (local time); reverse-chrono; each day shows thread name + life area; tap row → thread detail. Expand/collapse per day to show touchpoint notes (only when notes exist). (3) Objectives block: fetch completed objectives, filter client-side by completedAt in range; section "Objectives completed this week/month" with list (label + thread name), tap → thread detail; calm empty line when none.
-- **Files changed:** `apps/mobile/app/(tabs)/_layout.tsx`, `apps/mobile/app/(tabs)/review.tsx` (new), `apps/mobile/hooks/use-touchpoints.ts`, `TASKS.md`, `PRODUCT_STATE.md`
-- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass
-- **Next:** Phase 22 complete. No further tickets in phase; next phase in TASKS.md when added.
+- **Tickets:** P26-T01 — done; P26-T02 — done; P26-T03 — done
+- **Summary:** Thread merge (Option A — full merge): (1) Contract: added `POST /threads/{threadId}/merge` with `MergeThreadsRequest { sourceThreadIds: string[] }` and `MergeThreadsRequest` schema. (2) Domain: `validateThreadMerge(targetId, sourceIds)` — rejects empty, duplicates, target-in-sources; 4 tests added. (3) API: handler verifies ownership, moves touchpoints + objectives via `UPDATE ... IN (sourceIds)`, archives source threads, returns updated target; integration tests added to `threads.integration.test.ts` (needs `db:start` to run). (4) Mobile: `MergeThreadsRequest` type, `mergeThreads()` API client, `useMergeThreads()` hook (invalidates threads/touchpoints/objectives on success); `EditThreadSheet` gets a "Merge threads into this one" action in the danger zone — two-step flow: thread picker modal (multi-select, shows name + life area) → confirmation modal (warns about archive) → executes merge and closes sheet.
+- **Files changed:** `packages/contracts/openapi.yaml`, `packages/domain/src/validation.ts`, `packages/domain/src/validation.test.ts`, `apps/api/src/routes/threads.ts`, `apps/api/src/routes/threads.integration.test.ts`, `apps/mobile/lib/api/types.ts`, `apps/mobile/lib/api/threads.ts`, `apps/mobile/hooks/use-threads.ts`, `apps/mobile/components/EditThreadSheet.tsx`, `TASKS.md`
+- **Validation:** All quality gates pass. API integration tests excluded from default `test` run (need `db:start`); run via `pnpm --filter @tldr/api test:integration`.
+- **Next:** Phase 27 (Soft Reset) — start with P27-T01 (storage + Settings UI).
 
 ---
 
-## Handoff — 2026-03-01 (Light) — Phase 23 complete
+## Handoff — 2026-04-30 (Light) — Phase 25 complete
 
-- **Tickets:** P23-T01 — done
-- **Summary:** First-run onboarding wizard (mobile only, no API/contract/DB changes). Trigger: Overview redirects to `/onboarding` when `allThreads.length === 0` after data loads. Three-step wizard: (1) Welcome — "No streaks. No guilt. Just pick up where you left off." + Get started + Skip setup; (2) Life Areas — 9 suggestion chips with palette colors (Work/ocean, Health/sage, Hobbies/amber, Learning/lavender, Creative/rose, Home/terra, Social/teal, Finance/forest, Self Care/plum) + custom area input; (3) Threads — suggestion chips per selected area + custom thread input per area. "Start tending" creates life areas then threads sequentially via `mutateAsync()` then navigates to `/(tabs)`. "Skip setup" link on steps 2 and 3. Also updated `.expo/types/router.d.ts` to include `/onboarding` typed route (auto-generated file; will be regenerated on next dev-server start).
-- **Files changed:** `apps/mobile/app/onboarding.tsx` (new), `apps/mobile/app/(tabs)/index.tsx` (onboarding redirect useEffect), `apps/mobile/app/_layout.tsx` (Stack.Screen for onboarding), `apps/mobile/.expo/types/router.d.ts` (typed route added), `TASKS.md`, `AGENT_HANDOFF.md`
+- **Tickets:** P25-T01 — done; P25-T02 — done
+- **Summary:** Active-thread filtering: (1) Overview activity circle viz now excludes life areas with zero active threads. Fix: added `a.threadCount > 0` to the `includedAreas` useMemo filter in `app/(tabs)/index.tsx`. Root cause was `groupThreadsByLifeArea` explicitly padding empty life area groups even when `useActiveThreadsByLifeArea` passes only active threads. (2) Objectives screen now excludes objectives from non-active threads. Fix: switched `objectives.tsx` from `useThreads({ limit: 100 })` to `useActiveThreads()` and added `threadMetaById.has(id)` guard in `sortedThreadIds` — objectives belonging to non-active threads have no meta entry and are filtered out. Both changes are mobile-only; no API/contract changes required.
+- **Files changed:** `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/app/objectives.tsx`
 - **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
-- **Next:** Phase 23 complete. No further tickets; next work item when added to TASKS.md.
-
----
-
-
-## Handoff — 2026-03-01 (Light) — Onboarding dev reset
-
-- **Ticket:** (untracked, dev-tooling follow-up to P23-T01)
-- **Summary:** Added "Reset for onboarding test" row to Settings > Development section. Tapping it shows a destructive confirmation alert; on confirm, fetches all threads (limit 200, all states) and deletes each via the existing DELETE /threads/:id API, invalidates the thread list query cache, then navigates to Overview — which fires the zero-threads redirect to /onboarding.
-- **Files changed:** `apps/mobile/app/settings.tsx`
-- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
-- **Next:** No pending tickets. Test the full onboarding flow: Settings → Development → "Reset for onboarding test" → Overview → onboarding wizard.
+- **Next:** Phase 26 (Thread Merge) — start with P26-T01 (contract + domain).
 
 ---
 
@@ -188,5 +167,15 @@ Resume work on ticket <TICKET_ID> using `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.
 - **Files changed:** `apps/mobile/lib/onboarding-storage.ts`, `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/app/thread/[id].tsx`, `apps/mobile/app/settings.tsx`, `apps/mobile/app/(tabs)/shelf.tsx`, `apps/mobile/components/ShelfThreadCard.tsx`, `TASKS.md`
 - **Validation:** `pnpm --filter @tldr/mobile typecheck`, `pnpm --filter @tldr/mobile test` — pass
 - **Next:** Phase 24 complete. No further tickets in phase.
+
+---
+
+## Handoff — 2026-04-30 (Light) — Phase 27 complete
+
+- **Tickets:** P27-T01 — done; P27-T02 — done
+- **Summary:** Soft Reset (Activity Baseline) — mobile only, no API/DB changes. (1) Storage: `lib/reset-storage.ts` with `getResetDate()`, `setResetDate(date)`, `clearResetDate()` using AsyncStorage + web localStorage fallback. (2) Settings UI: "Activity Baseline" section showing current reset date, date picker (DateTimePicker iOS inline / DateTimePickerAndroid.open on Android), clear with Alert confirmation, and calm explanatory copy. (3) `hooks/use-reset-date.ts`: `useResetDate()` reads on mount and on focus (useFocusEffect) so it stays fresh when returning from Settings. (4) Applied reset date: `effectiveLastTouched(lastTouchedAt, resetDate)` returns undefined when lastTouchedAt predates reset date — threads before the reset appear as never-touched. `isGentlyInactive` updated to accept optional override. Applied to: Overview activity viz (filters touchpoints to post-reset only), WhatsNextSection (isQuietForWhatsNext + chip recency use effectiveLastTouched), All Threads screen (last-touched display), ShelfThreadCard (effectiveLastTouchedAt prop), ShelfLifeAreaSection (mostRecentTouch computation + passes effectiveLastTouchedAt to each ShelfThreadCard), shelf.tsx (loads resetDate via useResetDate, passes to ShelfLifeAreaSection). Review tab explicitly unaffected.
+- **Files changed:** `apps/mobile/lib/reset-storage.ts` (new), `apps/mobile/hooks/use-reset-date.ts` (new), `apps/mobile/lib/thread-helpers.ts`, `apps/mobile/app/settings.tsx`, `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/components/WhatsNextSection.tsx`, `apps/mobile/app/all-threads.tsx`, `apps/mobile/components/ShelfThreadCard.tsx`, `apps/mobile/components/ShelfLifeAreaSection.tsx`, `apps/mobile/app/(tabs)/shelf.tsx`, `TASKS.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
+- **Next:** Phase 27 complete. All phases 25–27 done. No pending tickets; add new phases to TASKS.md when ready.
 
 ---

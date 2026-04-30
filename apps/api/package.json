@@ -16,6 +16,7 @@
     "db:status": "supabase status",
     "db:migrate": "supabase migration up",
     "db:reset": "supabase db reset",
+    "db:redate": "supabase db query < supabase/redate-seed.sql",
     "db:push": "supabase db push"
   },
   "dependencies": {

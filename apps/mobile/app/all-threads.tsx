@@ -22,7 +22,8 @@ import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useThreadsByLifeArea } from "@/hooks/use-life-areas";
 import { groupThreadsByLifeArea } from "@/lib/life-areas";
-import { formatLastTouched, formatGentleIntervalLabel } from "@/lib/thread-helpers";
+import { formatLastTouched, formatGentleIntervalLabel, effectiveLastTouched } from "@/lib/thread-helpers";
+import { useResetDate } from "@/hooks/use-reset-date";
 import { LoadingView, ErrorView, EmptyView } from "@/components/StateViews";
 import { EditThreadSheet } from "@/components/EditThreadSheet";
 import type { Thread, ThreadState } from "@/lib/api/types";
@@ -69,6 +70,7 @@ export default function AllThreadsScreen() {
 
   const [activeFilter, setActiveFilter] = useState<FilterValue>("active");
   const [editingThread, setEditingThread] = useState<Thread | null>(null);
+  const resetDate = useResetDate();
 
   // Filter activities, then re-group by life area
   const filteredAreas = useMemo(() => {
@@ -248,8 +250,8 @@ export default function AllThreadsScreen() {
                           {thread.name}
                         </Text>
                         <Text style={styles.lastTouched}>
-                          {thread.lastTouchedAt
-                            ? formatLastTouched(thread.lastTouchedAt)
+                          {effectiveLastTouched(thread.lastTouchedAt, resetDate)
+                            ? formatLastTouched(effectiveLastTouched(thread.lastTouchedAt, resetDate)!)
                             : "New"}
                         </Text>
                       </View>

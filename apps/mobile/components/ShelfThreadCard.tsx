@@ -30,6 +30,8 @@ interface ShelfThreadCardProps {
   onMutationError?: (message: string) => void;
   /** Opens the Log touch sheet for this thread (date/time/note). */
   onOpenLogSheet?: () => void;
+  /** Override last-touched timestamp for display (e.g. after applying reset date). */
+  effectiveLastTouchedAt?: string | undefined | null;
 }
 
 export function ShelfThreadCard({
@@ -37,6 +39,7 @@ export function ShelfThreadCard({
   accentColor,
   onMutationError,
   onOpenLogSheet,
+  effectiveLastTouchedAt,
 }: ShelfThreadCardProps) {
   const router = useRouter();
   const transitionMutation = useTransitionThread();
@@ -90,7 +93,9 @@ export function ShelfThreadCard({
         </Text>
       </View>
       <Text style={styles.lastTouched}>
-        {thread.lastTouchedAt ? formatLastTouched(thread.lastTouchedAt) : "New"}
+        {effectiveLastTouchedAt
+          ? formatLastTouched(effectiveLastTouchedAt)
+          : "New"}
       </Text>
 
       <View style={styles.actions}>

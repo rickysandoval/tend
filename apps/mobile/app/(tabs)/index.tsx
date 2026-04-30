@@ -37,6 +37,7 @@ import {
   setChartFilterExcluded,
 } from "@/lib/chart-filter-storage";
 import { getOnboardingCompleted } from "@/lib/onboarding-storage";
+import { useResetDate } from "@/hooks/use-reset-date";
 
 /**
  * Overview screen — active threads at a glance.
@@ -59,6 +60,7 @@ export default function OverviewScreen() {
   const openObjectivesQuery = useOpenObjectives();
   const createTouchpoint = useCreateTouchpoint();
   const { config: vizConfig } = useActivityConfig();
+  const resetDate = useResetDate();
   const recentTouchpointsQuery = useRecentTouchpoints(vizConfig.cutoffDays);
   const calendarQuery = useCalendarEvents();
 
@@ -142,7 +144,7 @@ export default function OverviewScreen() {
   }, []);
 
   const includedAreas = useMemo(
-    () => areas.filter((a) => !excludedFromChartIds.has(a.id ?? a.name)),
+    () => areas.filter((a) => !excludedFromChartIds.has(a.id ?? a.name) && a.threadCount > 0),
     [areas, excludedFromChartIds]
   );
 
@@ -156,7 +158,7 @@ export default function OverviewScreen() {
     const threadInputs = includedAreas.map((area) => {
       const threadIds = new Set(area.threads.map((t) => t.id));
       const areaTouchpoints = allTouchpoints
-        .filter((tp) => threadIds.has(tp.threadId))
+        .filter((tp) => threadIds.has(tp.threadId) && (!resetDate || tp.timestamp >= resetDate))
         .map((tp) => new Date(tp.timestamp));
       return { id: area.id ?? area.name, touchpoints: areaTouchpoints };
     });
@@ -221,7 +223,7 @@ export default function OverviewScreen() {
 
           <ThisWeekCard threads={allThreads} lifeAreas={lifeAreas} />
 
-          <WhatsNextSection threads={allThreads} lifeAreas={lifeAreas} />
+          <WhatsNextSection threads={allThreads} lifeAreas={lifeAreas} resetDate={resetDate} />
 
           <ActivityCircleViz
             items={lifeAreaVizItems}

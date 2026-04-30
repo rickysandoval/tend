@@ -9,6 +9,7 @@ import {
   validateLifeAreaColor,
   validateFeedbackMessage,
   validateFeedbackScreenContext,
+  validateThreadMerge,
 } from "./validation.js";
 
 describe("validation", () => {
@@ -122,6 +123,28 @@ describe("validation", () => {
   describe("validateFeedbackScreenContext", () => {
     it("accepts undefined or within max", () => {
       expect(validateFeedbackScreenContext(undefined)).toEqual({ ok: true, value: "" });
+    });
+  });
+
+  describe("validateThreadMerge", () => {
+    it("accepts valid non-empty, non-duplicate sources not equal to target", () => {
+      expect(validateThreadMerge("thr_1", ["thr_2", "thr_3"])).toEqual({ ok: true, value: "thr_1" });
+      expect(validateThreadMerge("thr_1", ["thr_2"])).toEqual({ ok: true, value: "thr_1" });
+    });
+    it("rejects empty sourceIds", () => {
+      expect(validateThreadMerge("thr_1", [])).toEqual({ ok: false, error: "sourceThreadIds must not be empty." });
+    });
+    it("rejects sourceId equal to targetId", () => {
+      expect(validateThreadMerge("thr_1", ["thr_1", "thr_2"])).toEqual({
+        ok: false,
+        error: "sourceThreadIds must not include the target thread ID.",
+      });
+    });
+    it("rejects duplicate sourceIds", () => {
+      expect(validateThreadMerge("thr_1", ["thr_2", "thr_2"])).toEqual({
+        ok: false,
+        error: "sourceThreadIds must not contain duplicate IDs.",
+      });
     });
   });
 });

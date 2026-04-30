@@ -15,7 +15,7 @@ import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { useOpenObjectives } from "@/hooks/use-objectives";
-import { useThreads } from "@/hooks/use-threads";
+import { useActiveThreads } from "@/hooks/use-threads";
 import { useLifeAreas } from "@/hooks/use-life-areas";
 import { resolveLifeAreaColor, groupThreadsByLifeArea } from "@/lib/life-areas";
 import {
@@ -44,7 +44,7 @@ interface ThreadMeta {
 export default function ObjectivesScreen() {
   const router = useRouter();
   const openQuery = useOpenObjectives();
-  const threadsQuery = useThreads({ limit: 100 });
+  const threadsQuery = useActiveThreads();
   const lifeAreasQuery = useLifeAreas();
 
   const [excludedThreadIds, setExcludedThreadIds] = useState<Set<string>>(new Set());
@@ -116,7 +116,9 @@ export default function ObjectivesScreen() {
   }, []);
 
   const sortedThreadIds = useMemo(() => {
-    const included = [...grouped.keys()].filter((id) => !excludedThreadIds.has(id));
+    const included = [...grouped.keys()].filter(
+      (id) => !excludedThreadIds.has(id) && threadMetaById.has(id)
+    );
     return included.sort((a, b) => {
       const nameA = threadMetaById.get(a)?.name ?? "";
       const nameB = threadMetaById.get(b)?.name ?? "";

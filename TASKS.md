@@ -513,6 +513,131 @@ This board is phase-first for clarity, with package ownership tags to keep futur
 
 - P24-T01 (Overview nudge + storage) then P24-T02 (Thread Detail hint + storage). T01 delivers the "see your space" moment; T02 delivers the "one touch" explanation in context.
 
+## Phase 25 - Active-Thread Filtering (Overview Viz + Objectives)
+
+**Scope:** Two targeted filtering fixes: (1) Overview activity circle viz excludes life areas with no active threads; (2) Objectives screen excludes objectives from non-active threads. Reduces visual noise after life area consolidation. Likely mobile-only; may touch API if thread state is not already included in the objectives response.
+
+### P25-T01 - Overview viz: exclude life areas with no active threads
+
+- Status: `done`
+- Tags: `apps/mobile`, `overview`, `life-areas`
+- Depends on: none
+- Deliverables:
+  - In Overview screen, filter the life areas passed to the activity circle viz to include only life areas that have at least one thread with state `active`. Life areas where all threads are non-active (idea, shelved, archived, completed) are excluded.
+  - "Active" = thread state `active` exactly — the same value used by the All Threads "Active" filter chip.
+- Acceptance criteria:
+  - Activity circle viz on Overview renders no bubble/section for a life area whose threads are all non-active.
+  - Life areas with at least one active thread display as before.
+  - Typecheck and relevant tests pass.
+
+### P25-T02 - Objectives screen: exclude objectives from non-active threads
+
+- Status: `done`
+- Tags: `apps/mobile`, `objectives` (possibly `apps/api`, `packages/contracts`)
+- Depends on: none
+- Deliverables:
+  - Inspect the objectives payload returned by GET /objectives?status=open: confirm whether thread state is included per objective.
+  - If thread state is present in the response: filter client-side in the hook or screen to exclude objectives where `thread.state !== 'active'`.
+  - If thread state is not present: add optional `threadStatus` query param to GET /objectives (contract + API), pass `threadStatus=active` from the hook. Update OpenAPI, API handler, and integration test.
+  - Document which approach was taken in the handoff.
+- Acceptance criteria:
+  - Objectives screen shows only objectives whose parent thread is active. Objectives belonging to idea, shelved, archived, or completed threads do not appear.
+  - If API changed: `pnpm --filter @tldr/contracts validate` passes and API integration test covers the new filter.
+  - Typecheck and tests pass.
+
+---
+
+**Phase 25 – Execution order**
+
+- P25-T01 and P25-T02 are independent; either order or parallel. Both are small and scoped to display filtering.
+
+## Phase 26 - Thread Merge
+
+**Scope:** Allow the user to merge one or more threads into a target thread. All touchpoints and objectives from the source threads move to the target thread; source threads are archived. Touches contracts, domain, API, and mobile.
+
+### P26-T01 - Contract + domain: merge endpoint spec and validation
+
+- Status: `done`
+- Tags: `packages/contracts`, `packages/domain`
+- Depends on: none
+- Deliverables:
+  - **Contract:** Add `POST /threads/{threadId}/merge` with request body `{ sourceThreadIds: string[] }` and response returning the updated target thread (ThreadResponse). Document behavior: all touchpoints and objectives from source threads are moved to the target; source threads are archived after merge.
+  - **Domain:** Add `validateThreadMerge(targetId, sourceIds)`: validates `sourceIds` is non-empty, contains no duplicates, and no entry equals `targetId`. Export from domain package.
+- Acceptance criteria:
+  - `pnpm --filter @tldr/contracts validate` passes.
+  - Domain typecheck and tests pass. Validation rejects: empty sourceIds, duplicate ids, sourceId === targetId.
+
+### P26-T02 - API: implement POST /threads/:id/merge
+
+- Status: `done`
+- Tags: `apps/api`
+- Depends on: P26-T01
+- Deliverables:
+  - Handler: verify all `sourceThreadIds` belong to the authenticated user; move all touchpoints (`UPDATE SET thread_id = targetId WHERE thread_id IN sourceIds`); move all objectives (same pattern); archive each source thread (`UPDATE state = 'archived'`); return updated target thread.
+  - Use `validateThreadMerge` from domain before executing DB operations.
+  - If any DB step fails, return a clear error (no partial-merge silent success).
+- Acceptance criteria:
+  - `POST /threads/:id/merge` moves all touchpoints and objectives from sources to target; source threads are archived; updated target thread is returned.
+  - Integration test: merge two threads; assert touchpoints and objectives moved; assert source threads have state `archived`; assert target thread returned.
+  - `pnpm --filter @tldr/api typecheck` and `pnpm --filter @tldr/api test` pass.
+
+### P26-T03 - Mobile: thread merge UI
+
+- Status: `done`
+- Tags: `apps/mobile`, `ui`, `threads`
+- Depends on: P26-T02
+- Deliverables:
+  - **Entry point:** In EditThreadSheet, add a "Merge threads into this one" action (e.g. below the delete action).
+  - **Merge flow:** Opens a selection sheet listing all non-archived, non-current threads (name + life area for disambiguation). User selects one or more threads. Confirm button shows a clear warning: "Touchpoints and objectives from selected threads will be moved here. Those threads will be archived."
+  - **On confirm:** Call `POST /threads/:id/merge`; on success invalidate thread list and detail caches; close the sheet and remain on the target thread detail. On error: show error message, allow retry or cancel.
+  - **API client:** `mergeThreads(targetId, sourceThreadIds)` function and `useMergeThreads` hook.
+- Acceptance criteria:
+  - User can merge one or more threads into the current thread from EditThreadSheet. Warning is shown before executing. After merge, source threads are archived and their touchpoints and objectives appear in the target thread. Typecheck and tests pass.
+
+---
+
+**Phase 26 – Execution order**
+
+- P26-T01 (contract + domain) → P26-T02 (API) → P26-T03 (mobile). T01 and domain have no dependency so can start immediately.
+
+## Phase 27 - Soft Reset (Activity Baseline)
+
+**Scope:** Let the user set a reset date that acts as a floor for all "time since last touch" calculations. Threads not touched after the reset date are treated as if they haven't been touched at all — they surface in What's Next immediately. The reset date affects Overview viz, What's Next, reconnect rhythm, and thread last-touched displays. The Review tab is explicitly unaffected (shows full history). Mobile-only; no API/DB changes.
+
+### P27-T01 - Reset date storage and Settings UI
+
+- Status: `done`
+- Tags: `apps/mobile`, `settings`, `storage`
+- Depends on: none
+- Deliverables:
+  - **Storage:** Add `resetDate` (ISO date string or null) to AsyncStorage with `getResetDate()`, `setResetDate(date)`, and `clearResetDate()` in a new or existing storage module (e.g. `lib/reset-storage.ts`).
+  - **Settings screen:** Add a section (e.g. "Activity Baseline") with the current reset date displayed (or "Not set") and a "Set reset date" action. Tapping it opens a date picker defaulting to today; on confirm, saves the date. Show a "Clear reset" option when a date is set.
+  - **Explanation copy:** Brief, calm description of what the reset date does, e.g. "Threads not touched since this date will appear as needing attention, as if starting fresh. Your history is preserved."
+- Acceptance criteria:
+  - User can set and clear a reset date from Settings. Date persists across app restarts. Settings displays the current reset date when set. Typecheck passes.
+
+### P27-T02 - Apply reset date to Overview viz, What's Next, and thread displays
+
+- Status: `done`
+- Tags: `apps/mobile`, `overview`, `threads`
+- Depends on: P27-T01
+- Deliverables:
+  - **Hook:** `useResetDate()` that reads the stored reset date and returns it (or null). Reactive to storage changes if possible (or reads on mount).
+  - **Effective last touched:** wherever `lastTouchedAt` is used for reconnect rhythm or overdue calculations, compute `effectiveLastTouched = resetDate && lastTouchedAt < resetDate ? null : lastTouchedAt`. A null effective last touched means the thread has not been touched in the current baseline — treat it identically to a thread that has never been touched (surfaces immediately in What's Next; rhythm timer starts from reset date).
+  - **Overview activity circle viz:** weight/size bubbles using only touches after the reset date (if set).
+  - **Thread card last-touched display** (All Threads, Shelf): show last touch after the reset date; if no touch since reset date, show the same display as a never-touched thread.
+  - **Review tab:** no change — shows full history regardless of reset date.
+- Acceptance criteria:
+  - With a reset date set: a thread last touched before the reset appears as not-yet-touched in What's Next and on thread cards; activity viz reflects only post-reset touches; Review tab still shows full history.
+  - With no reset date: all behavior identical to current.
+  - Typecheck and tests pass.
+
+---
+
+**Phase 27 – Execution order**
+
+- P27-T01 (storage + Settings) → P27-T02 (apply to viz/calculations). T01 must complete first so reset date is readable.
+
 ## Workflow Rules for Agents
 
 - Start only one ticket at a time in sequential mode.

@@ -156,6 +156,41 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+  /threads/{threadId}/merge:
+    parameters:
+      - $ref: '#/components/parameters/ThreadId'
+    post:
+      operationId: mergeThreads
+      tags: [Threads]
+      summary: Merge source threads into target thread
+      description: >
+        Moves all touchpoints and objectives from each source thread into the
+        target thread, then archives each source thread. The target thread is
+        returned with updated data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeThreadsRequest'
+            examples:
+              merge:
+                value:
+                  sourceThreadIds: ["thr_456", "thr_789"]
+      responses:
+        '200':
+          description: Merge complete; target thread returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /threads/{threadId}/transitions:
     parameters:
       - $ref: '#/components/parameters/ThreadId'
@@ -1153,6 +1188,19 @@ components:
       properties:
         toState:
           $ref: '#/components/schemas/ThreadState'
+
+    MergeThreadsRequest:
+      type: object
+      required: [sourceThreadIds]
+      properties:
+        sourceThreadIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          description: >
+            IDs of threads to merge into the target thread. Must be non-empty,
+            contain no duplicates, and not include the target thread ID.
 
     CreateObjectiveRequest:
       type: object

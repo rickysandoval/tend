@@ -100,6 +100,10 @@ export interface TransitionThreadRequest {
   toState: ThreadState;
 }
 
+export interface MergeThreadsRequest {
+  sourceThreadIds: string[];
+}
+
 export interface CreateObjectiveRequest {
   threadId: string;
   label: string;

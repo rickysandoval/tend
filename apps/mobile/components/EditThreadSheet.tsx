@@ -27,7 +27,8 @@ import type { ComponentProps } from "react";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { useUpdateThread, useDeleteThread, useTransitionThread } from "@/hooks/use-threads";
+import { useUpdateThread, useDeleteThread, useTransitionThread, useMergeThreads } from "@/hooks/use-threads";
+import { useThreads } from "@/hooks/use-threads";
 import { useLifeAreas, useCreateLifeArea } from "@/hooks/use-life-areas";
 import { resolveLifeAreaColor } from "@/lib/life-areas";
 import type { Thread, ThreadState, LifeArea } from "@/lib/api/types";
@@ -145,9 +146,14 @@ export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetPro
   const updateThread = useUpdateThread();
   const deleteThreadMutation = useDeleteThread();
   const transitionMutation = useTransitionThread();
+  const mergeThreadsMutation = useMergeThreads();
   const createLifeArea = useCreateLifeArea();
   const lifeAreaQuery = useLifeAreas();
   const lifeAreas: LifeArea[] = lifeAreaQuery.data?.data ?? [];
+  const allThreadsQuery = useThreads({ limit: 100 });
+  const mergeableThreads = (allThreadsQuery.data?.data ?? []).filter(
+    (t) => t.id !== thread.id && t.state !== "archived"
+  );
 
   const [editingName, setEditingName] = useState(false);
   const [showLifeAreaPicker, setShowLifeAreaPicker] = useState(false);
@@ -156,6 +162,9 @@ export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetPro
   const [nameValue, setNameValue] = useState(thread.name);
   const [showIntervalPicker, setShowIntervalPicker] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showMergePicker, setShowMergePicker] = useState(false);
+  const [showMergeConfirm, setShowMergeConfirm] = useState(false);
+  const [selectedMergeIds, setSelectedMergeIds] = useState<Set<string>>(new Set());
 
   const nameInputRef = useRef<TextInput>(null);
   const newAreaInputRef = useRef<TextInput>(null);
@@ -180,8 +189,25 @@ export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetPro
     setShowNewAreaInput(false);
     setNewAreaName("");
     setShowIntervalPicker(false);
+    setShowMergePicker(false);
+    setShowMergeConfirm(false);
+    setSelectedMergeIds(new Set());
     onClose();
   }, [onClose, handleSaveName]);
+
+  const handleMergeConfirm = useCallback(() => {
+    mergeThreadsMutation.mutate(
+      { targetId: thread.id, body: { sourceThreadIds: [...selectedMergeIds] } },
+      {
+        onSuccess: () => {
+          setShowMergeConfirm(false);
+          setShowMergePicker(false);
+          setSelectedMergeIds(new Set());
+          onClose();
+        },
+      }
+    );
+  }, [thread.id, selectedMergeIds, mergeThreadsMutation, onClose]);
 
   const handleSelectLifeArea = useCallback((areaId: string | null) => {
     updateThread.mutate({
@@ -502,6 +528,21 @@ export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetPro
       {/* ─── Danger Zone ──────────────────────────── */}
       <View style={styles.dangerZone}>
         <Pressable
+          style={styles.mergeButton}
+          onPress={() => {
+            setSelectedMergeIds(new Set());
+            setShowMergePicker(true);
+          }}
+        >
+          <FontAwesome
+            name="compress"
+            size={14}
+            color={Colors.light.textSecondary}
+            style={styles.deleteIcon}
+          />
+          <Text style={styles.mergeText}>Merge threads into this one</Text>
+        </Pressable>
+        <Pressable
           style={styles.deleteButton}
           onPress={() => setShowDeleteConfirm(true)}
         >
@@ -517,6 +558,126 @@ export function EditThreadSheet({ thread, visible, onClose }: EditThreadSheetPro
           </Pressable>
         </ScrollView>
       </BottomSheet>
+
+      {/* Merge picker modal */}
+      <Modal
+        visible={showMergePicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowMergePicker(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={[styles.confirmSheet, { maxHeight: "80%" }]}>
+            <Text style={styles.confirmTitle}>Merge into "{thread.name}"</Text>
+            <Text style={[styles.confirmBody, { marginBottom: Spacing.md }]}>
+              Select threads to absorb. Their touchpoints and objectives will move here; they will be archived.
+            </Text>
+            <ScrollView style={{ maxHeight: 280 }} bounces={false}>
+              {mergeableThreads.length === 0 ? (
+                <Text style={[styles.confirmBody, { marginBottom: 0 }]}>No other threads available.</Text>
+              ) : (
+                mergeableThreads.map((t) => {
+                  const selected = selectedMergeIds.has(t.id);
+                  const area = lifeAreas.find((la) => la.id === t.lifeAreaId);
+                  return (
+                    <Pressable
+                      key={t.id}
+                      style={[styles.mergePickerRow, selected && styles.mergePickerRowSelected]}
+                      onPress={() => {
+                        setSelectedMergeIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(t.id)) next.delete(t.id);
+                          else next.add(t.id);
+                          return next;
+                        });
+                      }}
+                    >
+                      <View style={styles.mergePickerRowText}>
+                        <Text style={styles.mergePickerName}>{t.name}</Text>
+                        {area ? (
+                          <Text style={styles.mergePickerArea}>{area.name}</Text>
+                        ) : null}
+                      </View>
+                      <FontAwesome
+                        name={selected ? "check-square" : "square-o"}
+                        size={18}
+                        color={selected ? Colors.light.tint : Colors.light.textMuted}
+                      />
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+            <Pressable
+              style={[
+                styles.confirmDeleteButton,
+                { backgroundColor: Colors.light.tint, marginTop: Spacing.lg },
+                selectedMergeIds.size === 0 && styles.confirmDeleteButtonDisabled,
+              ]}
+              onPress={() => {
+                setShowMergePicker(false);
+                setShowMergeConfirm(true);
+              }}
+              disabled={selectedMergeIds.size === 0}
+            >
+              <Text style={styles.confirmDeleteText}>
+                Continue ({selectedMergeIds.size} selected)
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.confirmCancelButton}
+              onPress={() => setShowMergePicker(false)}
+            >
+              <Text style={styles.confirmCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Merge confirmation modal */}
+      <Modal
+        visible={showMergeConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMergeConfirm(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmSheet}>
+            <Text style={styles.confirmTitle}>Merge {selectedMergeIds.size} thread{selectedMergeIds.size === 1 ? "" : "s"}?</Text>
+            <Text style={styles.confirmBody}>
+              Touchpoints and objectives from the selected threads will be moved into "{thread.name}". Those threads will be archived.
+            </Text>
+            {mergeThreadsMutation.error ? (
+              <Text style={styles.errorText}>
+                {mergeThreadsMutation.error.message || "Couldn't merge — try again"}
+              </Text>
+            ) : null}
+            <Pressable
+              style={[
+                styles.confirmDeleteButton,
+                { backgroundColor: Colors.light.tint },
+                mergeThreadsMutation.isPending && styles.confirmDeleteButtonDisabled,
+              ]}
+              onPress={handleMergeConfirm}
+              disabled={mergeThreadsMutation.isPending}
+            >
+              <Text style={styles.confirmDeleteText}>
+                {mergeThreadsMutation.isPending ? "Merging…" : "Yes, merge"}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.confirmCancelButton}
+              onPress={() => {
+                setShowMergeConfirm(false);
+                setShowMergePicker(true);
+              }}
+              disabled={mergeThreadsMutation.isPending}
+            >
+              <Text style={styles.confirmCancelText}>Go back</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* Delete confirmation modal — sibling to BottomSheet */}
       <Modal
@@ -714,6 +875,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.light.borderLight,
   },
+  mergeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+  },
+  mergeText: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+  },
   deleteButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -726,6 +897,31 @@ const styles = StyleSheet.create({
   deleteText: {
     ...Typography.caption,
     color: Colors.light.danger,
+  },
+  mergePickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  mergePickerRowSelected: {
+    backgroundColor: `${Colors.light.tint}12`,
+  },
+  mergePickerRowText: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  mergePickerName: {
+    ...Typography.body,
+    color: Colors.light.text,
+  },
+  mergePickerArea: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    marginTop: 2,
   },
 
   // ─── Delete Confirmation Modal ─────────────────

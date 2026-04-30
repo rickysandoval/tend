@@ -17,12 +17,13 @@ import Colors, { LifeAreaColors } from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
 import { resolveLifeAreaColor, UNCATEGORIZED_AREA_NAME } from "@/lib/life-areas";
-import { getCalendarDaysAgo, isGentlyInactive } from "@/lib/thread-helpers";
+import { getCalendarDaysAgo, isGentlyInactive, effectiveLastTouched } from "@/lib/thread-helpers";
 import type { Thread, LifeArea } from "@/lib/api/types";
 
 interface WhatsNextSectionProps {
   threads: Thread[];
   lifeAreas?: LifeArea[];
+  resetDate?: string | null;
 }
 
 interface QuietArea {
@@ -46,10 +47,11 @@ function formatRecencyShort(isoOrDate: string | Date, now: Date = new Date()): s
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Show if (A) has nudges and is past nudge time, or (B) untouched 30+ days. */
-function isQuietForWhatsNext(thread: Thread, now: Date): boolean {
-  if (isGentlyInactive(thread, now)) return true;
-  const baseline = thread.lastTouchedAt ?? thread.createdAt;
+/** Show if (A) has nudges and is past nudge time, or (B) untouched 30+ days. Respects reset date. */
+function isQuietForWhatsNext(thread: Thread, now: Date, resetDate?: string | null): boolean {
+  const effLast = effectiveLastTouched(thread.lastTouchedAt, resetDate);
+  if (isGentlyInactive(thread, now, effLast)) return true;
+  const baseline = effLast ?? thread.createdAt;
   return now.getTime() - new Date(baseline).getTime() > THIRTY_DAYS_MS;
 }
 
@@ -61,12 +63,13 @@ function isQuietForWhatsNext(thread: Thread, now: Date): boolean {
 function getQuietAreas(
   threads: Thread[],
   lifeAreas: LifeArea[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  resetDate?: string | null
 ): { quietAreas: QuietArea[]; hasLifeAreas: boolean } {
   const hasLifeAreas = threads.some((t) => t.lifeAreaId);
   const areaById = new Map(lifeAreas.map((la) => [la.id, la]));
 
-  const untouched = threads.filter((t) => isQuietForWhatsNext(t, now));
+  const untouched = threads.filter((t) => isQuietForWhatsNext(t, now, resetDate));
 
   if (untouched.length === 0 || !hasLifeAreas) {
     return {
@@ -107,12 +110,13 @@ function getQuietAreas(
 export function WhatsNextSection({
   threads,
   lifeAreas = [],
+  resetDate,
 }: WhatsNextSectionProps) {
   const router = useRouter();
 
   const { quietAreas, hasLifeAreas } = useMemo(
-    () => getQuietAreas(threads, lifeAreas),
-    [threads, lifeAreas]
+    () => getQuietAreas(threads, lifeAreas, new Date(), resetDate),
+    [threads, lifeAreas, resetDate]
   );
 
   const handlePress = useCallback(
@@ -128,7 +132,7 @@ export function WhatsNextSection({
   // Fallback: no life areas — use flat thread chips
   if (!hasLifeAreas) {
     return (
-      <WhatsNextFallback threads={threads} onPress={handlePress} />
+      <WhatsNextFallback threads={threads} resetDate={resetDate} onPress={handlePress} />
     );
   }
 
@@ -164,7 +168,7 @@ export function WhatsNextSection({
                 </Text>
                 {" · "}
                 {formatRecencyShort(
-                  area.threads[0].lastTouchedAt ?? area.threads[0].createdAt,
+                  effectiveLastTouched(area.threads[0].lastTouchedAt, resetDate) ?? area.threads[0].createdAt,
                   now
                 )}
               </Text>
@@ -197,7 +201,7 @@ export function WhatsNextSection({
                       </Text>
                       {" · "}
                       {formatRecencyShort(
-                        thread.lastTouchedAt ?? thread.createdAt,
+                        effectiveLastTouched(thread.lastTouchedAt, resetDate) ?? thread.createdAt,
                         now
                       )}
                     </Text>
@@ -217,13 +221,15 @@ export function WhatsNextSection({
  */
 function WhatsNextFallback({
   threads,
+  resetDate,
   onPress,
 }: {
   threads: Thread[];
+  resetDate?: string | null;
   onPress: (id: string) => void;
 }) {
   const now = new Date();
-  const untouched = threads.filter((t) => isQuietForWhatsNext(t, now));
+  const untouched = threads.filter((t) => isQuietForWhatsNext(t, now, resetDate));
 
   if (untouched.length === 0) return null;
 
@@ -246,7 +252,7 @@ function WhatsNextFallback({
               {thread.name}
               {" · "}
               {formatRecencyShort(
-                thread.lastTouchedAt ?? thread.createdAt,
+                effectiveLastTouched(thread.lastTouchedAt, resetDate) ?? thread.createdAt,
                 now
               )}
             </Text>

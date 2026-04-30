@@ -21,6 +21,7 @@ import {
   updateThread,
   deleteThread,
   transitionThread,
+  mergeThreads,
 } from "@/lib/api/threads";
 import type {
   Thread,
@@ -30,6 +31,7 @@ import type {
   CreateThreadRequest,
   UpdateThreadRequest,
   TransitionThreadRequest,
+  MergeThreadsRequest,
   ListThreadsParams,
 } from "@/lib/api/types";
 
@@ -372,6 +374,26 @@ export function useTransitionThread() {
       queryClient.invalidateQueries({
         queryKey: threadKeys.detail(variables.id),
       });
+    },
+  });
+}
+
+export function useMergeThreads() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    ThreadResponse,
+    Error,
+    { targetId: string; body: MergeThreadsRequest }
+  >({
+    mutationFn: ({ targetId, body }) => mergeThreads(targetId, body),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: threadKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: threadKeys.detail(variables.targetId),
+      });
+      queryClient.invalidateQueries({ queryKey: ["touchpoints"] });
+      queryClient.invalidateQueries({ queryKey: ["objectives"] });
     },
   });
 }

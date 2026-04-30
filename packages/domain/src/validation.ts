@@ -125,6 +125,26 @@ export function validateLifeAreaColor(raw: string | undefined): ValidationResult
   );
 }
 
+/**
+ * Validate thread merge inputs.
+ * Returns ok when sourceThreadIds is non-empty, has no duplicates, and no entry equals targetId.
+ */
+export function validateThreadMerge(
+  targetId: string,
+  sourceIds: string[]
+): ValidationResult {
+  if (sourceIds.length === 0) {
+    return resultErr("sourceThreadIds must not be empty.");
+  }
+  if (sourceIds.includes(targetId)) {
+    return resultErr("sourceThreadIds must not include the target thread ID.");
+  }
+  if (new Set(sourceIds).size !== sourceIds.length) {
+    return resultErr("sourceThreadIds must not contain duplicate IDs.");
+  }
+  return resultOk(targetId);
+}
+
 /** Required feedback message. */
 export function validateFeedbackMessage(raw: string): ValidationResult {
   const value = trim(raw);

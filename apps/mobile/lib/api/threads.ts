@@ -10,6 +10,7 @@ import type {
   CreateThreadRequest,
   UpdateThreadRequest,
   TransitionThreadRequest,
+  MergeThreadsRequest,
   ListThreadsParams,
 } from "./types";
 
@@ -61,6 +62,17 @@ export function transitionThread(
   body: TransitionThreadRequest
 ): Promise<ThreadResponse> {
   return apiFetch<ThreadResponse>(`/threads/${id}/transitions`, {
+    method: "POST",
+    body,
+  });
+}
+
+/** POST /threads/:id/merge — merge source threads into target */
+export function mergeThreads(
+  id: string,
+  body: MergeThreadsRequest
+): Promise<ThreadResponse> {
+  return apiFetch<ThreadResponse>(`/threads/${id}/merge`, {
     method: "POST",
     body,
   });

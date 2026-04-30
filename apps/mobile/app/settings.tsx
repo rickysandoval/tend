@@ -1,7 +1,8 @@
-import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from "react-native";
+import { View, Text, StyleSheet, Pressable, ScrollView, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, useCallback } from "react";
 
 import Colors from "@/constants/Colors";
 import { Spacing } from "@/constants/Spacing";
@@ -13,7 +14,9 @@ import { listThreads, deleteThread } from "@/lib/api/threads";
 import { listLifeAreas, deleteLifeArea } from "@/lib/api/life-areas";
 import { threadKeys } from "@/hooks/use-threads";
 import { clearOnboardingCompleted, clearFirstRunTourState } from "@/lib/onboarding-storage";
+import { getResetDate, setResetDate, clearResetDate } from "@/lib/reset-storage";
 import { lifeAreaKeys } from "@/hooks/use-life-areas";
+import { ResetDateSheet } from "@/components/ResetDateSheet";
 
 // ---------------------------------------------------------------------------
 // Section component — reusable card-like wrapper for settings groups
@@ -87,7 +90,41 @@ export default function SettingsScreen() {
   const queryClient = useQueryClient();
 
   const appVersion = Constants.expoConfig?.version ?? "—";
-  const platform = Platform.OS;
+
+  const [resetDate, setResetDateState] = useState<string | null>(null);
+  const [showResetDateSheet, setShowResetDateSheet] = useState(false);
+
+  useEffect(() => {
+    getResetDate().then(setResetDateState);
+  }, []);
+
+  const formatResetDate = (iso: string) => {
+    const d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  };
+
+  const handleSaveResetDate = useCallback(async (date: string) => {
+    await setResetDate(date);
+    setResetDateState(date);
+  }, []);
+
+  const handleClearResetDate = useCallback(() => {
+    Alert.alert(
+      "Clear reset date?",
+      "Activity calculations will go back to using your full history.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            await clearResetDate();
+            setResetDateState(null);
+          },
+        },
+      ]
+    );
+  }, []);
 
   async function handleResetForOnboarding() {
     try {
@@ -110,6 +147,7 @@ export default function SettingsScreen() {
   }
 
   return (
+    <View style={styles.screenWrap}>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
@@ -137,6 +175,30 @@ export default function SettingsScreen() {
         </SettingsSection>
       )}
 
+      {/* ── Activity Baseline ────────────────────── */}
+      <SettingsSection title="Activity Baseline">
+        <View style={resetStyles.descRow}>
+          <Text style={resetStyles.desc}>
+            Set a reset date to treat earlier touches as if they didn't happen.
+            Threads not touched since that date will appear as needing attention.
+            Your history is preserved.
+          </Text>
+        </View>
+        <SettingsRow
+          label={resetDate ? "Reset date" : "Set reset date"}
+          value={resetDate ? formatResetDate(resetDate) : "Not set"}
+          onPress={() => setShowResetDateSheet(true)}
+        />
+        {resetDate ? (
+          <SettingsRow
+            label="Clear reset date"
+            onPress={handleClearResetDate}
+            danger
+            last
+          />
+        ) : null}
+      </SettingsSection>
+
       {/* ── Account ──────────────────────────────── */}
       <SettingsSection title="Account">
         {useSupabaseAuth ? (
@@ -155,10 +217,16 @@ export default function SettingsScreen() {
 
       {/* ── About ────────────────────────────────── */}
       <SettingsSection title="About">
-        <SettingsRow label="App version" value={appVersion} />
-        <SettingsRow label="Platform" value={platform} last />
+        <SettingsRow label="App version" value={appVersion} last />
       </SettingsSection>
     </ScrollView>
+    <ResetDateSheet
+      visible={showResetDateSheet}
+      onClose={() => setShowResetDateSheet(false)}
+      currentDate={resetDate}
+      onSave={handleSaveResetDate}
+    />
+    </View>
   );
 }
 
@@ -167,6 +235,10 @@ export default function SettingsScreen() {
 // ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
+  screenWrap: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
   screen: {
     flex: 1,
     backgroundColor: Colors.light.background,
@@ -220,6 +292,21 @@ const rowStyles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
+  },
+});
+
+const resetStyles = StyleSheet.create({
+  descRow: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.light.borderLight,
+  },
+  desc: {
+    ...Typography.caption,
+    color: Colors.light.textSecondary,
+    lineHeight: 18,
   },
 });
 

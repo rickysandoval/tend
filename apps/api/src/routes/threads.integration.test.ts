@@ -249,4 +249,108 @@ describe("threads endpoints", () => {
     });
     expect(res.statusCode).toBe(404);
   });
+
+  // ── MERGE ────────────────────────────────
+  it("merges source threads into target: moves touchpoints and objectives, archives sources", async () => {
+    // Create target and two source threads
+    const targetRes = await app.inject({
+      method: "POST", url: "/threads", headers: authHeader,
+      payload: { name: "Merge Target", state: "active" },
+    });
+    const targetId = targetRes.json().data.id;
+
+    const src1Res = await app.inject({
+      method: "POST", url: "/threads", headers: authHeader,
+      payload: { name: "Merge Source 1", state: "active" },
+    });
+    const src1Id = src1Res.json().data.id;
+
+    const src2Res = await app.inject({
+      method: "POST", url: "/threads", headers: authHeader,
+      payload: { name: "Merge Source 2", state: "active" },
+    });
+    const src2Id = src2Res.json().data.id;
+
+    // Add touchpoint to src1
+    await app.inject({
+      method: "POST", url: "/touchpoints", headers: authHeader,
+      payload: { threadId: src1Id, timestamp: new Date().toISOString(), source: "manual" },
+    });
+
+    // Add objective to src2
+    await app.inject({
+      method: "POST", url: "/objectives", headers: authHeader,
+      payload: { threadId: src2Id, label: "Merged objective" },
+    });
+
+    // Merge
+    const mergeRes = await app.inject({
+      method: "POST",
+      url: `/threads/${targetId}/merge`,
+      headers: authHeader,
+      payload: { sourceThreadIds: [src1Id, src2Id] },
+    });
+    expect(mergeRes.statusCode).toBe(200);
+    expect(mergeRes.json().data.id).toBe(targetId);
+
+    // Source threads should be archived
+    const s1 = await app.inject({ method: "GET", url: `/threads/${src1Id}`, headers: authHeader });
+    expect(s1.json().data.state).toBe("archived");
+    const s2 = await app.inject({ method: "GET", url: `/threads/${src2Id}`, headers: authHeader });
+    expect(s2.json().data.state).toBe("archived");
+
+    // Touchpoints should now belong to target
+    const tpRes = await app.inject({
+      method: "GET", url: `/touchpoints?threadId=${targetId}`, headers: authHeader,
+    });
+    expect(tpRes.json().data.length).toBeGreaterThanOrEqual(1);
+
+    // Objectives should now belong to target
+    const objRes = await app.inject({
+      method: "GET", url: `/objectives?threadId=${targetId}`, headers: authHeader,
+    });
+    expect(objRes.json().data.some((o: { label: string }) => o.label === "Merged objective")).toBe(true);
+  });
+
+  it("merge rejects empty sourceThreadIds", async () => {
+    const createRes = await app.inject({
+      method: "POST", url: "/threads", headers: authHeader,
+      payload: { name: "Merge Empty Test", state: "active" },
+    });
+    const targetId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/threads/${targetId}/merge`,
+      headers: authHeader,
+      payload: { sourceThreadIds: [] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("merge rejects sourceId equal to targetId", async () => {
+    const createRes = await app.inject({
+      method: "POST", url: "/threads", headers: authHeader,
+      payload: { name: "Merge Self Test", state: "active" },
+    });
+    const targetId = createRes.json().data.id;
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/threads/${targetId}/merge`,
+      headers: authHeader,
+      payload: { sourceThreadIds: [targetId] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("merge returns 404 for non-existent target thread", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/threads/00000000-0000-0000-0000-000000000000/merge",
+      headers: authHeader,
+      payload: { sourceThreadIds: ["00000000-0000-0000-0000-000000000001"] },
+    });
+    expect(res.statusCode).toBe(404);
+  });
 });

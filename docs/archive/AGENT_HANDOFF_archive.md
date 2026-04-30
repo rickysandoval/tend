@@ -531,3 +531,43 @@ Full rename: DB tables/columns/enum/triggers/RLS, domain types, OpenAPI paths/sc
 - **T07:** Deleted `LifeAreaSection.tsx`, `QuietThreadPromptCard.tsx`.
 
 ---
+
+## Handoff — 2026-03-01 (Light) — Phase 21 complete
+
+- **Tickets:** P21-T01 — done; P21-T02 — done
+- **Summary:** Log Touch with date/time: (1) Thread Detail primary zone now has Quick touch (one tap, current time, no note) and Log (opens bottom sheet with date, time, note; default now, focus on note; save creates touchpoint). EditTouchpointSheet extended for create mode (touchpoint=null, threadId, onCreate). (2) Shelf cards: Quick touch (one tap) + Log (opens same Log touch sheet for that thread). No API/contract changes; POST /touchpoints already accepts timestamp.
+- **Files changed:** `apps/mobile/components/EditTouchpointSheet.tsx`, `apps/mobile/app/thread/[id].tsx`, `apps/mobile/app/(tabs)/shelf.tsx`, `apps/mobile/components/ShelfLifeAreaSection.tsx`, `apps/mobile/components/ShelfThreadCard.tsx`, `TASKS.md`, `PRODUCT_STATE.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck`, `pnpm --filter @tldr/mobile test` — pass
+- **Next:** Phase 21 complete. No further tickets in phase; next phase in TASKS.md when added.
+
+---
+
+## Handoff — 2026-03-01 (Light) — Phase 22 complete
+
+- **Tickets:** P22-T01 — done; P22-T02 — done; P22-T03 — done
+- **Summary:** Week/Month in Review (Review tab): (1) Third tab "Review" with calendar icon; route `(tabs)/review.tsx`. Range selector "This week" / "This month" (session state). Empty state when no touchpoints in range ("Nothing this week yet" / "A quiet week. That's okay too."). (2) Day-by-day timeline: touchpoints fetched via GET /touchpoints?since=&limit=500 (no threadId); grouped by calendar day (local time); reverse-chrono; each day shows thread name + life area; tap row → thread detail. Expand/collapse per day to show touchpoint notes (only when notes exist). (3) Objectives block: fetch completed objectives, filter client-side by completedAt in range; section "Objectives completed this week/month" with list (label + thread name), tap → thread detail; calm empty line when none.
+- **Files changed:** `apps/mobile/app/(tabs)/_layout.tsx`, `apps/mobile/app/(tabs)/review.tsx` (new), `apps/mobile/hooks/use-touchpoints.ts`, `TASKS.md`, `PRODUCT_STATE.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass
+- **Next:** Phase 22 complete. No further tickets in phase; next phase in TASKS.md when added.
+
+---
+
+## Handoff — 2026-03-01 (Light) — Phase 23 complete
+
+- **Tickets:** P23-T01 — done
+- **Summary:** First-run onboarding wizard (mobile only, no API/contract/DB changes). Trigger: Overview redirects to `/onboarding` when `allThreads.length === 0` after data loads. Three-step wizard: (1) Welcome — "No streaks. No guilt. Just pick up where you left off." + Get started + Skip setup; (2) Life Areas — 9 suggestion chips with palette colors + custom area input; (3) Threads — suggestion chips per selected area + custom thread input per area. "Start tending" creates life areas then threads sequentially via `mutateAsync()` then navigates to `/(tabs)`. "Skip setup" link on steps 2 and 3.
+- **Files changed:** `apps/mobile/app/onboarding.tsx` (new), `apps/mobile/app/(tabs)/index.tsx`, `apps/mobile/app/_layout.tsx`, `apps/mobile/.expo/types/router.d.ts`, `TASKS.md`, `AGENT_HANDOFF.md`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
+- **Next:** Phase 23 complete. No further tickets; next work item when added to TASKS.md.
+
+---
+
+## Handoff — 2026-03-01 (Light) — Onboarding dev reset
+
+- **Ticket:** (untracked, dev-tooling follow-up to P23-T01)
+- **Summary:** Added "Reset for onboarding test" row to Settings > Development section. Tapping it shows a destructive confirmation alert; on confirm, fetches all threads (limit 200, all states) and deletes each via the existing DELETE /threads/:id API, invalidates the thread list query cache, then navigates to Overview — which fires the zero-threads redirect to /onboarding.
+- **Files changed:** `apps/mobile/app/settings.tsx`
+- **Validation:** `pnpm --filter @tldr/mobile typecheck` — pass; `pnpm --filter @tldr/mobile test` — 71/71 pass
+- **Next:** No pending tickets. Test the full onboarding flow.
+
+---

@@ -10,7 +10,7 @@ import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Colors from "@/constants/Colors";
 import { Typography } from "@/constants/Typography";
 import { Spacing } from "@/constants/Spacing";
-import { formatLastTouched } from "@/lib/thread-helpers";
+import { formatLastTouched, effectiveLastTouched } from "@/lib/thread-helpers";
 import { ShelfThreadCard } from "./ShelfThreadCard";
 import type { LifeAreaGroup } from "@/lib/life-areas";
 
@@ -22,6 +22,7 @@ interface ShelfLifeAreaSectionProps {
   onNavigate?: (lifeAreaId: string) => void;
   /** Opens the Log touch sheet for the given thread (by id). */
   onOpenLogSheet?: (threadId: string) => void;
+  resetDate?: string | null;
 }
 
 export function ShelfLifeAreaSection({
@@ -31,11 +32,13 @@ export function ShelfLifeAreaSection({
   onMutationError,
   onNavigate,
   onOpenLogSheet,
+  resetDate,
 }: ShelfLifeAreaSectionProps) {
   const mostRecentTouch = area.threads.reduce<string | undefined>(
-(latest, t) => {
-    if (!t.lastTouchedAt) return latest;
-    if (!latest || t.lastTouchedAt > latest) return t.lastTouchedAt;
+    (latest, t) => {
+      const effective = effectiveLastTouched(t.lastTouchedAt, resetDate);
+      if (!effective) return latest;
+      if (!latest || effective > latest) return effective;
       return latest;
     },
     undefined
@@ -109,6 +112,7 @@ export function ShelfLifeAreaSection({
               accentColor={area.color}
               onMutationError={onMutationError}
               onOpenLogSheet={onOpenLogSheet ? () => onOpenLogSheet(thread.id) : undefined}
+              effectiveLastTouchedAt={effectiveLastTouched(thread.lastTouchedAt, resetDate)}
             />
           ))}
         </View>

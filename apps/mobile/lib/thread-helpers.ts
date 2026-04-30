@@ -47,7 +47,8 @@ export function categorizeActiveThreads(
  */
 export function isGentlyInactive(
   thread: Thread,
-  now: Date = new Date()
+  now: Date = new Date(),
+  overrideLastTouchedAt?: string | undefined
 ): boolean {
   // "No nudges" — user opted out of quiet reminders
   const intervalDays = thread.gentleIntervalDays;
@@ -55,12 +56,27 @@ export function isGentlyInactive(
     return false;
   }
 
-  // Use lastTouchedAt if available, otherwise fall back to createdAt
-  const baseline = thread.lastTouchedAt ?? thread.createdAt;
+  // Use override (e.g. effective last touched after reset date), then lastTouchedAt, then createdAt
+  const lastTouched = overrideLastTouchedAt !== undefined ? overrideLastTouchedAt : thread.lastTouchedAt;
+  const baseline = lastTouched ?? thread.createdAt;
   const baselineDate = new Date(baseline);
   const thresholdMs = intervalDays * 24 * 60 * 60 * 1000;
 
   return now.getTime() - baselineDate.getTime() > thresholdMs;
+}
+
+/**
+ * Return the effective last-touched timestamp, applying a reset date floor.
+ * If lastTouchedAt predates the reset date (or is absent), returns undefined —
+ * the thread is treated as never touched in the current baseline.
+ */
+export function effectiveLastTouched(
+  lastTouchedAt: string | undefined,
+  resetDate: string | null | undefined
+): string | undefined {
+  if (!lastTouchedAt) return undefined;
+  if (!resetDate) return lastTouchedAt;
+  return lastTouchedAt >= resetDate ? lastTouchedAt : undefined;
 }
 
 /**

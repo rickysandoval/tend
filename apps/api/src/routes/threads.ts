@@ -4,6 +4,7 @@ import {
   DomainTransitionError,
   type ThreadState,
   validateThreadName,
+  validateThreadMerge,
 } from "@tldr/domain";
 import { requireAuth } from "../middleware/auth.js";
 import { supabaseAdmin } from "../lib/supabase.js";
@@ -199,6 +200,121 @@ export async function threadRoutes(app: FastifyInstance): Promise<void> {
       }
 
       return reply.status(204).send();
+    }
+  );
+
+  // ── Merge threads ──────────────────────
+  app.post<{
+    Params: { threadId: string };
+    Body: { sourceThreadIds: string[] };
+  }>(
+    "/threads/:threadId/merge",
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.user!.id;
+      const { threadId } = request.params;
+      const { sourceThreadIds } = request.body;
+
+      // 1. Validate inputs
+      const validation = validateThreadMerge(threadId, sourceThreadIds ?? []);
+      if (!validation.ok) {
+        return reply.status(400).send(badRequest(validation.error));
+      }
+
+      // 2. Verify target thread exists and belongs to user
+      const { data: target, error: targetErr } = await supabaseAdmin
+        .from("threads")
+        .select("id")
+        .eq("id", threadId)
+        .eq("user_id", userId)
+        .single();
+
+      if (targetErr || !target) {
+        return reply.status(404).send(notFound("Thread"));
+      }
+
+      // 3. Verify all source threads belong to this user
+      const { data: sources, error: sourcesErr } = await supabaseAdmin
+        .from("threads")
+        .select("id")
+        .in("id", sourceThreadIds)
+        .eq("user_id", userId);
+
+      if (sourcesErr) {
+        return handleDbError(sourcesErr, reply);
+      }
+
+      if (!sources || sources.length !== sourceThreadIds.length) {
+        return reply.status(404).send(notFound("One or more source threads"));
+      }
+
+      // 4. Move touchpoints from source threads to target.
+      // UPDATE is blocked by the immutability trigger, so use INSERT+DELETE instead.
+      const { data: sourceTouchpoints, error: tpFetchErr } = await supabaseAdmin
+        .from("touchpoints")
+        .select("user_id, timestamp, note, source, created_at")
+        .in("thread_id", sourceThreadIds)
+        .eq("user_id", userId);
+
+      if (tpFetchErr) {
+        return handleDbError(tpFetchErr, reply);
+      }
+
+      if (sourceTouchpoints && sourceTouchpoints.length > 0) {
+        const { error: tpInsertErr } = await supabaseAdmin
+          .from("touchpoints")
+          .insert(sourceTouchpoints.map((tp) => ({ ...tp, thread_id: threadId })));
+
+        if (tpInsertErr) {
+          return handleDbError(tpInsertErr, reply);
+        }
+
+        const { error: tpDeleteErr } = await supabaseAdmin
+          .from("touchpoints")
+          .delete()
+          .in("thread_id", sourceThreadIds)
+          .eq("user_id", userId);
+
+        if (tpDeleteErr) {
+          return handleDbError(tpDeleteErr, reply);
+        }
+      }
+
+      // 5. Move objectives from source threads to target
+      const { error: objErr } = await supabaseAdmin
+        .from("objectives")
+        .update({ thread_id: threadId })
+        .in("thread_id", sourceThreadIds)
+        .eq("user_id", userId);
+
+      if (objErr) {
+        return handleDbError(objErr, reply);
+      }
+
+      // 6. Archive source threads
+      const { error: archiveErr } = await supabaseAdmin
+        .from("threads")
+        .update({ state: "archived" })
+        .in("id", sourceThreadIds)
+        .eq("user_id", userId);
+
+      if (archiveErr) {
+        return handleDbError(archiveErr, reply);
+      }
+
+      // 7. Return updated target thread
+      const { data: updated, error: fetchErr } = await supabaseAdmin
+        .from("threads")
+        .select("*")
+        .eq("id", threadId)
+        .eq("user_id", userId)
+        .single();
+
+      if (fetchErr || !updated) {
+        return reply.status(404).send(notFound("Thread"));
+      }
+
+      return { data: mapThread(updated as ThreadRow) };
     }
   );
 
